@@ -20,7 +20,7 @@ from freqtrade.constants import (
     PairWithTimeframe,
 )
 from freqtrade.data.history import get_datahandler, load_pair_history
-from freqtrade.enums import CandleType, RPCMessageType, RunMode, TradingMode
+from freqtrade.enums import CandleType, MarginMode, RPCMessageType, RunMode, TradingMode
 from freqtrade.exceptions import ExchangeError, OperationalException
 from freqtrade.exchange import Exchange, timeframe_to_prev_date, timeframe_to_seconds
 from freqtrade.exchange.exchange_types import FundingRate, OrderBook
@@ -53,6 +53,8 @@ class DataProvider:
         self._config = config
         self._exchange = exchange
         self._download_history = download_history
+        # Read-only exchanges used for informative data - created on first use.
+        self._informative_exchanges: dict[str, Exchange] = {}
         self._pairlists = pairlists
         self.__rpc = rpc
         self.__cached_pairs: dict[PairWithTimeframe, tuple[DataFrame, datetime]] = {}
@@ -398,11 +400,11 @@ class DataProvider:
         return total_candles
 
     def __fix_funding_rate_timeframe(
-        self, pair: str, timeframe: str | None, candle_type: str
+        self, pair: str, timeframe: str | None, candle_type: str, exchange_name: str | None
     ) -> str | None:
         if (
             candle_type == CandleType.FUNDING_RATE
-            and (ff_tf := self.get_funding_rate_timeframe()) != timeframe
+            and (ff_tf := self._get_funding_rate_timeframe(exchange_name)) != timeframe
         ):
             # TODO: does this message make sense? might be pointless as funding fees don't
             # have a timeframe
@@ -427,11 +429,30 @@ class DataProvider:
                             '' (the default) resolves to the trading mode's candle type.
         :return: Dataframe for this pair
         """
-        timeframe = self.__fix_funding_rate_timeframe(pair, timeframe, candle_type)
+        return self._get_pair_dataframe(pair, timeframe, candle_type)
+
+    def _get_pair_dataframe(
+        self,
+        pair: str,
+        timeframe: str | None = None,
+        candle_type: str = "",
+        exchange_name: str | None = None,
+    ) -> DataFrame:
+        """
+        get_pair_dataframe() implementation, optionally reading from an informative exchange.
+        :param exchange_name: Informative exchange name - None for the trading exchange.
+        """
+        timeframe = self.__fix_funding_rate_timeframe(pair, timeframe, candle_type, exchange_name)
         if self.runmode in (RunMode.DRY_RUN, RunMode.LIVE):
             # Get live OHLCV data.
-            data = self.ohlcv(pair=pair, timeframe=timeframe, candle_type=candle_type)
+            data = self._ohlcv(
+                pair=pair, timeframe=timeframe, candle_type=candle_type, exchange_name=exchange_name
+            )
         else:
+            if exchange_name:
+                raise OperationalException(
+                    "Informative exchanges are currently only supported in dry-run and live mode."
+                )
             # Get historical OHLCV data (cached on disk).
             timeframe = timeframe or self._config["timeframe"]
             data = self.historic_ohlcv(pair=pair, timeframe=timeframe, candle_type=candle_type)
@@ -441,7 +462,10 @@ class DataProvider:
                 cutoff_date = timeframe_to_prev_date(timeframe, self.__slice_date)
                 data = data.loc[data["date"] < cutoff_date]
         if len(data) == 0:
-            logger.warning(f"No data found for ({pair}, {timeframe}, {candle_type}).")
+            logger.warning(
+                f"No data found for ({pair}, {timeframe}, {candle_type}"
+                f"{f', {exchange_name}' if exchange_name else ''})."
+            )
         return data
 
     def get_analyzed_dataframe(self, pair: str, timeframe: str) -> tuple[DataFrame, datetime]:
@@ -514,6 +538,19 @@ class DataProvider:
         # refresh latest trades data
         self.refresh_latest_trades(pairlist)
 
+    def refresh_informative_exchanges(
+        self, exchange_pairs: dict[str, ListPairsWithTimeframes]
+    ) -> None:
+        """
+        Refresh candle data from informative exchanges, called with each cycle.
+        Pairs not available on the informative exchange are skipped.
+        :param exchange_pairs: Pairs to refresh, grouped by exchange name.
+        """
+        for exchange_name, pairs in exchange_pairs.items():
+            exchange = self._get_exchange(exchange_name)
+            exchange.reload_markets(load_leverage_tiers=False)
+            exchange.refresh_latest_ohlcv([p for p in pairs if p[0] in exchange.markets])
+
     def refresh_latest_trades(self, pairlist: ListPairsWithTimeframes) -> None:
         """Refresh latest trades data (if enabled in config)"""
 
@@ -531,6 +568,53 @@ class DataProvider:
             raise OperationalException(NO_EXCHANGE_EXCEPTION)
         return list(self._exchange._klines.keys())
 
+    def _get_exchange(self, exchange_name: str | None = None) -> Exchange:
+        """
+        Get the exchange instance to use.
+        :param exchange_name: Informative exchange name - None for the trading exchange.
+        """
+        if exchange_name is None:
+            if self._exchange is None:
+                raise OperationalException(NO_EXCHANGE_EXCEPTION)
+            return self._exchange
+        if exchange_name not in self._informative_exchanges:
+            self._informative_exchanges[exchange_name] = self._init_informative_exchange(
+                exchange_name
+            )
+        return self._informative_exchanges[exchange_name]
+
+    def _init_informative_exchange(self, exchange_name: str) -> Exchange:
+        """
+        Initialize a read-only exchange instance, used to load informative data.
+        Settings default to the trading exchange's trading mode, without credentials.
+        Optional overrides are taken from `informative_exchanges.<exchange_name>` in the config.
+        """
+        # Imported here to avoid circular imports
+        from freqtrade.resolvers.exchange_resolver import ExchangeResolver
+
+        exchange_settings = dict(
+            self._config.get("informative_exchanges", {}).get(exchange_name, {})
+        )
+        main_trading_mode = self._config.get("trading_mode", TradingMode.SPOT)
+        trading_mode = exchange_settings.pop("trading_mode", main_trading_mode)
+        config: Config = {
+            **self._config,
+            "exchange": {**exchange_settings, "name": exchange_name},
+            # Never trade on informative exchanges.
+            "dry_run": True,
+            "trading_mode": trading_mode,
+            "margin_mode": (
+                self._config.get("margin_mode", MarginMode.NONE)
+                if trading_mode == main_trading_mode
+                else MarginMode.NONE
+            ),
+        }
+        logger.info(f"Initializing informative exchange {exchange_name} in {trading_mode} mode.")
+        exchange = ExchangeResolver.load_exchange(config, validate=False)
+        exchange.reload_markets(True, load_leverage_tiers=False)
+        exchange._set_startup_candle_count(config)
+        return exchange
+
     def ohlcv(
         self, pair: str, timeframe: str | None = None, copy: bool = True, candle_type: str = ""
     ) -> DataFrame:
@@ -544,15 +628,28 @@ class DataProvider:
         :param copy: copy dataframe before returning if True.
                      Use False only for read-only operations (where the dataframe is not modified)
         """
-        if self._exchange is None:
-            raise OperationalException(NO_EXCHANGE_EXCEPTION)
+        return self._ohlcv(pair, timeframe, copy, candle_type)
+
+    def _ohlcv(
+        self,
+        pair: str,
+        timeframe: str | None = None,
+        copy: bool = True,
+        candle_type: str = "",
+        exchange_name: str | None = None,
+    ) -> DataFrame:
+        """
+        ohlcv() implementation, optionally reading from an informative exchange.
+        :param exchange_name: Informative exchange name - None for the trading exchange.
+        """
+        exchange = self._get_exchange(exchange_name)
         if self.runmode in (RunMode.DRY_RUN, RunMode.LIVE):
             _candle_type = (
                 CandleType.from_string(candle_type)
                 if candle_type != ""
                 else self._config["candle_type_def"]
             )
-            return self._exchange.klines(
+            return exchange.klines(
                 (pair, timeframe or self._config["timeframe"], _candle_type), copy=copy
             )
         else:
@@ -603,9 +700,14 @@ class DataProvider:
         :param pair: Pair to get the data for
         :return: Market data dict from ccxt or None if market info is not available for the pair
         """
-        if self._exchange is None:
-            raise OperationalException(NO_EXCHANGE_EXCEPTION)
-        return self._exchange.markets.get(pair)
+        return self._market(pair)
+
+    def _market(self, pair: str, exchange_name: str | None = None) -> dict[str, Any] | None:
+        """
+        market() implementation, optionally reading from an informative exchange.
+        :param exchange_name: Informative exchange name - None for the trading exchange.
+        """
+        return self._get_exchange(exchange_name).markets.get(pair)
 
     def ticker(self, pair: str):
         """
@@ -688,6 +790,11 @@ class DataProvider:
         Get the funding rate timeframe from exchange options
         :return: Timeframe string
         """
-        if self._exchange is None:
-            raise OperationalException(NO_EXCHANGE_EXCEPTION)
-        return self._exchange.get_option("funding_fee_timeframe")
+        return self._get_funding_rate_timeframe()
+
+    def _get_funding_rate_timeframe(self, exchange_name: str | None = None) -> str:
+        """
+        get_funding_rate_timeframe() implementation, optionally for an informative exchange.
+        :param exchange_name: Informative exchange name - None for the trading exchange.
+        """
+        return self._get_exchange(exchange_name).get_option("funding_fee_timeframe")
