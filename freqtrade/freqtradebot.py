@@ -286,21 +286,24 @@ class FreqtradeBot(LoggingMixin):
 
         Leaves a gap on dynamic informative_pairs calls - where the candle type is not
         part of the initial request.
+        Also initializes informative exchanges, so configuration errors surface on startup.
         :raises OperationalException: if the exchange doesn't support a requested candle type
         """
-        unsupported = sorted(
-            {
-                candle_type
-                for _, _, candle_type in self.strategy.gather_informative_pairs()
-                if not self.exchange.check_candle_type_support(candle_type)
-            }
-        )
-        if unsupported:
-            raise OperationalException(
-                f"Strategy {self.strategy.get_strategy_name()} requests informative data of type "
-                f"{', '.join(unsupported)}, which {self.exchange.name} does not provide. "
-                f"Please remove the affected informative pairs from your strategy."
+        for exchange_name, pairs in self.strategy.gather_informative_pairs_by_exchange().items():
+            exchange = self.dataprovider._get_exchange(exchange_name)
+            unsupported = sorted(
+                {
+                    candle_type
+                    for _, _, candle_type in pairs
+                    if not exchange.check_candle_type_support(candle_type)
+                }
             )
+            if unsupported:
+                raise OperationalException(
+                    f"Strategy {self.strategy.get_strategy_name()} requests informative data of "
+                    f"type {', '.join(unsupported)}, which {exchange.name} does not provide. "
+                    f"Please remove the affected informative pairs from your strategy."
+                )
 
     def process(self) -> None:
         """
@@ -320,9 +323,11 @@ class FreqtradeBot(LoggingMixin):
         self.active_pair_whitelist = self._refresh_active_whitelist(trades)
 
         # Refreshing candles
+        informative_pairs = self.strategy.gather_informative_pairs_by_exchange()
         self.dataprovider.refresh(
             self.pairlists.create_pair_list(self.active_pair_whitelist),
-            self.strategy.gather_informative_pairs(),
+            informative_pairs.pop(None),
+            informative_exchange_pairs=informative_pairs,
         )
 
         strategy_safe_wrapper(self.strategy.bot_loop_start, supress_error=True)(

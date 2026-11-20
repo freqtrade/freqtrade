@@ -528,8 +528,16 @@ class DataProvider:
         self,
         pairlist: ListPairsWithTimeframes,
         helping_pairs: ListPairsWithTimeframes | None = None,
+        *,
+        informative_exchange_pairs: dict[str | None, ListPairsWithTimeframes] | None = None,
     ) -> None:
-        """Refresh data, called with each cycle"""
+        """
+        Refresh data, called with each cycle
+        :param pairlist: Pairs to refresh (trading exchange)
+        :param helping_pairs: Additional pairs to refresh (trading exchange)
+        :param informative_exchange_pairs: Pairs to refresh on informative exchanges,
+            grouped by exchange name. Pairs not available on the exchange are skipped.
+        """
         if self._exchange is None:
             raise OperationalException(NO_EXCHANGE_EXCEPTION)
         final_pairs = (pairlist + helping_pairs) if helping_pairs else pairlist
@@ -538,15 +546,7 @@ class DataProvider:
         # refresh latest trades data
         self.refresh_latest_trades(pairlist)
 
-    def refresh_informative_exchanges(
-        self, exchange_pairs: dict[str, ListPairsWithTimeframes]
-    ) -> None:
-        """
-        Refresh candle data from informative exchanges, called with each cycle.
-        Pairs not available on the informative exchange are skipped.
-        :param exchange_pairs: Pairs to refresh, grouped by exchange name.
-        """
-        for exchange_name, pairs in exchange_pairs.items():
+        for exchange_name, pairs in (informative_exchange_pairs or {}).items():
             exchange = self._get_exchange(exchange_name)
             exchange.reload_markets(load_leverage_tiers=False)
             exchange.refresh_latest_ohlcv([p for p in pairs if p[0] in exchange.markets])
