@@ -8,6 +8,7 @@ Common Interface for bot and strategy to access data.
 import logging
 from collections import deque
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from pandas import DataFrame, Timedelta, Timestamp, to_timedelta
@@ -61,7 +62,7 @@ class DataProvider:
         self.__slice_index: dict[str, int] = {}
         self.__slice_date: datetime | None = None
 
-        self.__cached_pairs_backtesting: dict[PairWithTimeframe, DataFrame] = {}
+        self.__cached_pairs_backtesting: dict[tuple[str | None, PairWithTimeframe], DataFrame] = {}
         self.__producer_pairs_df: dict[
             str, dict[PairWithTimeframe, tuple[DataFrame, datetime]]
         ] = {}
@@ -310,13 +311,25 @@ class DataProvider:
         :param candle_type: Candle type to use (spot, futures, funding_rate, ...)
                             '' (the default) resolves to the trading mode's candle type.
         """
+        return self._historic_ohlcv(pair, timeframe, candle_type)
+
+    def _historic_ohlcv(
+        self, pair: str, timeframe: str, candle_type: str = "", exchange_name: str | None = None
+    ) -> DataFrame:
+        """
+        Get stored historical candle (OHLCV) data, optionally from an informative exchange.
+        Data for informative exchanges is loaded from the exchange's directory next to datadir
+        (e.g. user_data/data/coinbase).
+        :param exchange_name: Informative exchange name - None for the trading exchange.
+        """
         _candle_type = (
             CandleType.from_string(candle_type)
             if candle_type != ""
             else self._config["candle_type_def"]
         )
         saved_pair: PairWithTimeframe = (pair, str(timeframe), _candle_type)
-        if saved_pair not in self.__cached_pairs_backtesting:
+        cache_key = (exchange_name, saved_pair)
+        if cache_key not in self.__cached_pairs_backtesting:
             timerange = TimeRange.parse_timerange(
                 None
                 if self._config.get("timerange") is None
@@ -328,24 +341,33 @@ class DataProvider:
             timerange.subtract_start(tf_seconds * startup_candles)
 
             if self._download_history:
-                self.__cached_pairs_backtesting[saved_pair] = self.__download_pair_history(
-                    pair, str(timeframe), _candle_type, timerange, tf_seconds * startup_candles
+                self.__cached_pairs_backtesting[cache_key] = self.__download_pair_history(
+                    pair,
+                    str(timeframe),
+                    _candle_type,
+                    timerange,
+                    tf_seconds * startup_candles,
+                    exchange_name,
                 )
             else:
+                datadir = Path(self._config["datadir"])
+                if exchange_name:
+                    datadir = datadir.parent / exchange_name
                 logger.info(
                     f"Loading data for {pair} {timeframe} "
+                    f"{f'from {exchange_name} ' if exchange_name else ''}"
                     f"from {timerange.start_fmt} to {timerange.stop_fmt}"
                 )
 
-                self.__cached_pairs_backtesting[saved_pair] = load_pair_history(
+                self.__cached_pairs_backtesting[cache_key] = load_pair_history(
                     pair=pair,
                     timeframe=timeframe,
-                    datadir=self._config["datadir"],
+                    datadir=datadir,
                     timerange=timerange,
                     data_format=self._config["dataformat_ohlcv"],
                     candle_type=_candle_type,
                 )
-        return self.__cached_pairs_backtesting[saved_pair].copy()
+        return self.__cached_pairs_backtesting[cache_key].copy()
 
     def __download_pair_history(
         self,
@@ -354,22 +376,26 @@ class DataProvider:
         candle_type: CandleType,
         timerange: TimeRange,
         startup_seconds: int,
+        exchange_name: str | None,
     ) -> DataFrame:
         """
         Download historic data from the exchange instead of loading it from disk.
         :param timerange: Timerange to download - startup candles already subtracted if
             a start date is set. Without start date, the last 30 days are downloaded.
         :param startup_seconds: Startup period, used when the timerange has no start date.
+        :param exchange_name: Informative exchange name - None for the trading exchange.
         """
-        if self._exchange is None:
-            raise OperationalException(NO_EXCHANGE_EXCEPTION)
+        exchange = self._get_exchange(exchange_name)
         since_ms = (
             timerange.startts * 1000
             if timerange.startts
             else dt_ts(dt_now() - timedelta(days=30, seconds=startup_seconds))
         )
-        logger.info(f"Downloading data for {pair} {timeframe} {candle_type} from exchange.")
-        data = self._exchange.get_historic_ohlcv(
+        logger.info(
+            f"Downloading data for {pair} {timeframe} {candle_type} "
+            f"from {exchange_name or 'exchange'}."
+        )
+        data = exchange.get_historic_ohlcv(
             pair=pair,
             timeframe=timeframe,
             since_ms=since_ms,
@@ -449,13 +475,11 @@ class DataProvider:
                 pair=pair, timeframe=timeframe, candle_type=candle_type, exchange_name=exchange_name
             )
         else:
-            if exchange_name:
-                raise OperationalException(
-                    "Informative exchanges are currently only supported in dry-run and live mode."
-                )
             # Get historical OHLCV data (cached on disk).
             timeframe = timeframe or self._config["timeframe"]
-            data = self.historic_ohlcv(pair=pair, timeframe=timeframe, candle_type=candle_type)
+            data = self._historic_ohlcv(
+                pair=pair, timeframe=timeframe, candle_type=candle_type, exchange_name=exchange_name
+            )
             # Cut date to timeframe-specific date.
             # This is necessary to prevent lookahead bias in callbacks through informative pairs.
             if self.__slice_date:

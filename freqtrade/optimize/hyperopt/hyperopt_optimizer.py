@@ -131,14 +131,17 @@ class HyperOptimizer:
 
         self.prepare_hyperopt_data()
 
-        # We don't need exchange instance anymore while running hyperopt
-        self.backtesting.exchange.close()
-        self.backtesting.exchange._api = None
-        self.backtesting.exchange._api_async = None
-        self.backtesting.exchange.loop = None  # type: ignore
-        self.backtesting.exchange._loop_lock = None  # type: ignore
-        self.backtesting.exchange._cache_lock = None  # type: ignore
-        # self.backtesting.exchange = None  # type: ignore
+        # We don't need exchange instances anymore while running hyperopt.
+        for exchange in (
+            self.backtesting.exchange,
+            *self.backtesting.dataprovider._informative_exchanges.values(),
+        ):
+            exchange.close()
+            exchange._api = None
+            exchange._api_async = None
+            exchange.loop = None  # type: ignore
+            exchange._loop_lock = None  # type: ignore
+            exchange._cache_lock = None  # type: ignore
         self.backtesting.pairlists = None  # type: ignore
 
     def get_strategy_name(self) -> str:
