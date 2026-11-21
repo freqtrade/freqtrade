@@ -239,6 +239,37 @@ def test_validate_informative_candle_types(default_conf_usdt, mocker) -> None:
         freqtrade.validate_informative_candle_types()
 
 
+def test_validate_informative_candle_types_informative_exchange(default_conf_usdt, mocker) -> None:
+    patch_RPCManager(mocker)
+    patch_exchange(mocker)
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    mocker.patch(f"{EXMS}.check_candle_type_support", return_value=True)
+    mocker.patch.object(
+        freqtrade.strategy,
+        "gather_informative_pairs_by_exchange",
+        return_value={
+            None: [("XRP/USDT", "1h", CandleType.SPOT)],
+            "kraken": [("XBT/USD", "1h", CandleType.FUNDING_RATE)],
+        },
+    )
+    kraken = MagicMock()
+    kraken.name = "Kraken"
+    kraken.check_candle_type_support.return_value = True
+    get_exchange_mock = mocker.patch.object(
+        freqtrade.dataprovider, "_get_exchange", side_effect=lambda n: kraken if n else MagicMock()
+    )
+    freqtrade.validate_informative_candle_types()
+    # Informative exchanges are initialized on startup
+    assert get_exchange_mock.call_args_list[-1].args == ("kraken",)
+    kraken.check_candle_type_support.assert_called_once_with(CandleType.FUNDING_RATE)
+
+    kraken.check_candle_type_support.return_value = False
+    with pytest.raises(
+        OperationalException, match=r"type funding_rate, which Kraken does not provide"
+    ):
+        freqtrade.validate_informative_candle_types()
+
+
 def test_validate_informative_candle_types_on_init(default_conf_usdt, mocker) -> None:
     """The check has to run during startup, not only when called directly."""
     patch_RPCManager(mocker)

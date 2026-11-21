@@ -726,3 +726,90 @@ def test_get_funding_rate_timeframe_no_exchange(default_conf_usdt):
 
     with pytest.raises(OperationalException, match=r"Exchange is not available to DataProvider."):
         dp.get_funding_rate_timeframe()
+
+
+def test_historic_ohlcv_informative_exchange(mocker, default_conf, ohlcv_history, tmp_path):
+    historymock = MagicMock(return_value=ohlcv_history)
+    mocker.patch("freqtrade.data.dataprovider.load_pair_history", historymock)
+    default_conf["datadir"] = tmp_path / "binance"
+
+    dp = DataProvider(default_conf, None)
+    dp.historic_ohlcv("UNITTEST/BTC", "5m")
+    assert historymock.call_args_list[0][1]["datadir"] == tmp_path / "binance"
+
+    dp._historic_ohlcv("UNITTEST/BTC", "5m", exchange_name="kraken")
+    assert historymock.call_count == 2
+    assert historymock.call_args_list[1][1]["datadir"] == tmp_path / "kraken"
+
+    # Cached separately per exchange
+    dp._historic_ohlcv("UNITTEST/BTC", "5m", exchange_name="kraken")
+    dp.historic_ohlcv("UNITTEST/BTC", "5m")
+    assert historymock.call_count == 2
+
+
+@pytest.mark.parametrize(
+    "settings,trading_mode,margin_mode",
+    [
+        ({}, "futures", "isolated"),
+        ({"trading_mode": "spot", "ccxt_config": {"timeout": 1}}, "spot", ""),
+    ],
+)
+def test_init_informative_exchange(mocker, default_conf_usdt, settings, trading_mode, margin_mode):
+    default_conf_usdt["trading_mode"] = "futures"
+    default_conf_usdt["margin_mode"] = "isolated"
+    default_conf_usdt["dry_run"] = False
+    default_conf_usdt["exchange"]["key"] = "secret_key"
+    default_conf_usdt["informative_exchanges"] = {"kraken": settings}
+    exchange = get_patched_exchange(mocker, default_conf_usdt)
+    informative_exchange = MagicMock()
+    load_mock = mocker.patch(
+        "freqtrade.resolvers.exchange_resolver.ExchangeResolver.load_exchange",
+        return_value=informative_exchange,
+    )
+    dp = DataProvider(default_conf_usdt, exchange)
+
+    assert dp._get_exchange() is exchange
+    assert dp._get_exchange("kraken") is informative_exchange
+    # Created only once
+    assert dp._get_exchange("kraken") is informative_exchange
+    assert load_mock.call_count == 1
+    assert load_mock.call_args.kwargs["validate"] is False
+    informative_exchange.reload_markets.assert_called_once_with(True, load_leverage_tiers=False)
+    assert informative_exchange._set_startup_candle_count.call_count == 1
+
+    conf = load_mock.call_args.args[0]
+    assert conf["dry_run"] is True
+    assert conf["trading_mode"] == trading_mode
+    assert conf["margin_mode"] == margin_mode
+    # Credentials of the trading exchange are not passed on
+    assert conf["exchange"] == {
+        "name": "kraken",
+        **{k: v for k, v in settings.items() if k != "trading_mode"},
+    }
+    # Trading config remains untouched
+    assert default_conf_usdt["dry_run"] is False
+    assert default_conf_usdt["exchange"]["name"] == "binance"
+    assert default_conf_usdt["informative_exchanges"] == {"kraken": settings}
+
+
+def test_refresh_informative_exchanges(mocker, default_conf):
+    refresh_mock = mocker.patch(f"{EXMS}.refresh_latest_ohlcv")
+    exchange = get_patched_exchange(mocker, default_conf)
+    informative_exchange = MagicMock(markets={"BTC/USD": {}, "ETH/USD": {}})
+    dp = DataProvider(default_conf, exchange)
+    dp._informative_exchanges["kraken"] = informative_exchange
+    pairs = [("XRP/BTC", "5m", CandleType.SPOT)]
+
+    dp.refresh(
+        pairs,
+        informative_exchange_pairs={
+            "kraken": [("BTC/USD", "1h", CandleType.SPOT), ("XRP/USD", "1h", CandleType.SPOT)]
+        },
+    )
+    # Trading exchange only refreshes its own pairs
+    refresh_mock.assert_called_once_with(pairs)
+    informative_exchange.reload_markets.assert_called_once_with(load_leverage_tiers=False)
+    # Pairs not available on the informative exchange are skipped
+    informative_exchange.refresh_latest_ohlcv.assert_called_once_with(
+        [("BTC/USD", "1h", CandleType.SPOT)]
+    )
