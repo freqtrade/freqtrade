@@ -657,6 +657,19 @@ def test_validate_default_conf(default_conf) -> None:
     validate_config_schema(default_conf)
 
 
+def test_validate_informative_exchanges(default_conf) -> None:
+    default_conf["informative_exchanges"] = {
+        "kraken": {"trading_mode": "spot", "ccxt_config": {"timeout": 1000}},
+        "coinbase": {},
+    }
+    validate_config_schema(default_conf)
+
+    # Informative exchanges are read-only - credentials are not allowed.
+    default_conf["informative_exchanges"]["kraken"]["secret"] = "secret"
+    with pytest.raises(ConfigurationError, match=r"Additional properties are not allowed"):
+        validate_config_schema(default_conf)
+
+
 @pytest.mark.parametrize("fiat", ["EUR", "USD", "", None])
 def test_validate_fiat_currency_options(default_conf, fiat) -> None:
     # Validate via our validator - we allow setting defaults!

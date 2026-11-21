@@ -414,14 +414,14 @@ def test_informative_decorator(mocker, default_conf_usdt, trading_mode):
     for inf_pair in informative_pairs:
         assert inf_pair in strategy.gather_informative_pairs()
 
-    def test_historic_ohlcv(pair, timeframe, candle_type):
+    def test_historic_ohlcv(pair, timeframe, candle_type, exchange_name=None):
         return data.get(
             (pair, timeframe or strategy.timeframe, CandleType.from_string(candle_type)),
             pd.DataFrame(),
         ).copy()
 
     mocker.patch(
-        "freqtrade.data.dataprovider.DataProvider.historic_ohlcv", side_effect=test_historic_ohlcv
+        "freqtrade.data.dataprovider.DataProvider._historic_ohlcv", side_effect=test_historic_ohlcv
     )
 
     analyzed = strategy.advise_all_indicators(
@@ -614,14 +614,14 @@ def test_informative_decorator_cache(mocker, default_conf_usdt, runmode, expecte
 
     assert len(strategy._ft_informative) == 7  # Equal to number of decorators used
 
-    def test_historic_ohlcv(pair, timeframe, candle_type):
+    def test_historic_ohlcv(pair, timeframe, candle_type, exchange_name=None):
         return data.get(
             (pair, timeframe or strategy.timeframe, CandleType.from_string(candle_type)),
             pd.DataFrame(),
         ).copy()
 
     mocker.patch(
-        "freqtrade.data.dataprovider.DataProvider.historic_ohlcv", side_effect=test_historic_ohlcv
+        "freqtrade.data.dataprovider.DataProvider._historic_ohlcv", side_effect=test_historic_ohlcv
     )
 
     _ = strategy.advise_all_indicators(
