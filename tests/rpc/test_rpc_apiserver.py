@@ -2851,6 +2851,7 @@ def test_api_strategies(botclient, tmp_path):
             "HyperoptableStrategy",
             "HyperoptableStrategyV2",
             "InformativeDecoratorCacheTest",
+            "InformativeDecoratorExchangeTest",
             "InformativeDecoratorTest",
             "StrategyTestV2",
             "StrategyTestV3",
