@@ -4,7 +4,7 @@ Exchange support utils
 
 import inspect
 from datetime import UTC, datetime, timedelta
-from math import ceil, floor, isnan
+from math import isnan
 from typing import Any
 
 import ccxt
@@ -285,29 +285,19 @@ def amount_to_contract_precision(
     return amount
 
 
-def __price_to_precision_significant_digits(
-    price: float,
-    price_precision: float,
-    *,
-    rounding_mode: int = ROUND,
-) -> float:
+def __round_to_tick(price: float, tick: FtPrecise, rounding_mode: int) -> float:
     """
-    Implementation of ROUND_UP/Round_down for significant digits mode.
+    Round price up or down to a multiple of tick, using string math.
+    Prices already on the tick are returned unchanged.
     """
     price_p = FtPrecise(price)
-    if price_p.integer == 0:
-        return price
-    # Exponent of the most significant digit
-    exponent = len(str(abs(price_p.integer))) - 1 - price_p.decimals
-    sigfig = FtPrecise(f"1e{exponent - round(price_precision) + 1}")
-
-    # Python modulo is non-negative for a positive divisor - so this floors negative prices, too.
-    missing = price_p % sigfig
+    # Python modulo is non-negative for a positive tick - so this works for negative prices, too.
+    missing = price_p % tick
     if missing == FtPrecise("0"):
         return price
     res = price_p - missing
     if rounding_mode == ROUND_UP:
-        res = res + sigfig
+        res = res + tick
     return float(str(res))
 
 
@@ -348,29 +338,17 @@ def price_to_precision(
             )
 
         if precisionMode == TICK_SIZE:
-            precision = FtPrecise(price_precision)
-            price_str = FtPrecise(price)
-            missing = price_str % precision
-            if missing != FtPrecise("0"):
-                if rounding_mode == ROUND_UP:
-                    res = price_str - missing + precision
-                elif rounding_mode == ROUND_DOWN:
-                    res = price_str - missing
-                return round(float(str(res)), 14)
-            return price
+            return __round_to_tick(price, FtPrecise(price_precision), rounding_mode)
         elif precisionMode == DECIMAL_PLACES:
-            ndigits = round(price_precision)
-            ticks = price * (10**ndigits)
-            if rounding_mode == ROUND_UP:
-                return ceil(ticks) / (10**ndigits)
-            if rounding_mode == ROUND_DOWN:
-                return floor(ticks) / (10**ndigits)
-
-            raise ValueError(f"Unknown rounding_mode {rounding_mode}")
-        elif precisionMode == SIGNIFICANT_DIGITS and rounding_mode in (ROUND_UP, ROUND_DOWN):
-            return __price_to_precision_significant_digits(
-                price, price_precision, rounding_mode=rounding_mode
-            )
+            return __round_to_tick(price, FtPrecise(f"1e{-round(price_precision)}"), rounding_mode)
+        elif precisionMode == SIGNIFICANT_DIGITS:
+            price_p = FtPrecise(price)
+            if price_p.integer == 0:
+                return price
+            # Exponent of the most significant digit
+            exponent = len(str(abs(price_p.integer))) - 1 - price_p.decimals
+            tick = FtPrecise(f"1e{exponent - round(price_precision) + 1}")
+            return __round_to_tick(price, tick, rounding_mode)
 
         raise ValueError(f"Unknown precisionMode {precisionMode}")
     return price
