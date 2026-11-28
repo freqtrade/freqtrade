@@ -375,6 +375,23 @@ def test_amount_to_precision(
         (0.000007222, SIGNIFICANT_DIGITS, 1, 0.000007, ROUND_DOWN),
         (0.000007222, SIGNIFICANT_DIGITS, 2, 0.0000072, ROUND_DOWN),
         (0.000007777, SIGNIFICANT_DIGITS, 2, 0.0000077, ROUND_DOWN),
+        # Already on the step - must not move
+        (0.0000072, SIGNIFICANT_DIGITS, 2, 0.0000072, ROUND_UP),
+        (0.0000072, SIGNIFICANT_DIGITS, 2, 0.0000072, ROUND_DOWN),
+        (720.0, SIGNIFICANT_DIGITS, 2, 720.0, ROUND_DOWN),
+        (0.07, SIGNIFICANT_DIGITS, 1, 0.07, ROUND_UP),
+        (0.29, SIGNIFICANT_DIGITS, 2, 0.29, ROUND_DOWN),
+        # Rounding up into the next magnitude
+        (9.99, SIGNIFICANT_DIGITS, 2, 10.0, ROUND_UP),
+        (99999.0, SIGNIFICANT_DIGITS, 3, 100000.0, ROUND_UP),
+        # Very small prices
+        (1.23456e-12, SIGNIFICANT_DIGITS, 3, 1.24e-12, ROUND_UP),
+        (1.23456e-12, SIGNIFICANT_DIGITS, 3, 1.23e-12, ROUND_DOWN),
+        # Zero precision and zero price
+        (123456.0, SIGNIFICANT_DIGITS, 0, 1000000.0, ROUND_UP),
+        (123456.0, SIGNIFICANT_DIGITS, 0, 0.0, ROUND_DOWN),
+        (0.0, SIGNIFICANT_DIGITS, 3, 0.0, ROUND_UP),
+        (0.0, SIGNIFICANT_DIGITS, 3, 0.0, ROUND_DOWN),
     ],
 )
 def test_price_to_precision(price, precision_mode, precision, expected, rounding_mode):
