@@ -294,30 +294,21 @@ def __price_to_precision_significant_digits(
     """
     Implementation of ROUND_UP/Round_down for significant digits mode.
     """
-    from decimal import ROUND_DOWN as dec_ROUND_DOWN
-    from decimal import ROUND_UP as dec_ROUND_UP
-    from decimal import Decimal
+    price_p = FtPrecise(price)
+    if price_p.integer == 0:
+        return price
+    # Exponent of the most significant digit
+    exponent = len(str(abs(price_p.integer))) - 1 - price_p.decimals
+    sigfig = FtPrecise(f"1e{exponent - round(price_precision) + 1}")
 
-    dec = Decimal(str(price))
-    string = f"{dec:f}"
-    precision = round(price_precision)
-
-    q = precision - dec.adjusted() - 1
-    sigfig = Decimal(10) ** -q
-    if q < 0:
-        string_to_precision = string[:precision]
-        # string_to_precision is '' when we have zero precision
-        below = sigfig * Decimal(string_to_precision if string_to_precision else "0")
-        above = below + sigfig
-        res = above if rounding_mode == ROUND_UP and below != dec else below
-        precise = f"{res:f}"
-    else:
-        precise = "{:f}".format(
-            dec.quantize(
-                sigfig, rounding=dec_ROUND_DOWN if rounding_mode == ROUND_DOWN else dec_ROUND_UP
-            )
-        )
-    return float(precise)
+    # Python modulo is non-negative for a positive divisor - so this floors negative prices, too.
+    missing = price_p % sigfig
+    if missing == FtPrecise("0"):
+        return price
+    res = price_p - missing
+    if rounding_mode == ROUND_UP:
+        res = res + sigfig
+    return float(str(res))
 
 
 def price_to_precision(
