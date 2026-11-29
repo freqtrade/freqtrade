@@ -1,0 +1,89 @@
+name: Create release PR
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    name: "Create release PR"
+    runs-on: ubuntu-26.04
+    if: github.repository == 'freqtrade/freqtrade' && github.ref == 'refs/heads/develop'
+    environment:
+      name: release
+
+    steps:
+      # App token - GITHUB_TOKEN pushes / PRs don't trigger CI.
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+          # Needed to push the release branch.
+          persist-credentials: true
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Configure git
+        # set Author / committer to the user who triggered the workflow.
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+
+      - name: Create release branch
+        run: |
+          if git ls-remote --exit-code --heads origin new_release > /dev/null; then
+            echo "Branch new_release already exists on origin - aborting."
+            exit 1
+          fi
+          git checkout -b new_release
+          git merge --no-edit -Xours origin/stable
+
+      - name: Bump version
+        id: version
+        run: |
+          sed -i -E 's/^(__version__ = "[0-9.]+)-dev"/\1"/' freqtrade/__init__.py ft_client/freqtrade_client/__init__.py
+          FT_VERSION=$(grep -oP '^__version__ = "\K[^"]+' freqtrade/__init__.py)
+          if [[ "$FT_VERSION" == *-dev ]]; then
+            echo "Version ${FT_VERSION} still has the -dev suffix - aborting."
+            exit 1
+          fi
+          echo "New Version: ${FT_VERSION}"
+          git commit -m "chore: bump version to $FT_VERSION" freqtrade/__init__.py ft_client/freqtrade_client/__init__.py
+          echo "version=${FT_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build PR body
+        run: |
+          template=$(<docs/includes/release_template.md)
+          changelog=$(git log --oneline --no-decorate --no-merges origin/stable..new_release)
+
+          printf '%s\n' "${template/"<Paste your changelog here>"/"$changelog"}" > "$RUNNER_TEMP/pr_body.md"
+          cat "$RUNNER_TEMP/pr_body.md"
+
+      - name: Push release branch
+        run: git push -u origin new_release
+
+      - name: Create PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          FT_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base stable \
+            --head new_release \
+            --title "New release ${FT_VERSION}" \
+            --assignee "$GITHUB_ACTOR" \
+            --body-file "$RUNNER_TEMP/pr_body.md"
