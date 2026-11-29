@@ -58,6 +58,11 @@ jobs:
             --title "$FT_VERSION" \
             --notes-file "$RUNNER_TEMP/release_body.md"
 
+      - name: Delete release branch
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/new_release"
+
       - name: Discord notification
         uses: sarisia/actions-status-discord@eb045afee445dc055c18d3d90bd0f244fd062708 # v1.16.0
         if: always()

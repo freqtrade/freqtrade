@@ -486,6 +486,7 @@ Make sure that freqUI CI on the release is finished and passed before merging th
 Once the release PR is merged into `stable`, the "Create release" workflow (`.github/workflows/release.yml`) will create the github release / tag automatically.
 The version from `freqtrade/__init__.py` is used as tag and title, and the PR description is used as release text.
 Publishing the release triggers the pypi and docker deployments.
+Afterwards, the `new_release` branch is deleted.
 
 ??? example "Manual release"
     **Create release branch**
