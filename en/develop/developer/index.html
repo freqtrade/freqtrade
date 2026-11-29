@@ -2206,21 +2206,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#create-release-branch" class="md-nav__link">
+  <a href="#create-release-pr" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Create release branch
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#create-changelog-from-git-commits" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Create changelog from git commits
+        Create release PR
       
     </span>
   </a>
@@ -2732,21 +2721,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#create-release-branch" class="md-nav__link">
+  <a href="#create-release-pr" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Create release branch
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#create-changelog-from-git-commits" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Create changelog from git commits
+        Create release PR
       
     </span>
   </a>
@@ -3164,7 +3142,40 @@ freqtrade<span class="w"> </span>backtesting<span class="w"> </span>--config<spa
 </ul>
 <h2 id="creating-a-release">Creating a release<a class="headerlink" href="#creating-a-release" title="Permanent link">&para;</a></h2>
 <p>This part of the documentation is aimed at maintainers, and shows how to create a release.</p>
-<h3 id="create-release-branch">Create release branch<a class="headerlink" href="#create-release-branch" title="Permanent link">&para;</a></h3>
+<div class="admonition note">
+<p class="admonition-title">Automated via Github Actions</p>
+<p>Creating the release PR and the github release is automated via Github Actions.
+The manual steps below are kept for reference, should the automation fail.</p>
+</div>
+<h3 id="create-release-pr">Create release PR<a class="headerlink" href="#create-release-pr" title="Permanent link">&para;</a></h3>
+<p>Run the "Create release PR" workflow (<code>.github/workflows/release-pr.yml</code>) from the Github Actions tab on the <code>develop</code> branch.
+This workflow will:</p>
+<ul>
+<li>Create the <code>new_release</code> branch from the current state of <code>develop</code>.</li>
+<li>Merge <code>stable</code> into this branch.</li>
+<li>Remove the <code>-dev</code> suffix from the version in <code>freqtrade/__init__.py</code> and <code>ft_client/freqtrade_client/__init__.py</code>, and commit this change.</li>
+<li>Push the branch and create a PR against the <strong>stable branch</strong>, using the release template (<code>docs/includes/release_template.md</code>) including the full changelog as description.</li>
+</ul>
+<p>Once the PR is created:</p>
+<ul>
+<li>Fill in the "Highlighted changes" section of the PR description - this description will become the release text.</li>
+<li>Update develop version to next version following the pattern <code>2025.8-dev</code>.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The workflow runs in the protected <code>release</code> environment, so only approved maintainers can run it.
+It'll abort if a <code>new_release</code> branch already exists.</p>
+</div>
+<h3 id="frequi-release">FreqUI release<a class="headerlink" href="#frequi-release" title="Permanent link">&para;</a></h3>
+<p>If FreqUI has been updated substantially, make sure to create a release before merging the release branch.
+Make sure that freqUI CI on the release is finished and passed before merging the release.</p>
+<h3 id="create-github-release-tag">Create github release / tag<a class="headerlink" href="#create-github-release-tag" title="Permanent link">&para;</a></h3>
+<p>Once the release PR is merged into <code>stable</code>, the "Create release" workflow (<code>.github/workflows/release.yml</code>) will create the github release / tag automatically.
+The version from <code>freqtrade/__init__.py</code> is used as tag and title, and the PR description is used as release text.
+Publishing the release triggers the pypi and docker deployments.</p>
+<details class="example">
+<summary>Manual release</summary>
+<p><strong>Create release branch</strong></p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Make sure that the <code>stable</code> branch is up-to-date!</p>
@@ -3181,7 +3192,7 @@ git<span class="w"> </span>checkout<span class="w"> </span>-b<span class="w"> </
 <li>Push that branch to the remote and create a PR against the <strong>stable branch</strong>.</li>
 <li>Update develop version to next version following the pattern <code>2025.8-dev</code>.</li>
 </ul>
-<h3 id="create-changelog-from-git-commits">Create changelog from git commits<a class="headerlink" href="#create-changelog-from-git-commits" title="Permanent link">&para;</a></h3>
+<p><strong>Create changelog from git commits</strong></p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Needs to be done before merging / pulling that branch.</span>
 git<span class="w"> </span>log<span class="w"> </span>--oneline<span class="w"> </span>--no-decorate<span class="w"> </span>--no-merges<span class="w"> </span>stable..new_release
 </code></pre></div>
@@ -3193,10 +3204,10 @@ git<span class="w"> </span>log<span class="w"> </span>--oneline<span class="w"> 
 
 &lt;/details&gt;
 </code></pre></div>
-<h3 id="frequi-release">FreqUI release<a class="headerlink" href="#frequi-release" title="Permanent link">&para;</a></h3>
+<p><strong>FreqUI release</strong></p>
 <p>If FreqUI has been updated substantially, make sure to create a release before merging the release branch.
 Make sure that freqUI CI on the release is finished and passed before merging the release.</p>
-<h3 id="create-github-release-tag">Create github release / tag<a class="headerlink" href="#create-github-release-tag" title="Permanent link">&para;</a></h3>
+<p><strong>Create github release / tag</strong></p>
 <p>Once the PR against stable is merged (best right after merging):</p>
 <ul>
 <li>Use the button "Draft a new release" in the Github UI (subsection releases).</li>
@@ -3245,6 +3256,7 @@ pip install -U -r requirements.txt
 
 &lt;/details&gt;
 </code></pre></div>
+</details>
 </details>
 <h2 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h2>
 <h3 id="pypi">pypi<a class="headerlink" href="#pypi" title="Permanent link">&para;</a></h3>
