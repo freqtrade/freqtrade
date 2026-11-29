@@ -73,6 +73,7 @@ jobs:
           cat "$RUNNER_TEMP/pr_body.md"
 
       - name: Push release branch
+        id: push
         run: git push -u origin new_release
 
       - name: Create PR
@@ -87,3 +88,16 @@ jobs:
             --title "New release ${FT_VERSION}" \
             --assignee "$GITHUB_ACTOR" \
             --body-file "$RUNNER_TEMP/pr_body.md"
+
+      # Remove the pushed branch if PR creation failed, so the workflow can simply be re-run.
+      - name: Delete release branch on failure
+        if: failure() && steps.push.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          # A timed-out request may still have created the PR - keep the branch in that case.
+          if [[ -n "$(gh pr list --repo "$GITHUB_REPOSITORY" --head new_release --state open --json number --jq '.[].number')" ]]; then
+            echo "PR for new_release exists - keeping the branch."
+            exit 0
+          fi
+          git push origin --delete new_release
