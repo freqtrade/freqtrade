@@ -453,43 +453,28 @@ This documents some decisions taken for the CI Pipeline.
 
 This part of the documentation is aimed at maintainers, and shows how to create a release.
 
-### Create release branch
+!!! Note "Automated via Github Actions"
+    Creating the release PR and the github release is automated via Github Actions.
+    The manual steps below are kept for reference, should the automation fail.
 
-!!! Note
-    Make sure that the `stable` branch is up-to-date!
+### Create release PR
 
-First, pick a commit that's about one week old (to not include latest additions to releases).
+Run the "Create release PR" workflow (`.github/workflows/release-pr.yml`) from the Github Actions tab on the `develop` branch.
+This workflow will:
 
-``` bash
-# create new branch
-git checkout -b new_release <commitid>
-```
+* Create the `new_release` branch from the current state of `develop`.
+* Merge `stable` into this branch.
+* Remove the `-dev` suffix from the version in `freqtrade/__init__.py` and `ft_client/freqtrade_client/__init__.py`, and commit this change.
+* Push the branch and create a PR against the **stable branch**, using the release template (`docs/includes/release_template.md`) including the full changelog as description.
 
-Determine if crucial bugfixes have been made between this commit and the current state, and eventually cherry-pick these.
+Once the PR is created:
 
-* Merge the release branch (stable) into this branch.
-* Edit `freqtrade/__init__.py` and add the version matching the current date (for example `2025.7` for July 2025). Minor versions can be `2025.7.1` should we need to do a second release that month. Version numbers must follow allowed versions from PEP0440 to avoid failures pushing to pypi.
-* Commit this part.
-* Push that branch to the remote and create a PR against the **stable branch**.
+* Fill in the "Highlighted changes" section of the PR description - this description will become the release text.
 * Update develop version to next version following the pattern `2025.8-dev`.
 
-### Create changelog from git commits
-
-``` bash
-# Needs to be done before merging / pulling that branch.
-git log --oneline --no-decorate --no-merges stable..new_release
-```
-
-To keep the release-log short, best wrap the full git changelog into a collapsible details section.
-
-```markdown
-<details>
-<summary>Expand full changelog</summary>
-
-... Full git changelog
-
-</details>
-```
+!!! Note
+    The workflow runs in the protected `release` environment, so only approved maintainers can run it.
+    It'll abort if a `new_release` branch already exists.
 
 ### FreqUI release
 
@@ -498,18 +483,68 @@ Make sure that freqUI CI on the release is finished and passed before merging th
 
 ### Create github release / tag
 
-Once the PR against stable is merged (best right after merging):
+Once the release PR is merged into `stable`, the "Create release" workflow (`.github/workflows/release.yml`) will create the github release / tag automatically.
+The version from `freqtrade/__init__.py` is used as tag and title, and the PR description is used as release text.
+Publishing the release triggers the pypi and docker deployments.
 
-* Use the button "Draft a new release" in the Github UI (subsection releases).
-* Use the version-number specified as tag.
-* Use "stable" as reference (this step comes after the above PR is merged).
-* Use the above changelog as release comment (as codeblock).
-* Use the below snippet for the new release
+??? example "Manual release"
+    **Create release branch**
 
-??? Tip "Release template"
-    ````
-    --8<-- "includes/release_template.md"
-    ````
+    !!! Note
+        Make sure that the `stable` branch is up-to-date!
+
+    First, pick a commit that's about one week old (to not include latest additions to releases).
+
+    ``` bash
+    # create new branch
+    git checkout -b new_release <commitid>
+    ```
+
+    Determine if crucial bugfixes have been made between this commit and the current state, and eventually cherry-pick these.
+
+    * Merge the release branch (stable) into this branch.
+    * Edit `freqtrade/__init__.py` and add the version matching the current date (for example `2025.7` for July 2025). Minor versions can be `2025.7.1` should we need to do a second release that month. Version numbers must follow allowed versions from PEP0440 to avoid failures pushing to pypi.
+    * Commit this part.
+    * Push that branch to the remote and create a PR against the **stable branch**.
+    * Update develop version to next version following the pattern `2025.8-dev`.
+
+    **Create changelog from git commits**
+
+    ``` bash
+    # Needs to be done before merging / pulling that branch.
+    git log --oneline --no-decorate --no-merges stable..new_release
+    ```
+
+    To keep the release-log short, best wrap the full git changelog into a collapsible details section.
+
+    ```markdown
+    <details>
+    <summary>Expand full changelog</summary>
+
+    ... Full git changelog
+
+    </details>
+    ```
+
+    **FreqUI release**
+
+    If FreqUI has been updated substantially, make sure to create a release before merging the release branch.
+    Make sure that freqUI CI on the release is finished and passed before merging the release.
+
+    **Create github release / tag**
+
+    Once the PR against stable is merged (best right after merging):
+
+    * Use the button "Draft a new release" in the Github UI (subsection releases).
+    * Use the version-number specified as tag.
+    * Use "stable" as reference (this step comes after the above PR is merged).
+    * Use the above changelog as release comment (as codeblock).
+    * Use the below snippet for the new release
+
+    ??? Tip "Release template"
+        ````
+        --8<-- "includes/release_template.md"
+        ````
 
 ## Releases
 
