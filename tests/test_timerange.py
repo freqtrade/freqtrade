@@ -199,6 +199,14 @@ def test_TimeRange_copy():
     assert y.stopts == 1438214400
 
 
+def test_TimeRange_compare_to_other_types():
+    x = TimeRange("date", "date", 1274486400, 1438214400)
+
+    assert x != None  # noqa: E711
+    assert x.__eq__("20100522-20150730") is NotImplemented
+    assert x != object()
+
+
 def test_adjust_start_if_necessary():
     min_date = datetime(2017, 11, 14, 21, 15, 00, tzinfo=UTC)
 

@@ -118,6 +118,8 @@ class TimeRange:
 
     def __eq__(self, other):
         """Override the default Equals behavior"""
+        if not isinstance(other, TimeRange):
+            return NotImplemented
         return (
             self.starttype == other.starttype
             and self.stoptype == other.stoptype
