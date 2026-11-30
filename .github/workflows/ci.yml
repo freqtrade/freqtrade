@@ -56,7 +56,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv and Python 🐍
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           activate-environment: true
           enable-cache: true # zizmor: ignore[cache-poisoning] - this job is not used for release builds
@@ -183,7 +183,7 @@ jobs:
           if ($Error.Length -gt 0) {exit 1}
 
       - name: Discord notification
-        uses: sarisia/actions-status-discord@eb045afee445dc055c18d3d90bd0f244fd062708 # v1.16.0
+        uses: sarisia/actions-status-discord@74e2ad0c4e57ca8b9ba6aee75d5a7841497bbb87 # v1.16.1
         if: ${{ failure() && ( github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false) }}
         with:
           color: "#FF0000" # red
@@ -199,7 +199,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv and Python 🐍
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           activate-environment: true
           python-version: "3.13"
@@ -238,7 +238,7 @@ jobs:
           ./tests/test_docs.sh
 
       - name: Install uv and Python 🐍
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           activate-environment: true
           python-version: "3.13"
@@ -250,7 +250,7 @@ jobs:
           mkdocs build
 
       - name: Discord notification
-        uses: sarisia/actions-status-discord@eb045afee445dc055c18d3d90bd0f244fd062708 # v1.16.0
+        uses: sarisia/actions-status-discord@74e2ad0c4e57ca8b9ba6aee75d5a7841497bbb87 # v1.16.1
         if: failure() && ( github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false)
         with:
           color: "#FF0000" # red
@@ -270,7 +270,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv and Python 🐍
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           activate-environment: true
           enable-cache: true # zizmor: ignore[cache-poisoning] - this job is not used for release builds
@@ -300,7 +300,7 @@ jobs:
     if: github.event_name != 'schedule' && github.repository == 'freqtrade/freqtrade'
     steps:
       - name: Discord notification
-        uses: sarisia/actions-status-discord@eb045afee445dc055c18d3d90bd0f244fd062708 # v1.16.0
+        uses: sarisia/actions-status-discord@74e2ad0c4e57ca8b9ba6aee75d5a7841497bbb87 # v1.16.1
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
         with:
           color: "#00FF00" # green
@@ -327,7 +327,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv and Python 🐍
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           activate-environment: true
           python-version: "${{ matrix.python-version }}"
