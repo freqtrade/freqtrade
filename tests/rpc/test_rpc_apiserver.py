@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import get_args
-from unittest.mock import ANY, MagicMock, PropertyMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, PropertyMock, patch
 from zipfile import ZipFile
 
 import pandas as pd
@@ -39,8 +39,10 @@ from freqtrade.rpc import RPC
 from freqtrade.rpc.api_server import ApiServer
 from freqtrade.rpc.api_server.api_auth import create_token, get_user_from_token
 from freqtrade.rpc.api_server.api_schemas import StrategyName
+from freqtrade.rpc.api_server.api_ws import channel_broadcaster
 from freqtrade.rpc.api_server.uvicorn_threaded import UvicornServer
 from freqtrade.rpc.api_server.webserver_bgwork import ApiBG
+from freqtrade.rpc.api_server.ws.channel import WebSocketChannel
 from freqtrade.strategy.hyper import HyperStrategyMixin
 from freqtrade.util.datetime_helpers import format_date
 from tests.conftest import (
@@ -1691,7 +1693,8 @@ def test_api_mix_tag(botclient, fee):
     resp = response[0]
     assert resp["mix_tag"] == "TEST1 sell_signal"
     assert resp["count"] == 1
-    assert resp["profit_pct"] == 0.5
+    assert resp["profit_pct"] == 0.0
+    assert pytest.approx(resp["profit_ratio"]) == 0.000038609756
 
 
 @pytest.mark.parametrize(
@@ -3442,6 +3445,16 @@ def test_api_backtesting(botclient, mocker, fee, caplog, tmp_path):
         result = rc.json()
         assert log_has_re("Reusing result of previous backtest.*", caplog)
 
+        # Changed startup_candle_count must recreate the backtesting instance (and reload data)
+        bt_instance = ApiBG.bt["bt"]
+        assert bt_instance.required_startup == 20
+        ftbot.config["startup_candle_count"] = 30
+        rc = client_post(client, f"{BASE_URI}/backtest", data=data)
+        assert_response(rc)
+        assert ApiBG.bt["bt"] is not bt_instance
+        assert ApiBG.bt["bt"].required_startup == 30
+        del ftbot.config["startup_candle_count"]
+
         data["stake_amount"] = 101
 
         mocker.patch(
@@ -3503,6 +3516,47 @@ def test_api_backtesting(botclient, mocker, fee, caplog, tmp_path):
         data["strategy"] = "xx:cHJpbnQoImhlbGxvIHdvcmxkIik="
         rc = client_post(client, f"{BASE_URI}/backtest", data=data)
         assert_response(rc, 422)
+    finally:
+        Backtesting.cleanup()
+
+
+def test_api_backtesting_config_per_strategy(botclient, mocker, fee, tmp_path):
+    # A later request reusing the backtesting instance must not alter prior results' config
+    try:
+        ftbot, client = botclient
+        mocker.patch(f"{EXMS}.get_fee", fee)
+        ftbot.config["runmode"] = RunMode.WEBSERVER
+        ftbot.config["user_data_dir"] = tmp_path
+        data = {
+            "strategy": CURRENT_TEST_STRATEGY,
+            "timeframe": "5m",
+            "timerange": "20180110-20180111",
+            "enable_protections": False,
+            "backtest_cache": "none",
+        }
+        rc = client_post(client, f"{BASE_URI}/backtest", data=data)
+        assert_response(rc)
+        bt_instance = ApiBG.bt["bt"]
+
+        ftbot.config["stoploss"] = -0.5
+        ftbot.config["minimal_roi"] = {"0": 0.1}
+        data["strategy"] = "StrategyTestV3CustomEntryPrice"
+        rc = client_post(client, f"{BASE_URI}/backtest", data=data)
+        assert_response(rc)
+        assert ApiBG.bt["bt"] is bt_instance
+        # Config of the retained instance must not contain leftovers from the first request
+        assert bt_instance.config["minimal_roi"] == {"0": 0.1}
+        assert bt_instance.config["dry_run"] is True
+
+        result = client_get(client, f"{BASE_URI}/backtest").json()["backtest_result"]
+        first = result["strategy"][CURRENT_TEST_STRATEGY]
+        assert first["stoploss"] == -0.10
+        assert first["minimal_roi"] == {"40": 0.0, "30": 0.01, "20": 0.02, "0": 0.04}
+        second = result["strategy"]["StrategyTestV3CustomEntryPrice"]
+        assert second["stoploss"] == -0.5
+        assert second["minimal_roi"] == {"0": 0.1}
+        # Reset backtesting to avoid leakage into other tests
+        assert_response(client_delete(client, f"{BASE_URI}/backtest"))
     finally:
         Backtesting.cleanup()
 
@@ -3813,6 +3867,74 @@ def test_api_ws_requests(botclient, caplog):
 
     assert log_has_re(r"Request of type analyzed_df from.+", caplog)
     assert response["type"] == "analyzed_df"
+
+
+@pytest.mark.parametrize(
+    "subscriptions,expected_len",
+    [
+        (["analyzed_df"], 1),
+        (["full_analyzed_df"], 50),
+        (["analyzed_df", "full_analyzed_df"], 50),
+        (["whitelist"], None),
+    ],
+)
+def test_channel_broadcaster_full_analyzed_df(subscriptions, expected_len):
+    full_df = generate_test_data("5m", 50)
+    key = ("ETH/BTC", "5m", CandleType.SPOT)
+    la = datetime.now(UTC)
+    rpc = MagicMock()
+    rpc._ws_request_analyzed_df.side_effect = lambda limit, pair: iter(
+        [{"key": key, "df": full_df, "la": la}]
+    )
+
+    channel = WebSocketChannel(MagicMock())
+    channel.set_subscriptions(subscriptions)
+    channel.send = AsyncMock()
+
+    async def stream():
+        yield (
+            {"type": "analyzed_df", "data": {"key": key, "df": full_df.tail(1), "la": la}},
+            (time.time()),
+        )
+
+    asyncio.run(channel_broadcaster(channel, stream(), rpc))
+
+    if expected_len is None:
+        assert channel.send.call_count == 0
+        return
+    assert channel.send.call_count == 1
+    sent = channel.send.call_args[0][0]
+    assert sent["type"] == "analyzed_df"
+    assert len(sent["data"]["df"]) == expected_len
+    if "full_analyzed_df" in subscriptions:
+        rpc._ws_request_analyzed_df.assert_called_once_with(1500, "ETH/BTC")
+    else:
+        assert rpc._ws_request_analyzed_df.call_count == 0
+
+
+def test_channel_broadcaster_full_analyzed_df_error(caplog):
+    df = generate_test_data("5m", 50).tail(1)
+    message = {
+        "type": "analyzed_df",
+        "data": {"key": ("ETH/BTC", "5m", CandleType.SPOT), "df": df, "la": datetime.now(UTC)},
+    }
+    rpc = MagicMock()
+    rpc._ws_request_analyzed_df.side_effect = ValueError("boom")
+
+    channel = WebSocketChannel(MagicMock())
+    channel.set_subscriptions(["full_analyzed_df"])
+    channel.send = AsyncMock()
+
+    async def stream():
+        yield message, time.time()
+        yield message, time.time()
+
+    asyncio.run(channel_broadcaster(channel, stream(), rpc))
+
+    # Falls back to the incremental message and keeps broadcasting
+    assert channel.send.call_count == 2
+    assert channel.send.call_args[0][0] is message
+    assert log_has_re(r"Error building full analyzed dataframe for .*", caplog)
 
 
 def test_channel_reader_handles_freqtrade_exception(botclient):

@@ -1,7 +1,7 @@
 from freqtrade_client.ft_rest_client import FtRestClient
 
 
-__version__ = "2026.10"
+__version__ = "2026.11"
 
 if "dev" in __version__:
     from pathlib import Path

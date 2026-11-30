@@ -299,6 +299,13 @@ def test_amount_to_precision(
         (2.34559, DECIMAL_PLACES, 4, 2.3455, ROUND_DOWN),
         (2.9901, DECIMAL_PLACES, 3, 2.990, ROUND_DOWN),
         (0.00299, DECIMAL_PLACES, 3, 0.002, ROUND_DOWN),
+        # Prices already on the tick must not move (float math: 0.07 * 100 = 7.000000000000001)
+        (0.07, DECIMAL_PLACES, 2, 0.07, ROUND_UP),
+        (0.14, DECIMAL_PLACES, 2, 0.14, ROUND_UP),
+        (0.29, DECIMAL_PLACES, 2, 0.29, ROUND_DOWN),
+        (4.35, DECIMAL_PLACES, 2, 4.35, ROUND_DOWN),
+        (0.071, DECIMAL_PLACES, 2, 0.08, ROUND_UP),
+        (0.299, DECIMAL_PLACES, 2, 0.29, ROUND_DOWN),
         # Tests for DECIMAL_PLACES, ROUND
         (2.345600000000001, DECIMAL_PLACES, 4, 2.3456, ROUND),
         (2.345551, DECIMAL_PLACES, 4, 2.3456, ROUND),
@@ -375,6 +382,23 @@ def test_amount_to_precision(
         (0.000007222, SIGNIFICANT_DIGITS, 1, 0.000007, ROUND_DOWN),
         (0.000007222, SIGNIFICANT_DIGITS, 2, 0.0000072, ROUND_DOWN),
         (0.000007777, SIGNIFICANT_DIGITS, 2, 0.0000077, ROUND_DOWN),
+        # Already on the step - must not move
+        (0.0000072, SIGNIFICANT_DIGITS, 2, 0.0000072, ROUND_UP),
+        (0.0000072, SIGNIFICANT_DIGITS, 2, 0.0000072, ROUND_DOWN),
+        (720.0, SIGNIFICANT_DIGITS, 2, 720.0, ROUND_DOWN),
+        (0.07, SIGNIFICANT_DIGITS, 1, 0.07, ROUND_UP),
+        (0.29, SIGNIFICANT_DIGITS, 2, 0.29, ROUND_DOWN),
+        # Rounding up into the next magnitude
+        (9.99, SIGNIFICANT_DIGITS, 2, 10.0, ROUND_UP),
+        (99999.0, SIGNIFICANT_DIGITS, 3, 100000.0, ROUND_UP),
+        # Very small prices
+        (1.23456e-12, SIGNIFICANT_DIGITS, 3, 1.24e-12, ROUND_UP),
+        (1.23456e-12, SIGNIFICANT_DIGITS, 3, 1.23e-12, ROUND_DOWN),
+        # Zero precision and zero price
+        (123456.0, SIGNIFICANT_DIGITS, 0, 1000000.0, ROUND_UP),
+        (123456.0, SIGNIFICANT_DIGITS, 0, 0.0, ROUND_DOWN),
+        (0.0, SIGNIFICANT_DIGITS, 3, 0.0, ROUND_UP),
+        (0.0, SIGNIFICANT_DIGITS, 3, 0.0, ROUND_DOWN),
     ],
 )
 def test_price_to_precision(price, precision_mode, precision, expected, rounding_mode):
@@ -383,6 +407,17 @@ def test_price_to_precision(price, precision_mode, precision, expected, rounding
         assert result == expected
     else:
         assert isnan(result)
+
+
+@pytest.mark.parametrize("rounding_mode", [ROUND_UP, ROUND_DOWN])
+@pytest.mark.parametrize("precision_mode,precision", [(DECIMAL_PLACES, 2), (TICK_SIZE, 0.01)])
+def test_price_to_precision_exact_price(precision_mode, precision, rounding_mode):
+    # A price that is already on the tick (e.g. an already rounded stoploss) must not be
+    # moved by rounding it up or down again.
+    for cents in range(1, 1000):
+        price = cents / 100
+        rounded = price_to_precision(price, precision, precision_mode, rounding_mode=rounding_mode)
+        assert rounded == price
 
 
 @pytest.mark.parametrize(

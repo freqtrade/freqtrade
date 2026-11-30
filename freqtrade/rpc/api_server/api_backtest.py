@@ -71,6 +71,7 @@ def __run_backtest_bg(
             lastconfig.get("timeframe") != strat.timeframe
             or lastconfig.get("timeframe_detail") != btconfig.get("timeframe_detail")
             or lastconfig.get("timerange") != btconfig["timerange"]
+            or lastconfig.get("startup_candle_count") != strat.startup_candle_count
         )
         from freqtrade.optimize.backtesting import Backtesting
 
@@ -88,7 +89,10 @@ def __run_backtest_bg(
                 raise DependencyException("Backtesting instance not initialized.")
         else:
             ApiBG.bt["bt"]._progress_callback = ft_callback
-            ApiBG.bt["bt"].config = deep_merge_dicts(btconfig, ApiBG.bt["bt"].config)
+            # Replace the config in place, as other components (dataprovider, exchange, ...)
+            # hold a reference to it. Merging would keep stale keys from prior requests.
+            ApiBG.bt["bt"].config.clear()
+            ApiBG.bt["bt"].config.update(btconfig)
             ApiBG.bt["bt"].init_backtest()
         cachedBt: Backtesting = ApiBG.bt["bt"]
         # Only reload data if timerange is open or settings changed
@@ -100,6 +104,7 @@ def __run_backtest_bg(
         lastconfig["timerange"] = btconfig["timerange"]
         lastconfig["timeframe_detail"] = btconfig.get("timeframe_detail")
         lastconfig["timeframe"] = strat.timeframe
+        lastconfig["startup_candle_count"] = strat.startup_candle_count
         lastconfig["enable_protections"] = btconfig.get("enable_protections")
         lastconfig["dry_run_wallet"] = btconfig.get("dry_run_wallet")
 

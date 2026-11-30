@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools >= 64.0.0", "wheel"]
+requires = ["setuptools >= 77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,22 +7,25 @@ name = "freqtrade"
 dynamic = ["version"]
 
 authors = [
-  {name = "Freqtrade Team"},
   {name = "Freqtrade Team", email = "freqtrade@protonmail.com"},
 ]
 
 description = "Freqtrade - Crypto Trading Bot"
 readme = "README.md"
 requires-python = ">=3.12"
-license = {text = "GPLv3"}
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+keywords = ["trading", "cryptocurrency", "bot", "backtesting", "ccxt"]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
     "Operating System :: Unix",
     "Topic :: Office/Business :: Financial :: Investment",
 ]
@@ -41,7 +44,7 @@ dependencies = [
   "jsonschema",
   "scipy",
   "numpy>2.0,<3.0",
-  "pandas>=2.2.0,<4.0",
+  "pandas>=3.0.0,<4.0",
   "bottleneck>=1.5.0",
   "numexpr>=2.14.0",
   "TA-Lib<0.9",
@@ -83,7 +86,7 @@ plot = ["plotly>=4.0"]
 hyperopt = [
   "cmaes",
   "filelock",
-  "optuna > 4.0.0",
+  "optuna>4.0.0",
   "scikit-learn",
 ]
 freqai = [
@@ -102,6 +105,7 @@ freqai_rl = [
   "tqdm",
 ]
 develop = [
+  "httpx2",
   "mypy",
   "pre-commit",
   "pytest-asyncio",
@@ -134,9 +138,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/freqtrade/freqtrade"
-Documentation = "https://freqtrade.io"
-"Bug Tracker" = "https://github.com/freqtrade/freqtrade/issues"
+Homepage = "https://www.freqtrade.io"
+Documentation = "https://www.freqtrade.io"
+Source = "https://github.com/freqtrade/freqtrade"
+Issues = "https://github.com/freqtrade/freqtrade/issues"
+Changelog = "https://github.com/freqtrade/freqtrade/releases"
 
 
 [project.scripts]
