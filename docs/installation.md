@@ -59,7 +59,7 @@ These requirements apply to both [Script Installation](#script-installation) and
 
 ### Install code
 
-We've included/collected install instructions for Ubuntu, MacOS, and Windows. These are guidelines and your success may vary with other distros.
+We've included/collected install instructions for Ubuntu, openSUSE, MacOS, and Windows. These are guidelines and your success may vary with other distros.
 OS Specific steps are listed first, the common section below is necessary for all systems.
 
 !!! Note
@@ -74,6 +74,17 @@ OS Specific steps are listed first, the common section below is necessary for al
 
     # install packages
     sudo apt install -y python3-pip python3-venv python3-dev python3-pandas git curl
+    ```
+
+=== "openSUSE"
+    #### Install necessary dependencies
+
+    ```bash
+    # update repository
+    sudo zypper refresh
+
+    # install packages
+    sudo zypper install -y python3-pip python3-devel git curl
     ```
 
 === "MacOS"
@@ -159,7 +170,7 @@ Make sure you fulfill the [Requirements](#requirements) and have downloaded the 
 
 ### Use /setup.sh -install (Linux/MacOS)
 
-If you are on Debian, Ubuntu or MacOS, freqtrade provides the script to install freqtrade.
+If you are on Debian, Ubuntu, openSUSE or MacOS, freqtrade provides the script to install freqtrade.
 
 ```bash
 # --install, Install freqtrade from scratch
