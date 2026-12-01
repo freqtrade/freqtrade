@@ -155,6 +155,12 @@ function install_redhat() {
     sudo yum install -y gcc gcc-c++ make autoconf libtool pkg-config wget git $(echo ${PYTHON}-devel | sed 's/\.//g')
 }
 
+# Install bot openSUSE_SLES
+function install_opensuse() {
+    sudo zypper refresh
+    sudo zypper install -y gcc gcc-c++ make autoconf libtool pkg-config wget git curl $(echo ${PYTHON}-devel | sed 's/\.//g')
+}
+
 # Upgrade the bot
 function update() {
     git pull
@@ -246,6 +252,9 @@ function install() {
     if [ "$(uname -s)" == "Darwin" ]; then
         echo "macOS detected. Setup for this system in-progress"
         install_macos
+    elif [ -x "$(command -v zypper)" ]; then
+        echo "SLES/openSUSE detected. Setup for this system in-progress"
+        install_opensuse
     elif [ -x "$(command -v apt-get)" ]; then
         echo "Debian/Ubuntu detected. Setup for this system in-progress"
         install_debian
