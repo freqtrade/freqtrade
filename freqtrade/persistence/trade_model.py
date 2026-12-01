@@ -1592,6 +1592,9 @@ class LocalTrade:
 
     @staticmethod
     def get_trade_count() -> int:
+        """
+        get total trade count, open and closed
+        """
         if Trade.use_db:
             return Trade.session.execute(select(func.count(Trade.id))).scalar_one()
         else:
