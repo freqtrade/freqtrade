@@ -19,6 +19,7 @@ import ccxt
 import ccxt.pro as ccxt_pro
 from ccxt import TICK_SIZE
 from dateutil import parser
+from dateutil.relativedelta import relativedelta
 from pandas import DataFrame, Timestamp, concat
 
 from freqtrade.configuration import remove_exchange_credentials, sanitize_config
@@ -2740,6 +2741,7 @@ class Exchange(LoggingMixin):
         :return: Dataframe with candle (OHLCV) data
         """
         with self._loop_lock:
+            fetch_start_ms = dt_ts()
             pair, _, _, data, _ = self.loop.run_until_complete(
                 self._async_get_historic_ohlcv(
                     pair=pair,
@@ -2751,12 +2753,41 @@ class Exchange(LoggingMixin):
                 )
             )
         logger.debug(f"Downloaded data for {pair} from ccxt with length {len(data)}.")
-        return ohlcv_to_dataframe(
+        return self._historical_ohlcv_to_dataframe(
+            pair,
+            timeframe,
+            candle_type,
             data,
+            self._drop_incomplete_candle(candle_type),
+            fetch_start_ms,
+        )
+
+    def _historical_ohlcv_to_dataframe(
+        self,
+        pair: str,
+        timeframe: str,
+        candle_type: CandleType,
+        ticks: list[list],
+        drop_incomplete: bool,
+        fetch_start_ms: int,
+    ) -> DataFrame:
+        # Use the candle's actual opening time. History can end before the current candle,
+        # and a venue's opening times need not align with Freqtrade's UTC grid.
+        if drop_incomplete and ticks:
+            last_open_ms = ticks[-1][0]
+            if timeframe.endswith(("M", "y")):
+                months = int(timeframe[:-1]) * (12 if timeframe.endswith("y") else 1)
+                last_close_ms = dt_ts(dt_from_ts(last_open_ms) + relativedelta(months=months))
+            else:
+                last_close_ms = last_open_ms + timeframe_to_msecs(timeframe)
+            drop_incomplete = last_close_ms > fetch_start_ms
+
+        return ohlcv_to_dataframe(
+            ticks,
             timeframe,
             pair,
             fill_missing=False,
-            drop_incomplete=self._drop_incomplete_candle(candle_type),
+            drop_incomplete=drop_incomplete,
             candle_type=candle_type,
         )
 
@@ -3053,6 +3084,7 @@ class Exchange(LoggingMixin):
         since_ms: int | None = None,
         cache: bool = True,
         drop_incomplete: bool | None = None,
+        for_history_download: bool = False,
     ) -> dict[PairWithTimeframe, DataFrame]:
         """
         Refresh in-memory OHLCV asynchronously and set `_klines` with the result
@@ -3064,6 +3096,8 @@ class Exchange(LoggingMixin):
         :param drop_incomplete: Control candle dropping.
             Specifying None defaults to _ohlcv_partial_candle.
             Candle types that are always final (e.g. funding_rate) ignore this.
+        :param for_history_download: Process rows for storage without filling gaps. Use with
+            `cache=False` for one-off downloads.
         :return: Dict of [{(pair, timeframe): Dataframe}]
         """
         logger.debug("Refreshing candle (OHLCV) data for %d pairs", len(pair_list))
@@ -3091,9 +3125,14 @@ class Exchange(LoggingMixin):
                 drop_incomplete_ = self._drop_incomplete_candle(
                     c_type, drop_hint if drop_incomplete is None else drop_incomplete
                 )
-                ohlcv_df = self._process_ohlcv_df(
-                    pair, timeframe, c_type, ticks, cache, drop_incomplete_, fetch_start_ms
-                )
+                if for_history_download:
+                    ohlcv_df = self._historical_ohlcv_to_dataframe(
+                        pair, timeframe, c_type, ticks, drop_incomplete_, fetch_start_ms
+                    )
+                else:
+                    ohlcv_df = self._process_ohlcv_df(
+                        pair, timeframe, c_type, ticks, cache, drop_incomplete_, fetch_start_ms
+                    )
 
                 results_df[(pair, timeframe, c_type)] = ohlcv_df
 

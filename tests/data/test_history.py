@@ -6,7 +6,7 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 from shutil import copyfile
-from unittest.mock import MagicMock, PropertyMock
+from unittest.mock import AsyncMock, MagicMock, PropertyMock
 
 import pytest
 from pandas import DataFrame
@@ -232,8 +232,8 @@ def test_load_cached_data_for_updating(testdatadir) -> None:
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT
     )
     assert not data.empty
-    # Last candle was removed - so 1 candle overlap
-    assert start_ts == test_data[-1][0] - 60 * 1000
+    # Keep the last candle in the cache while refetching it on append.
+    assert start_ts == test_data[-1][0]
     assert end_ts is None
 
     # timeframe starts earlier than the cached data - prepending
@@ -242,29 +242,38 @@ def test_load_cached_data_for_updating(testdatadir) -> None:
     data, start_ts, end_ts = _load_cached_data_for_updating(
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT, True
     )
-    assert_frame_equal(data, test_data_df.iloc[:-1])
+    assert_frame_equal(data, test_data_df)
     assert start_ts == test_data[0][0] - 1000
     assert end_ts == test_data[0][0]
 
+    # An explicit prepend end also applies when it falls before the first cached candle.
+    timerange = TimeRange("date", "date", test_data[0][0] / 1000 - 120, test_data[0][0] / 1000 - 60)
+    data, start_ts, end_ts = _load_cached_data_for_updating(
+        "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT, True
+    )
+    assert_frame_equal(data, test_data_df)
+    assert start_ts == test_data[0][0] - 120_000
+    assert end_ts == test_data[0][0] - 60_000
+
     # timeframe starts in the center of the cached data
-    # should return the cached data w/o the last item
+    # Keep the full cache and extend it without introducing a gap.
     timerange = TimeRange("date", None, test_data[0][0] / 1000 + 1, 0)
     data, start_ts, end_ts = _load_cached_data_for_updating(
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT
     )
 
-    assert_frame_equal(data, test_data_df.iloc[:-1])
-    assert test_data[-2][0] <= start_ts < test_data[-1][0]
+    assert_frame_equal(data, test_data_df)
+    assert start_ts == test_data[-1][0]
     assert end_ts is None
 
     # timeframe starts after the cached data
-    # should return the cached data w/o the last item
+    # Keep the full cache and extend it without introducing a gap.
     timerange = TimeRange("date", None, test_data[-1][0] / 1000 + 100, 0)
     data, start_ts, end_ts = _load_cached_data_for_updating(
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT
     )
-    assert_frame_equal(data, test_data_df.iloc[:-1])
-    assert test_data[-2][0] <= start_ts < test_data[-1][0]
+    assert_frame_equal(data, test_data_df)
+    assert start_ts == test_data[-1][0]
     assert end_ts is None
 
     # no datafile exist
@@ -351,6 +360,98 @@ def test_download_pair_history(
     assert not exchange._pairs_last_refresh_time
     assert file1_5.is_file()
     assert file2_5.is_file()
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+@pytest.mark.parametrize(
+    "stop_minute, fetch_minute, last_minute, expected",
+    [
+        (25, 40, 30, [10, 15, 20]),
+        (23, 40, 30, [10, 15, 20]),
+        (25, 40, 20, [10, 15, 20]),
+        (25, 25, 20, [10, 15, 20]),
+        (45, 22, 20, [10, 15]),
+    ],
+    ids=["overrun", "non-grid-stop", "closed-tail", "exact-close", "forming-tail"],
+)
+def test_download_pair_history_cutoff(
+    mocker,
+    default_conf,
+    tmp_path,
+    time_machine,
+    parallel,
+    stop_minute,
+    fetch_minute,
+    last_minute,
+    expected,
+):
+    default_conf["exchange"]["only_from_ccxt"] = True
+    pair = "UNITTEST/BTC"
+    timeframe = "5m"
+    candle_type = CandleType.SPOT
+    time_machine.move_to(dt_utc(2026, 11, 27, 0, fetch_minute), tick=False)
+    start = dt_utc(2026, 11, 27, 0, 10)
+    end = dt_utc(2026, 11, 27, 0, stop_minute)
+    timerange = TimeRange("date", "date", int(start.timestamp()), int(end.timestamp()))
+    exchange = get_patched_exchange(mocker, default_conf)
+    rows = [
+        [dt_ts(dt_utc(2026, 11, 27, 0, minute)), 2, 3, 1, 2, 4]
+        for minute in range(5, last_minute + 1, 5)
+    ]
+    exchange._api_async.fetch_ohlcv = AsyncMock(return_value=rows)
+    historic = mocker.spy(exchange, "get_historic_ohlcv")
+    handler = get_datahandler(tmp_path)
+    pair_candles = None
+    if parallel:
+        cached = ohlcv_to_dataframe(
+            [[dt_ts(start), 1, 1, 1, 1, 10]], timeframe, pair, drop_incomplete=False
+        )
+        handler.ohlcv_store(pair, timeframe, cached, candle_type)
+        pair_candles = _download_all_pairs_history_parallel(
+            exchange, [pair], timeframe, candle_type, timerange
+        )[(pair, timeframe, candle_type)]
+
+    assert _download_pair_history(
+        pair,
+        datadir=tmp_path,
+        exchange=exchange,
+        timeframe=timeframe,
+        candle_type=candle_type,
+        timerange=timerange,
+        pair_candles=pair_candles,
+    )
+    assert historic.call_count == (0 if parallel else 1)
+    stored = handler.ohlcv_load(pair, timeframe, candle_type, fill_missing=False)
+    assert stored["date"].tolist() == [dt_utc(2026, 11, 27, 0, minute) for minute in expected]
+    assert stored["open"].tolist() == [2] * len(expected)
+    assert stored["volume"].tolist() == [4] * len(expected)
+
+
+def test_bounded_download_preserves_cached_tail(mocker, default_conf, tmp_path):
+    pair = "UNITTEST/BTC"
+    timeframe = "5m"
+    candle_type = CandleType.SPOT
+    start = dt_utc(2026, 11, 26, 0, 10)
+    end = dt_utc(2026, 11, 26, 0, 25)
+    timerange = TimeRange("date", "date", int(start.timestamp()), int(end.timestamp()))
+    exchange = get_patched_exchange(mocker, default_conf)
+    historic = mocker.patch.object(exchange, "get_historic_ohlcv", return_value=DataFrame())
+    handler = get_datahandler(tmp_path)
+    rows = [[dt_ts(dt_utc(2026, 11, 26, 0, minute)), 2, 3, 1, 2, 4] for minute in (20, 25, 30)]
+    cached = ohlcv_to_dataframe(rows, timeframe, pair, drop_incomplete=False, fill_missing=False)
+    handler.ohlcv_store(pair, timeframe, cached, candle_type)
+
+    assert _download_pair_history(
+        pair,
+        datadir=tmp_path,
+        exchange=exchange,
+        timeframe=timeframe,
+        candle_type=candle_type,
+        timerange=timerange,
+    )
+    historic.assert_not_called()
+    stored = handler.ohlcv_load(pair, timeframe, candle_type, fill_missing=False)
+    assert_frame_equal(stored, cached, check_dtype=False)
 
 
 def test_download_pair_history2(mocker, default_conf, testdatadir, ohlcv_history) -> None:

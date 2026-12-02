@@ -3,7 +3,7 @@ import operator
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from pandas import DataFrame, concat
+from pandas import DataFrame, Timestamp, concat
 
 from freqtrade.candle_columns import get_candle_columns
 from freqtrade.configuration import TimeRange
@@ -186,12 +186,9 @@ def _load_cached_data_for_updating(
     prepend: bool = False,
 ) -> tuple[DataFrame, int | None, int | None]:
     """
-    Load cached data to download more data.
-    If timerange is passed in, checks whether data from before the stored data will be
-    downloaded.
-    If that's the case then what's available should be completely overwritten.
-    Otherwise downloads always start at the end of the available data to avoid data gaps.
-    Note: Only used by download_pair_history().
+    Load the full cache and determine the bounds for downloading more data.
+    Appends refetch the last cached candle. Prepends stop at the first cached candle
+    or at the requested end, whichever comes first.
     """
     start = None
     end = None
@@ -207,13 +204,13 @@ def _load_cached_data_for_updating(
         timeframe=timeframe,
         timerange=None,
         fill_missing=False,
-        drop_incomplete=True,
         warn_no_data=False,
         candle_type=candle_type,
     )
     if not data.empty:
         if prepend:
-            end = data.iloc[0]["date"]
+            first_cached = data.iloc[0]["date"]
+            end = min(end, first_cached) if end is not None else first_cached
         else:
             if start and start < data.iloc[0]["date"]:
                 # Earlier data than existing data requested, Update start date
@@ -274,6 +271,8 @@ def _download_pair_history(
             candle_type=candle_type,
             prepend=prepend,
         )
+        if until_ms is not None and since_ms is not None and since_ms >= until_ms:
+            return True
 
         logger.info(
             f'Download history data for "{pair}", {timeframe}, '
@@ -310,12 +309,12 @@ def _download_pair_history(
                 timeframe=timeframe,
                 since_ms=(
                     since_ms
-                    if since_ms
+                    if since_ms is not None
                     else int((dt_now() - timedelta(days=new_pairs_days)).timestamp()) * 1000
                 ),
                 is_new_pair=data.empty,
                 candle_type=candle_type,
-                until_ms=until_ms if until_ms else None,
+                until_ms=until_ms,
             )
             logger.info(
                 f"Downloaded data for {pair}, {timeframe}, {candle_type} with length "
@@ -328,11 +327,22 @@ def _download_pair_history(
                 f"{len(new_dataframe)}. Parallel Method."
             )
 
+        if not new_dataframe.empty:
+            # The exchange may return a full page past the requested end.
+            if since_ms is not None:
+                new_dataframe = new_dataframe.loc[
+                    new_dataframe["date"] >= Timestamp(since_ms, unit="ms", tz="UTC")
+                ]
+            if until_ms is not None:
+                new_dataframe = new_dataframe.loc[
+                    new_dataframe["date"] < Timestamp(until_ms, unit="ms", tz="UTC")
+                ]
+
         if data.empty:
             data = new_dataframe
-        else:
-            # Run cleaning again to ensure there were no duplicate candles
-            # Especially between existing and new data.
+        elif not new_dataframe.empty:
+            # Prefer the refreshed values for overlapping candles.
+            data = data.loc[~data["date"].isin(new_dataframe["date"])]
             data = clean_ohlcv_dataframe(
                 concat([data, new_dataframe], axis=0),
                 timeframe,
@@ -516,7 +526,9 @@ def _download_all_pairs_history_parallel(
         needed_pairs: ListPairsWithTimeframes = [
             (p, timeframe, candle_type) for p in [p for p in pairs]
         ]
-        candles = exchange.refresh_latest_ohlcv(needed_pairs, since_ms=since, cache=False)
+        candles = exchange.refresh_latest_ohlcv(
+            needed_pairs, since_ms=since, cache=False, for_history_download=True
+        )
 
     return candles
 
