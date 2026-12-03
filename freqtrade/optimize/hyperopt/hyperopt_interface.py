@@ -157,9 +157,7 @@ class IHyperOpt(ABC):
         ]
 
     def generate_trailing_params(self, params: dict) -> dict:
-        """
-        Create dict with trailing stop parameters.
-        """
+        """Create dict with trailing stop parameters."""
         return {
             "trailing_stop": params["trailing_stop"],
             "trailing_stop_positive": params["trailing_stop_positive"],

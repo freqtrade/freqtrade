@@ -17,9 +17,7 @@ def retrieve_progress_tracker(pt: CustomProgress | None) -> CustomProgress:
 
 
 def get_progress_tracker(**kwargs) -> CustomProgress:
-    """
-    Get progress Bar with custom columns.
-    """
+    """Get progress Bar with custom columns."""
     from freqtrade.loggers import error_console
 
     return CustomProgress(

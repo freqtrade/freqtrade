@@ -17,9 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class BaseActions(Enum):
-    """
-    Default action space, mostly used for type handling.
-    """
+    """Default action space, mostly used for type handling."""
 
     Neutral = 0
     Long_enter = 1
@@ -159,9 +157,7 @@ class BaseEnvironment(gym.Env):
 
     @abstractmethod
     def set_action_space(self):
-        """
-        Unique to the environment action count. Must be inherited.
-        """
+        """Unique to the environment action count. Must be inherited."""
 
     def action_masks(self) -> list[bool]:
         return [self._is_valid(action.value) for action in self.actions]
@@ -211,9 +207,7 @@ class BaseEnvironment(gym.Env):
         self.tensorboard_metrics = {}
 
     def reset(self, seed=None):
-        """
-        Reset is called at the beginning of every episode
-        """
+        """Reset is called at the beginning of every episode"""
         self.reset_tensorboard_log()
 
         self._done = False
@@ -245,9 +239,7 @@ class BaseEnvironment(gym.Env):
 
     @abstractmethod
     def step(self, action: int):
-        """
-        Step depends on action types, this must be inherited.
-        """
+        """Step depends on action types, this must be inherited."""
         return
 
     def _get_observation(self):
@@ -274,18 +266,14 @@ class BaseEnvironment(gym.Env):
             return features_window
 
     def get_trade_duration(self):
-        """
-        Get the trade duration if the agent is in a trade
-        """
+        """Get the trade duration if the agent is in a trade"""
         if self._last_trade_tick is None:
             return 0
         else:
             return self._current_tick - self._last_trade_tick
 
     def get_unrealized_profit(self):
-        """
-        Get the unrealized profit if the agent is in a trade
-        """
+        """Get the unrealized profit if the agent is in a trade"""
         if self._last_trade_tick is None:
             return 0.0
 
@@ -350,9 +338,7 @@ class BaseEnvironment(gym.Env):
         """
 
     def _update_unrealized_total_profit(self):
-        """
-        Update the unrealized total profit in case of episode end.
-        """
+        """Update the unrealized total profit in case of episode end."""
         if self._position in (Positions.Long, Positions.Short):
             pnl = self.get_unrealized_profit()
             if self.compound_trades:

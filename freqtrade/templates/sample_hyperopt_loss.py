@@ -44,9 +44,7 @@ class SampleHyperOptLoss(IHyperOptLoss):
         *args,
         **kwargs,
     ) -> float:
-        """
-        Objective function, returns smaller number for better results
-        """
+        """Objective function, returns smaller number for better results"""
         total_profit = results["profit_ratio"].sum()
         trade_duration = results["trade_duration"].mean()
 

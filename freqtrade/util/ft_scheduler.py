@@ -10,9 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class FtScheduler(Scheduler):
-    """
-    Scheduler which logs exceptions raised by a job and reschedules it.
-    """
+    """Scheduler which logs exceptions raised by a job and reschedules it."""
 
     def _run_job(self, job: Job) -> None:
         try:

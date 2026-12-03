@@ -7,9 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 def start_trading(args: dict[str, Any]) -> int:
-    """
-    Main entry point for trading mode
-    """
+    """Main entry point for trading mode"""
     # Import here to avoid loading worker module when it's not used
     from freqtrade.worker import Worker
 

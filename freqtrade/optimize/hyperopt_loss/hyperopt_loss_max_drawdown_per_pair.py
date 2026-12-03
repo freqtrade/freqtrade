@@ -25,9 +25,7 @@ class MaxDrawDownPerPairHyperOptLoss(IHyperOptLoss):
 
     @staticmethod
     def hyperopt_loss_function(backtest_stats: dict[str, Any], *args, **kwargs) -> float:
-        """
-        Objective function, returns smaller number for better results.
-        """
+        """Objective function, returns smaller number for better results."""
 
         ##############################################
         # Configurable parameters

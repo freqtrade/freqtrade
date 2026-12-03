@@ -22,9 +22,7 @@ def reduce_verbosity_for_bias_tester() -> None:
 
 
 def restore_verbosity_for_bias_tester() -> None:
-    """
-    Restore verbosity after bias tester.
-    """
+    """Restore verbosity after bias tester."""
     logger.info("Restoring log verbosity.")
     log_level = logging.NOTSET
     for logger_name in __BIAS_TESTER_LOGGERS:

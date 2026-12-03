@@ -1,6 +1,4 @@
-"""
-Delist pair list filter
-"""
+"""Delist pair list filter"""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -30,9 +28,7 @@ class DelistFilter(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return (
             f"{self.name} - Filtering pairs that will be delisted"
             + (

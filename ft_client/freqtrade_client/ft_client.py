@@ -119,8 +119,6 @@ def main_exec(parsed: dict[str, Any]):
 
 
 def main():
-    """
-    Main entry point for the client
-    """
+    """Main entry point for the client"""
     args = add_arguments()
     main_exec(args)

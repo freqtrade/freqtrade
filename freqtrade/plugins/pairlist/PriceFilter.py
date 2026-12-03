@@ -1,6 +1,4 @@
-"""
-Price pair list filter
-"""
+"""Price pair list filter"""
 
 import logging
 
@@ -47,9 +45,7 @@ class PriceFilter(IPairList):
         return True
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         active_price_filters = []
         if self._low_price_ratio != 0:
             active_price_filters.append(f"below {self._low_price_ratio:.1%}")

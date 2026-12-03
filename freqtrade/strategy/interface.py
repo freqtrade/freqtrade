@@ -226,9 +226,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         self.ft_load_hyper_params(self.config.get("runmode") == RunMode.HYPEROPT)
 
     def ft_bot_cleanup(self) -> None:
-        """
-        Clean up FreqAI and child threads
-        """
+        """Clean up FreqAI and child threads"""
         if getattr(self, "freqai", None):
             self.freqai.shutdown()
 
@@ -297,9 +295,7 @@ class IStrategy(ABC, HyperStrategyMixin):
     def check_buy_timeout(
         self, pair: str, trade: Trade, order: Order, current_time: datetime, **kwargs
     ) -> bool:
-        """
-        DEPRECATED: Please use `check_entry_timeout` instead.
-        """
+        """DEPRECATED: Please use `check_entry_timeout` instead."""
         return False
 
     def check_entry_timeout(
@@ -328,9 +324,7 @@ class IStrategy(ABC, HyperStrategyMixin):
     def check_sell_timeout(
         self, pair: str, trade: Trade, order: Order, current_time: datetime, **kwargs
     ) -> bool:
-        """
-        DEPRECATED: Please use `check_exit_timeout` instead.
-        """
+        """DEPRECATED: Please use `check_exit_timeout` instead."""
         return False
 
     def check_exit_timeout(
@@ -868,9 +862,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return []
 
     def version(self) -> str | None:
-        """
-        Returns version of the strategy.
-        """
+        """Returns version of the strategy."""
         return None
 
     def plot_annotations(
@@ -1034,9 +1026,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         current_exit_profit: float,
         **kwargs,
     ) -> tuple[float | None, str]:
-        """
-        wrapper around adjust_trade_position to handle the return value
-        """
+        """wrapper around adjust_trade_position to handle the return value"""
         resp = strategy_safe_wrapper(
             self.adjust_trade_position, default_retval=(None, ""), supress_error=True
         )(
@@ -1063,9 +1053,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return stake_amount, order_tag
 
     def __informative_pairs_freqai(self) -> ListPairsWithTimeframes:
-        """
-        Create informative-pairs needed for FreqAI
-        """
+        """Create informative-pairs needed for FreqAI"""
         if self.config.get("freqai", {}).get("enabled", False):
             whitelist_pairs = self.dp.current_whitelist()
             candle_type = self.config.get("candle_type_def", CandleType.SPOT)
@@ -1079,9 +1067,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return []
 
     def gather_informative_pairs(self) -> ListPairsWithTimeframes:
-        """
-        Internal method which gathers all informative pairs (user or automatically defined).
-        """
+        """Internal method which gathers all informative pairs (user or automatically defined)."""
         informative_pairs = self.informative_pairs()
         # Compatibility code for 2 tuple informative pairs
         informative_pairs = [
@@ -1127,9 +1113,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return list(set(informative_pairs))
 
     def get_strategy_name(self) -> str:
-        """
-        Returns strategy class name
-        """
+        """Returns strategy class name"""
         return self.__class__.__name__
 
     def lock_pair(
@@ -1876,9 +1860,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return df
 
     def ft_plot_annotations(self, pair: str, dataframe: DataFrame) -> list[AnnotationType]:
-        """
-        Internal wrapper around plot_dataframe
-        """
+        """Internal wrapper around plot_dataframe"""
         if len(dataframe) > 0:
             annotations = strategy_safe_wrapper(self.plot_annotations)(
                 pair=pair,

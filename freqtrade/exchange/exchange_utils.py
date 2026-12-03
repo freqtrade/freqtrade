@@ -1,6 +1,4 @@
-"""
-Exchange support utils
-"""
+"""Exchange support utils"""
 
 import inspect
 from datetime import UTC, datetime, timedelta
@@ -41,16 +39,12 @@ def is_exchange_known_ccxt(exchange_name: str, ccxt_module: CcxtModuleType | Non
 
 
 def ccxt_exchanges(ccxt_module: CcxtModuleType | None = None) -> list[str]:
-    """
-    Return the list of all exchanges known to ccxt
-    """
+    """Return the list of all exchanges known to ccxt"""
     return ccxt_module.exchanges if ccxt_module is not None else ccxt.exchanges
 
 
 def available_exchanges(ccxt_module: CcxtModuleType | None = None) -> list[str]:
-    """
-    Return exchanges available to the bot, i.e. non-bad exchanges in the ccxt list
-    """
+    """Return exchanges available to the bot, i.e. non-bad exchanges in the ccxt list"""
     exchanges = ccxt_exchanges(ccxt_module)
     return [x for x in exchanges if validate_exchange(x)[0]]
 
@@ -144,9 +138,7 @@ def _build_exchange_list_entry(
 
 
 def list_available_exchanges(all_exchanges: bool) -> list[ValidExchangesType]:
-    """
-    :return: List of tuples with exchangename, valid, reason.
-    """
+    """:return: List of tuples with exchangename, valid, reason."""
     exchanges = ccxt_exchanges() if all_exchanges else available_exchanges()
     from freqtrade.resolvers.exchange_resolver import ExchangeResolver
 
@@ -193,9 +185,7 @@ def date_minus_candles(timeframe: str, candle_count: int, date: datetime | None 
 
 
 def market_is_active(market: dict) -> bool:
-    """
-    Return True if the market is active.
-    """
+    """Return True if the market is active."""
     # "It's active, if the active flag isn't explicitly set to false. If it's missing or
     # true then it's true. If it's undefined, then it's most likely true, but not 100% )"
     # See https://github.com/ccxt/ccxt/issues/4874,

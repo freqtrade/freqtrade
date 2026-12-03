@@ -117,9 +117,7 @@ class IFreqaiModel(ABC):
         record_params(config, self.full_path)
 
     def __getstate__(self):
-        """
-        Return an empty state to be pickled in hyperopt
-        """
+        """Return an empty state to be pickled in hyperopt"""
         return {}
 
     def assert_config(self, config: Config) -> None:
@@ -209,9 +207,7 @@ class IFreqaiModel(ABC):
             )
 
     def start_scanning(self, *args, **kwargs) -> None:
-        """
-        Start `self._start_scanning` in a separate thread
-        """
+        """Start `self._start_scanning` in a separate thread"""
         _thread = threading.Thread(target=self._start_scanning, args=args, kwargs=kwargs)
         self._threads.append(_thread)
         _thread.start()
@@ -410,9 +406,7 @@ class IFreqaiModel(ABC):
     def _append_null_backtesting_predictions(
         self, dk: FreqaiDataKitchen, dataframe_backtest: DataFrame
     ) -> None:
-        """
-        Append neutral predictions for a backtest window whose model training failed.
-        """
+        """Append neutral predictions for a backtest window whose model training failed."""
         labels = dk.label_list + dk.unique_class_list
         predictions = DataFrame(0, index=range(len(dataframe_backtest)), columns=labels)
         do_preds = np.zeros(len(dataframe_backtest), dtype=np.int_)
@@ -611,9 +605,7 @@ class IFreqaiModel(ABC):
         return file_exists
 
     def set_full_path(self) -> None:
-        """
-        Creates and sets the full path for the identifier
-        """
+        """Creates and sets the full path for the identifier"""
         self.full_path = FreqaiDataKitchen.get_full_models_path(self.config)
         self.full_path.mkdir(parents=True, exist_ok=True)
 
@@ -722,9 +714,7 @@ class IFreqaiModel(ABC):
         pred_df["date_pred"] = strat_df_fixed["date"]
 
     def fit_live_predictions(self, dk: FreqaiDataKitchen, pair: str) -> None:
-        """
-        Fit the labels with a gaussian distribution
-        """
+        """Fit the labels with a gaussian distribution"""
         import scipy as spy
 
         # add classes from classifier label types if used
@@ -1021,9 +1011,7 @@ class IFreqaiModel(ABC):
 
     # deprecated functions
     def data_cleaning_train(self, dk: FreqaiDataKitchen, pair: str):
-        """
-        throw deprecation warning if this function is called
-        """
+        """throw deprecation warning if this function is called"""
         logger.warning(
             f"Your model {self.__class__.__name__} relies on the deprecated"
             " data pipeline. Please update your model to use the new data pipeline."
@@ -1050,9 +1038,7 @@ class IFreqaiModel(ABC):
         dd["test_labels"], _, _ = dk.label_pipeline.transform(dd["test_labels"])
 
     def data_cleaning_predict(self, dk: FreqaiDataKitchen, pair: str):
-        """
-        throw deprecation warning if this function is called
-        """
+        """throw deprecation warning if this function is called"""
         logger.warning(
             f"Your model {self.__class__.__name__} relies on the deprecated"
             " data pipeline. Please update your model to use the new data pipeline."

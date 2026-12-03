@@ -1,6 +1,4 @@
-"""
-Functions to handle deprecated settings
-"""
+"""Functions to handle deprecated settings"""
 
 import logging
 

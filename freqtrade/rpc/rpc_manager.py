@@ -1,6 +1,4 @@
-"""
-This module contains class to manage RPC communications (Telegram, API, ...)
-"""
+"""This module contains class to manage RPC communications (Telegram, API, ...)"""
 
 import logging
 import time
@@ -18,9 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class RPCManager:
-    """
-    Class to manage RPC objects (Telegram, API, ...)
-    """
+    """Class to manage RPC objects (Telegram, API, ...)"""
 
     def __init__(self, freqtrade) -> None:
         """Initializes all enabled rpc modules"""
@@ -76,9 +72,7 @@ class RPCManager:
             worker.start()
 
     def _worker(self, mod: RPCHandler, q: "Queue[RPCSendMsg | None]") -> None:
-        """
-        Deliver queued messages to the given module until the stop sentinel (None) is received.
-        """
+        """Deliver queued messages to the given module until the stop sentinel (None) is received."""
         while True:
             msg = q.get()
             try:
@@ -98,9 +92,7 @@ class RPCManager:
             logger.exception(f"Exception occurred within RPC module {mod.name}")
 
     def _dispatch(self, mod: RPCHandler, msg: RPCSendMsg) -> None:
-        """
-        Send a message to a module - either queued or directly.
-        """
+        """Send a message to a module - either queued or directly."""
         if q := self._queues.get(mod.name):
             # Shallow copy - handlers may modify the message, and it's shared across threads.
             q.put(msg.copy())
@@ -185,9 +177,7 @@ class RPCManager:
             self._dispatch(mod, msg)
 
     def process_msg_queue(self, queue: deque) -> None:
-        """
-        Process all messages in the queue.
-        """
+        """Process all messages in the queue."""
         while queue:
             msg = queue.popleft()
             logger.info(f"Sending rpc strategy_msg: {msg}")

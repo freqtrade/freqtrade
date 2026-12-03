@@ -159,9 +159,7 @@ class PyTorchModelTrainer(PyTorchTrainerInterface):
     def create_data_loaders_dictionary(
         self, data_dictionary: dict[str, pd.DataFrame], splits: list[str]
     ) -> dict[str, DataLoader]:
-        """
-        Converts the input data to PyTorch tensors using a data loader.
-        """
+        """Converts the input data to PyTorch tensors using a data loader."""
         data_loader_dictionary = {}
         for split in splits:
             x = self.data_convertor.convert_x(data_dictionary[f"{split}_features"], self.device)
@@ -229,16 +227,12 @@ class PyTorchModelTrainer(PyTorchTrainerInterface):
 
 
 class PyTorchTransformerTrainer(PyTorchModelTrainer):
-    """
-    Creating a trainer for the Transformer model.
-    """
+    """Creating a trainer for the Transformer model."""
 
     def create_data_loaders_dictionary(
         self, data_dictionary: dict[str, pd.DataFrame], splits: list[str]
     ) -> dict[str, DataLoader]:
-        """
-        Converts the input data to PyTorch tensors using a data loader.
-        """
+        """Converts the input data to PyTorch tensors using a data loader."""
         data_loader_dictionary = {}
         for split in splits:
             x = self.data_convertor.convert_x(data_dictionary[f"{split}_features"], self.device)

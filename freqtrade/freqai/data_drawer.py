@@ -123,9 +123,7 @@ class FreqaiDataDrawer:
             self.metric_tracker[pair][metric]["timestamp"].append(timestamp)
 
     def collect_metrics(self, time_spent: float, pair: str):
-        """
-        Add metrics to the metric tracker dictionary
-        """
+        """Add metrics to the metric tracker dictionary"""
         load1, load5, load15 = psutil.getloadavg()
         cpus = psutil.cpu_count()
         self.update_metric_tracker("train_time", time_spent, pair)
@@ -134,9 +132,7 @@ class FreqaiDataDrawer:
         self.update_metric_tracker("cpu_load15min", load15 / cpus, pair)
 
     def load_global_metadata_from_disk(self):
-        """
-        Locate and load a previously saved global metadata in present model folder.
-        """
+        """Locate and load a previously saved global metadata in present model folder."""
         exists = self.global_metadata_path.is_file()
         if exists:
             with self.global_metadata_path.open("r") as fp:
@@ -252,9 +248,7 @@ class FreqaiDataDrawer:
         return pair_df
 
     def save_historic_predictions_to_disk(self):
-        """
-        Save historic predictions pickle to disk
-        """
+        """Save historic predictions pickle to disk"""
         with self.historic_predictions_path.open("wb") as fp:
             cloudpickle.dump(self.historic_predictions, fp, protocol=cloudpickle.DEFAULT_PROTOCOL)
 
@@ -262,9 +256,7 @@ class FreqaiDataDrawer:
         shutil.copy(self.historic_predictions_path, self.historic_predictions_bkp_path)
 
     def save_metric_tracker_to_disk(self):
-        """
-        Save metric tracker of all pair metrics collected.
-        """
+        """Save metric tracker of all pair metrics collected."""
         with self.save_lock:
             with self.metric_tracker_path.open("w") as fp:
                 rapidjson.dump(
@@ -275,9 +267,7 @@ class FreqaiDataDrawer:
                 )
 
     def save_drawer_to_disk(self) -> None:
-        """
-        Save data drawer full of all pair model metadata in present model folder.
-        """
+        """Save data drawer full of all pair model metadata in present model folder."""
         with self.save_lock:
             with self.pair_dictionary_path.open("w") as fp:
                 rapidjson.dump(
@@ -285,9 +275,7 @@ class FreqaiDataDrawer:
                 )
 
     def save_global_metadata_to_disk(self, metadata: dict[str, Any]):
-        """
-        Save global metadata json to disk
-        """
+        """Save global metadata json to disk"""
         with self.save_lock:
             with self.global_metadata_path.open("w") as fp:
                 rapidjson.dump(
@@ -520,9 +508,7 @@ class FreqaiDataDrawer:
         return dataframe_new
 
     def return_null_values_to_strategy(self, dataframe: DataFrame, dk: FreqaiDataKitchen) -> None:
-        """
-        Build 0 filled dataframe to return to strategy
-        """
+        """Build 0 filled dataframe to return to strategy"""
 
         dk.find_features(dataframe)
         dk.find_labels(dataframe)

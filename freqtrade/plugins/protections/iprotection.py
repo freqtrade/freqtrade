@@ -60,9 +60,7 @@ class IProtection(LoggingMixin, ABC):
 
     @property
     def stop_duration_str(self) -> str:
-        """
-        Output configured stop duration in either candles or minutes
-        """
+        """Output configured stop duration in either candles or minutes"""
         if self._stop_duration_candles:
             return (
                 f"{self._stop_duration_candles} "
@@ -73,9 +71,7 @@ class IProtection(LoggingMixin, ABC):
 
     @property
     def lookback_period_str(self) -> str:
-        """
-        Output configured lookback period in either candles or minutes
-        """
+        """Output configured lookback period in either candles or minutes"""
         if self._lookback_period_candles:
             return (
                 f"{self._lookback_period_candles} "
@@ -86,9 +82,7 @@ class IProtection(LoggingMixin, ABC):
 
     @property
     def unlock_reason_time_element(self) -> str:
-        """
-        Output configured unlock time or stop duration
-        """
+        """Output configured unlock time or stop duration"""
         if self._unlock_at is not None:
             return f"until {self._unlock_at}"
         else:

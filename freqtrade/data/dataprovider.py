@@ -290,9 +290,7 @@ class DataProvider:
         return (df.copy(), la)
 
     def add_pairlisthandler(self, pairlists) -> None:
-        """
-        Allow adding pairlisthandler after initialization
-        """
+        """Allow adding pairlisthandler after initialization"""
         self._pairlists = pairlists
 
     def historic_ohlcv(self, pair: str, timeframe: str, candle_type: str = "") -> DataFrame:
@@ -446,9 +444,7 @@ class DataProvider:
             raise OperationalException("Dataprovider was not initialized with a pairlist provider.")
 
     def clear_cache(self):
-        """
-        Clear pair dataframe cache.
-        """
+        """Clear pair dataframe cache."""
         self.__cached_pairs = {}
         # Don't reset backtesting pairs -
         # otherwise they're reloaded each time during hyperopt due to with analyze_per_epoch
@@ -462,9 +458,7 @@ class DataProvider:
         pairlist: ListPairsWithTimeframes,
         helping_pairs: ListPairsWithTimeframes | None = None,
     ) -> None:
-        """
-        Refresh data, called with each cycle
-        """
+        """Refresh data, called with each cycle"""
         if self._exchange is None:
             raise OperationalException(NO_EXCHANGE_EXCEPTION)
         final_pairs = (pairlist + helping_pairs) if helping_pairs else pairlist
@@ -474,9 +468,7 @@ class DataProvider:
         self.refresh_latest_trades(pairlist)
 
     def refresh_latest_trades(self, pairlist: ListPairsWithTimeframes) -> None:
-        """
-        Refresh latest trades data (if enabled in config)
-        """
+        """Refresh latest trades data (if enabled in config)"""
 
         use_public_trades = self._config.get("exchange", {}).get("use_public_trades", False)
         if use_public_trades and self._exchange:

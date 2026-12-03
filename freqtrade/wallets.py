@@ -82,9 +82,7 @@ class Wallets:
             return 0
 
     def get_collateral(self) -> float:
-        """
-        Get total collateral for liquidation price calculation.
-        """
+        """Get total collateral for liquidation price calculation."""
         if self._config.get("margin_mode") == "cross":
             # free includes all balances and, combined with position collateral,
             # is used as "wallet balance".
@@ -457,9 +455,7 @@ class Wallets:
         return stake_amount
 
     def _local_log(self, msg: str, level: Literal["info", "warning", "debug"] = "info") -> None:
-        """
-        Log a message to the local log.
-        """
+        """Log a message to the local log."""
         if not self._is_backtest:
             if level == "warning":
                 logger.warning(msg)

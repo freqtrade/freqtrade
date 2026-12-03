@@ -1,6 +1,4 @@
-"""
-Volatility pairlist filter
-"""
+"""Volatility pairlist filter"""
 
 import logging
 import sys
@@ -20,9 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class VolatilityFilter(IPairList):
-    """
-    Filters pairs by volatility
-    """
+    """Filters pairs by volatility"""
 
     supports_backtesting = SupportsBacktesting.NO
 
@@ -46,9 +42,7 @@ class VolatilityFilter(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return (
             f"{self.name} - Filtering pairs with volatility range "
             f"{self._min_volatility}-{self._max_volatility} over the "

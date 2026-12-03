@@ -16,16 +16,12 @@ def timeframe_to_seconds(timeframe: str) -> int:
 
 
 def timeframe_to_minutes(timeframe: str) -> int:
-    """
-    Same as timeframe_to_seconds, but returns minutes.
-    """
+    """Same as timeframe_to_seconds, but returns minutes."""
     return ccxt.Exchange.parse_timeframe(timeframe) // 60
 
 
 def timeframe_to_msecs(timeframe: str) -> int:
-    """
-    Same as timeframe_to_seconds, but returns milliseconds.
-    """
+    """Same as timeframe_to_seconds, but returns milliseconds."""
     return ccxt.Exchange.parse_timeframe(timeframe) * 1000
 
 

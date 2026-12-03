@@ -1,8 +1,6 @@
 # pragma pylint: disable=attribute-defined-outside-init
 
-"""
-This module load custom strategies
-"""
+"""This module load custom strategies"""
 
 import logging
 import tempfile
@@ -24,9 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class StrategyResolver(IResolver):
-    """
-    This class contains the logic to load custom strategy class
-    """
+    """This class contains the logic to load custom strategy class"""
 
     object_type = IStrategy
     object_type_str = "Strategy"
@@ -128,9 +124,7 @@ class StrategyResolver(IResolver):
 
     @staticmethod
     def _normalize_attributes(strategy: IStrategy) -> IStrategy:
-        """
-        Normalize attributes to have the correct type.
-        """
+        """Normalize attributes to have the correct type."""
         # Sort and apply type conversions
         if hasattr(strategy, "minimal_roi"):
             strategy.minimal_roi = dict(

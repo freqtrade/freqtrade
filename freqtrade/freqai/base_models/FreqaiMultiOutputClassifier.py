@@ -73,15 +73,11 @@ class FreqaiMultiOutputClassifier(MultiOutputClassifier):
         return self
 
     def predict_proba(self, X):
-        """
-        Get predict_proba and stack arrays horizontally
-        """
+        """Get predict_proba and stack arrays horizontally"""
         results = np.hstack(super().predict_proba(X))
         return np.squeeze(results)
 
     def predict(self, X):
-        """
-        Get predict and squeeze into 2D array
-        """
+        """Get predict and squeeze into 2D array"""
         results = super().predict(X)
         return np.squeeze(results)

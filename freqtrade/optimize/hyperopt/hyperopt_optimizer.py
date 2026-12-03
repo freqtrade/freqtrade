@@ -157,9 +157,7 @@ class HyperOptimizer:
                 self.hyperopt_pickle_magic(modules.__bases__)
 
     def _get_params_details(self, params: dict) -> dict:
-        """
-        Return the params for each space
-        """
+        """Return the params for each space"""
         result: dict = {}
 
         for space in self.spaces:
@@ -199,9 +197,7 @@ class HyperOptimizer:
         return result
 
     def _get_no_optimize_details(self) -> dict[str, Any]:
-        """
-        Get non-optimized parameters
-        """
+        """Get non-optimized parameters"""
         result: dict[str, Any] = {}
         strategy = self.backtesting.strategy
         if not HyperoptTools.has_space(self.config, "roi"):
@@ -220,9 +216,7 @@ class HyperOptimizer:
         return result
 
     def init_spaces(self):
-        """
-        Assign the dimensions in the hyperoptimization space.
-        """
+        """Assign the dimensions in the hyperoptimization space."""
         spaces = ["buy", "sell", "protection", "roi", "stoploss", "trailing", "trades"]
         spaces += [s for s in self.custom_hyperopt.get_available_spaces() if s not in spaces]
 

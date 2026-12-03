@@ -1,6 +1,4 @@
-"""
-This module loads custom exchanges
-"""
+"""This module loads custom exchanges"""
 
 import logging
 from inspect import isclass
@@ -16,9 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class ExchangeResolver(IResolver):
-    """
-    This class contains all the logic to load a custom exchange class
-    """
+    """This class contains all the logic to load a custom exchange class"""
 
     object_type = Exchange
 

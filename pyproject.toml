@@ -262,6 +262,7 @@ extend-select = [
   "ASYNC",  # flake8-async
   "NPY",    # numpy
   "DTZ",    # flake8-datetimez
+  "D200",   # pydocstyle - one-line docstring should fit on one line
 ]
 
 extend-ignore = [

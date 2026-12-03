@@ -91,9 +91,7 @@ class ExternalMessageConsumer:
         self.start()
 
     def start(self):
-        """
-        Start the main internal loop in another thread to run coroutines
-        """
+        """Start the main internal loop in another thread to run coroutines"""
         if self._thread and self._loop:
             return
 
@@ -107,9 +105,7 @@ class ExternalMessageConsumer:
         self._main_task = asyncio.run_coroutine_threadsafe(self._main(), loop=self._loop)
 
     def shutdown(self):
-        """
-        Shutdown the loop, thread, and tasks
-        """
+        """Shutdown the loop, thread, and tasks"""
         if self._thread and self._loop:
             logger.info("Stopping ExternalMessageConsumer")
             self._running = False
@@ -309,9 +305,7 @@ class ExternalMessageConsumer:
             channel_stream.publish(request)
 
     def handle_producer_message(self, producer: Producer, message: dict[str, Any]):
-        """
-        Handles external messages from a Producer
-        """
+        """Handles external messages from a Producer"""
         producer_name = producer.get("name", "default")
 
         try:

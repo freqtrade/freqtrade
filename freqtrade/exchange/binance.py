@@ -233,9 +233,7 @@ class Binance(Exchange):
         is_new_pair: bool = False,
         until_ms: int | None = None,
     ) -> DataFrame:
-        """
-        Fastly fetch OHLCV data by leveraging https://data.binance.vision.
-        """
+        """Fastly fetch OHLCV data by leveraging https://data.binance.vision."""
         with self._loop_lock:
             df = self.loop.run_until_complete(
                 download_archive_ohlcv(

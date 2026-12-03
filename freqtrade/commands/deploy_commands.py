@@ -32,9 +32,7 @@ def start_create_userdir(args: dict[str, Any]) -> None:
 
 
 def deploy_new_strategy(strategy_name: str, strategy_path: Path, subtemplate: str) -> None:
-    """
-    Deploy new strategy from template to strategy_path
-    """
+    """Deploy new strategy from template to strategy_path"""
     from freqtrade.util import render_template, render_template_with_fallback
 
     fallback = "full"

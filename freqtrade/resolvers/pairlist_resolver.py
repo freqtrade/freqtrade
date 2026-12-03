@@ -1,8 +1,6 @@
 # pragma pylint: disable=attribute-defined-outside-init
 
-"""
-This module load custom pairlists
-"""
+"""This module load custom pairlists"""
 
 import logging
 from pathlib import Path
@@ -16,9 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class PairListResolver(IResolver):
-    """
-    This class contains all the logic to load custom PairList class
-    """
+    """This class contains all the logic to load custom PairList class"""
 
     object_type = IPairList
     object_type_str = "Pairlist"

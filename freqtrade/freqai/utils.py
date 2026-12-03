@@ -154,9 +154,7 @@ def plot_feature_importance(
 
 
 def record_params(config: dict[str, Any], full_path: Path) -> None:
-    """
-    Records run params in the full path for reproducibility
-    """
+    """Records run params in the full path for reproducibility"""
     params_record_path = full_path / "run_params.json"
 
     run_params = {

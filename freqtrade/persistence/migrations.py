@@ -410,9 +410,7 @@ def fix_wrong_max_stake_amount(engine):
 
 
 def check_migrate(engine: Engine, decl_base, previous_tables: list[str]) -> None:
-    """
-    Checks if migration is necessary and migrates if necessary
-    """
+    """Checks if migration is necessary and migrates if necessary"""
     inspector = inspect(engine)
 
     cols_trades = inspector.get_columns("trades")

@@ -14,21 +14,15 @@ class CooldownPeriod(IProtection):
     has_local_stop: bool = True
 
     def _reason(self) -> str:
-        """
-        LockReason to use
-        """
+        """LockReason to use"""
         return f"Cooldown period for {self.unlock_reason_time_element}."
 
     def short_desc(self) -> str:
-        """
-        Short method description - used for startup messages
-        """
+        """Short method description - used for startup messages"""
         return f"{self.name} - Cooldown period {self.unlock_reason_time_element}."
 
     def _cooldown_period(self, pair: str, date_now: datetime) -> ProtectionReturn | None:
-        """
-        Get last trade for this pair
-        """
+        """Get last trade for this pair"""
         look_back_until = date_now - timedelta(minutes=self._lookback_period)
         # filters = [
         #     Trade.is_open.is_(False),

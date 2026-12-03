@@ -1,8 +1,6 @@
 # pragma pylint: disable=unused-argument, unused-variable, protected-access, invalid-name
 
-"""
-This module manage Telegram communication
-"""
+"""This module manage Telegram communication"""
 
 import asyncio
 import json
@@ -168,9 +166,7 @@ class Telegram(RPCHandler):
         self._start_thread()
 
     def _start_thread(self):
-        """
-        Creates and starts the polling thread
-        """
+        """Creates and starts the polling thread"""
         self._thread = Thread(target=self._init, name="FTTelegram")
         self._thread.start()
 
@@ -538,9 +534,7 @@ class Telegram(RPCHandler):
     def __format_profit_fiat(
         self, msg: RPCExitMsg, key: Literal["stake_amount", "profit_amount", "cumulative_profit"]
     ) -> str:
-        """
-        Format Fiat currency to append to regular profit output
-        """
+        """Format Fiat currency to append to regular profit output"""
         profit_fiat_extra = ""
         if self._rpc._fiat_converter and (fiat_currency := msg.get("fiat_currency")):
             profit_fiat = self._rpc._fiat_converter.convert_amount(
@@ -682,9 +676,7 @@ class Telegram(RPCHandler):
             )
 
     def _get_exit_emoji(self, msg):
-        """
-        Get emoji for exit-messages
-        """
+        """Get emoji for exit-messages"""
 
         if float(msg["profit_ratio"]) >= 0.05:
             return "\N{ROCKET}"
@@ -696,9 +688,7 @@ class Telegram(RPCHandler):
             return "\N{CROSS MARK}"
 
     def _prepare_order_details(self, filled_orders: list, quote_currency: str, is_open: bool):
-        """
-        Prepare details of trade with entry adjustment enabled
-        """
+        """Prepare details of trade with entry adjustment enabled"""
         lines_detail: list[str] = []
         if len(filled_orders) > 0:
             first_avg = filled_orders[0]["safe_price"]
@@ -764,9 +754,7 @@ class Telegram(RPCHandler):
             await self.__send_order_msg(lines, r)
 
     async def __send_order_msg(self, lines: list[str], r: dict[str, Any]) -> None:
-        """
-        Send status message.
-        """
+        """Send status message."""
         msg = ""
 
         for line in lines:
@@ -796,10 +784,7 @@ class Telegram(RPCHandler):
             await self._status_msg(update, context)
 
     async def _status_msg(self, update: Update, context: CallbackContext) -> None:
-        """
-        handler for `/status` and `/status <id>`.
-
-        """
+        """handler for `/status` and `/status <id>`."""
         # Check if there's at least one numerical ID provided.
         # If so, try to get only these trades.
         trade_ids = []
@@ -907,9 +892,7 @@ class Telegram(RPCHandler):
             await self.__send_status_msg(lines, r)
 
     async def __send_status_msg(self, lines: list[str], r: dict[str, Any]) -> None:
-        """
-        Send status message.
-        """
+        """Send status message."""
         msg = ""
 
         for line in lines:
@@ -1444,9 +1427,7 @@ class Telegram(RPCHandler):
 
     @authorized_only
     async def _reload_trade_from_exchange(self, update: Update, context: CallbackContext) -> None:
-        """
-        Handler for /reload_trade <tradeid>.
-        """
+        """Handler for /reload_trade <tradeid>."""
         if not context.args or len(context.args) == 0:
             raise RPCException("Trade-id not set.")
         trade_id = int(context.args[0])

@@ -2,9 +2,7 @@ from freqtrade.enums.exittype import ExitType
 
 
 class ExitCheckTuple:
-    """
-    NamedTuple for Exit type + reason
-    """
+    """NamedTuple for Exit type + reason"""
 
     exit_type: ExitType
     exit_reason: str = ""

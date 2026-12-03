@@ -1,6 +1,4 @@
-"""
-Spread pair list filter
-"""
+"""Spread pair list filter"""
 
 import logging
 
@@ -37,9 +35,7 @@ class SpreadFilter(IPairList):
         return True
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return (
             f"{self.name} - Filtering pairs with ask/bid diff above {self._max_spread_ratio:.2%}."
         )

@@ -28,9 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 class BaseParameter(ABC):
-    """
-    Defines a parameter that can be optimized by hyperopt.
-    """
+    """Defines a parameter that can be optimized by hyperopt."""
 
     space: str | None
     default: Any
@@ -108,9 +106,7 @@ class BaseParameter(ABC):
 
     @abstractmethod
     def get_space(self, name: str) -> Union["Integer", "Real", "SKDecimal", "Categorical"]:
-        """
-        Get-space - will be used by Hyperopt to get the hyperopt Space
-        """
+        """Get-space - will be used by Hyperopt to get the hyperopt Space"""
 
     def can_optimize(self):
         return (

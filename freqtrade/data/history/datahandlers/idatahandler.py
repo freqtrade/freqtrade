@@ -44,9 +44,7 @@ class IDataHandler(ABC):
 
     @classmethod
     def _get_file_extension(cls) -> str:
-        """
-        Get file extension for this particular datahandler
-        """
+        """Get file extension for this particular datahandler"""
         raise NotImplementedError()
 
     @classmethod
@@ -472,9 +470,7 @@ class IDataHandler(ABC):
         warn_no_data: bool,
         warn_price: bool = False,
     ) -> bool:
-        """
-        Warn on empty dataframe
-        """
+        """Warn on empty dataframe"""
         if pairdf.empty:
             if warn_no_data:
                 logger.warning(

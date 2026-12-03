@@ -1,6 +1,4 @@
-"""
-Full trade slots pair list filter
-"""
+"""Full trade slots pair list filter"""
 
 import logging
 
@@ -16,9 +14,7 @@ class FullTradesFilter(IPairList):
     supports_backtesting = SupportsBacktesting.NO_ACTION
 
     def short_desc(self) -> str:
-        """
-        Short allowlist method description - used for startup-messages
-        """
+        """Short allowlist method description - used for startup-messages"""
         return f"{self.name} - Shrink whitelist when trade slots are full."
 
     @staticmethod

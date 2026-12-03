@@ -16,9 +16,7 @@ class Actions(Enum):
 
 
 class Base3ActionRLEnv(BaseEnvironment):
-    """
-    Base class for a 3 action environment
-    """
+    """Base class for a 3 action environment"""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

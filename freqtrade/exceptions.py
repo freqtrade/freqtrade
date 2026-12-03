@@ -13,9 +13,7 @@ class OperationalException(FreqtradeException):
 
 
 class ConfigurationError(OperationalException):
-    """
-    Configuration error. Usually caused by invalid configuration.
-    """
+    """Configuration error. Usually caused by invalid configuration."""
 
 
 class DependencyException(FreqtradeException):

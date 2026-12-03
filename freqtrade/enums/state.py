@@ -2,9 +2,7 @@ from enum import Enum
 
 
 class State(Enum):
-    """
-    Bot application states
-    """
+    """Bot application states"""
 
     RUNNING = 1
     PAUSED = 2

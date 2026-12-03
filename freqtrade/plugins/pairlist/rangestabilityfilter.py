@@ -1,6 +1,4 @@
-"""
-Rate of change pairlist filter
-"""
+"""Rate of change pairlist filter"""
 
 import logging
 
@@ -40,9 +38,7 @@ class RangeStabilityFilter(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         max_rate_desc = ""
         if self._max_rate_of_change:
             max_rate_desc = f" and above {self._max_rate_of_change}"

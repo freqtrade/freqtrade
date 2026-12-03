@@ -147,9 +147,7 @@ def _print_objs_tabular(objs: list, print_colorized: bool) -> None:
 
 
 def start_list_strategies(args: dict[str, Any]) -> None:
-    """
-    Print files with Strategy custom classes available in the directory
-    """
+    """Print files with Strategy custom classes available in the directory"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.resolvers import StrategyResolver
     from freqtrade.strategy.hyper import detect_all_parameters
@@ -184,9 +182,7 @@ def start_list_strategies(args: dict[str, Any]) -> None:
 
 
 def start_list_freqAI_models(args: dict[str, Any]) -> None:
-    """
-    Print files with FreqAI models custom classes available in the directory
-    """
+    """Print files with FreqAI models custom classes available in the directory"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.resolvers.freqaimodel_resolver import FreqaiModelResolver
 
@@ -202,9 +198,7 @@ def start_list_freqAI_models(args: dict[str, Any]) -> None:
 
 
 def start_list_hyperopt_loss_functions(args: dict[str, Any]) -> None:
-    """
-    Print files with FreqAI models custom classes available in the directory
-    """
+    """Print files with FreqAI models custom classes available in the directory"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.resolvers.hyperopt_resolver import HyperOptLossResolver
 
@@ -220,9 +214,7 @@ def start_list_hyperopt_loss_functions(args: dict[str, Any]) -> None:
 
 
 def start_list_timeframes(args: dict[str, Any]) -> None:
-    """
-    Print timeframes available on Exchange
-    """
+    """Print timeframes available on Exchange"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.resolvers import ExchangeResolver
 
@@ -374,9 +366,7 @@ def start_list_markets(args: dict[str, Any], pairs_only: bool = False) -> None:
 
 
 def start_show_trades(args: dict[str, Any]) -> None:
-    """
-    Show trades
-    """
+    """Show trades"""
     import json
 
     from freqtrade.configuration import setup_utils_configuration

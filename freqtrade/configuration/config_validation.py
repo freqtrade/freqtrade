@@ -111,9 +111,7 @@ def _validate_unlimited_amount(conf: dict[str, Any]) -> None:
 
 
 def _validate_price_config(conf: dict[str, Any]) -> None:
-    """
-    When using market orders, price sides must be using the "other" side of the price
-    """
+    """When using market orders, price sides must be using the "other" side of the price"""
     if conf.get("order_types", {}).get("entry") == "market" and conf.get("entry_pricing", {}).get(
         "price_side"
     ) not in ("ask", "other"):
@@ -158,9 +156,7 @@ def _validate_trailing_stoploss(conf: dict[str, Any]) -> None:
 
 
 def _validate_edge(conf: dict[str, Any]) -> None:
-    """
-    Edge and Dynamic whitelist should not both be enabled, since edge overrides dynamic whitelists.
-    """
+    """Edge and Dynamic whitelist should not both be enabled, since edge overrides dynamic whitelists."""
 
     if conf.get("edge", {}).get("enabled"):
         raise ConfigurationError(
@@ -169,9 +165,7 @@ def _validate_edge(conf: dict[str, Any]) -> None:
 
 
 def _validate_whitelist(conf: dict[str, Any]) -> None:
-    """
-    Dynamic whitelist does not require pair_whitelist to be set - however StaticWhitelist does.
-    """
+    """Dynamic whitelist does not require pair_whitelist to be set - however StaticWhitelist does."""
     if conf.get("runmode", RunMode.OTHER) in [
         RunMode.OTHER,
         RunMode.PLOT,

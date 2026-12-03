@@ -26,27 +26,21 @@ class MaxDrawdown(IProtection):
         # TODO: Implement checks to limit max_drawdown to sensible values
 
     def short_desc(self) -> str:
-        """
-        Short method description - used for startup-messages
-        """
+        """Short method description - used for startup-messages"""
         return (
             f"{self.name} - Max drawdown protection, stop trading if drawdown is > "
             f"{self._max_allowed_drawdown} within {self.lookback_period_str}."
         )
 
     def _reason(self, drawdown: float) -> str:
-        """
-        LockReason to use
-        """
+        """LockReason to use"""
         return (
             f"{drawdown} passed {self._max_allowed_drawdown} in {self.lookback_period_str}, "
             f"locking {self.unlock_reason_time_element}."
         )
 
     def _max_drawdown(self, date_now: datetime, starting_balance: float) -> ProtectionReturn | None:
-        """
-        Evaluate recent trades for drawdown ...
-        """
+        """Evaluate recent trades for drawdown ..."""
         look_back_until = date_now - timedelta(minutes=self._lookback_period)
 
         trades_in_window = Trade.get_trades_proxy(is_open=False, close_date=look_back_until)

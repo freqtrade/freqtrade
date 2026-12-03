@@ -9,9 +9,7 @@ from freqtrade.persistence.base import ModelBase, SessionType
 
 
 class PairLock(ModelBase):
-    """
-    Pair Locks database model.
-    """
+    """Pair Locks database model."""
 
     __tablename__ = "pairlocks"
     session: ClassVar[SessionType]

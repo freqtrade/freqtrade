@@ -32,9 +32,7 @@ class CrossMarketPairList(IPairList):
         self._pair_cache: FtTTLCache = FtTTLCache(maxsize=1, ttl=self._refresh_period)
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         pairs_exist_on = self._pairs_exist_on
         msg = f"{self.name} - Pairs that exists on {pairs_exist_on.capitalize()}."
         return msg

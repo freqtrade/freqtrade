@@ -177,9 +177,7 @@ def add_profit(fig, row, data: pd.DataFrame, column: str, name: str) -> make_sub
 def add_max_drawdown(
     fig, row, trades: pd.DataFrame, df_comb: pd.DataFrame, timeframe: str, starting_balance: float
 ) -> make_subplots:
-    """
-    Add scatter points indicating max drawdown
-    """
+    """Add scatter points indicating max drawdown"""
     try:
         drawdown = calculate_max_drawdown(trades, starting_balance=starting_balance)
 
@@ -201,9 +199,7 @@ def add_max_drawdown(
 
 
 def add_underwater(fig, row, trades: pd.DataFrame, starting_balance: float) -> make_subplots:
-    """
-    Add underwater plots
-    """
+    """Add underwater plots"""
     try:
         underwater = calculate_underwater(
             trades, value_col="profit_abs", starting_balance=starting_balance
@@ -235,9 +231,7 @@ def add_underwater(fig, row, trades: pd.DataFrame, starting_balance: float) -> m
 
 
 def add_parallelism(fig, row, trades: pd.DataFrame, timeframe: str) -> make_subplots:
-    """
-    Add Chart showing trade parallelism
-    """
+    """Add Chart showing trade parallelism"""
     try:
         result = analyze_trade_parallelism(trades, timeframe)
 
@@ -256,9 +250,7 @@ def add_parallelism(fig, row, trades: pd.DataFrame, timeframe: str) -> make_subp
 
 
 def plot_trades(fig, trades: pd.DataFrame) -> make_subplots:
-    """
-    Add trades to "fig"
-    """
+    """Add trades to fig"""
     # Trades can be empty
     if trades is not None and len(trades) > 0:
         # Create description for exit summarizing the trade
@@ -599,9 +591,7 @@ def generate_profit_graph(
 
 
 def generate_plot_filename(pair: str, timeframe: str) -> str:
-    """
-    Generate filenames per pair/timeframe to be used for storing plots
-    """
+    """Generate filenames per pair/timeframe to be used for storing plots"""
     pair_s = pair_to_filename(pair)
     file_name = "freqtrade-plot-" + pair_s + "-" + timeframe + ".html"
 

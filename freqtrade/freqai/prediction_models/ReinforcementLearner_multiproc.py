@@ -16,9 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class ReinforcementLearner_multiproc(ReinforcementLearner):
-    """
-    Demonstration of how to build vectorized environments
-    """
+    """Demonstration of how to build vectorized environments"""
 
     def set_train_and_eval_environments(
         self,

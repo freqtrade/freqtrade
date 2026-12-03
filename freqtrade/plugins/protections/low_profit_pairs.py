@@ -22,18 +22,14 @@ class LowProfitPairs(IProtection):
         self._only_per_side = protection_config.get("only_per_side", False)
 
     def short_desc(self) -> str:
-        """
-        Short method description - used for startup-messages
-        """
+        """Short method description - used for startup-messages"""
         return (
             f"{self.name} - Low Profit Protection, locks pairs with "
             f"profit < {self._required_profit} within {self.lookback_period_str}."
         )
 
     def _reason(self, profit: float, side: LongShort) -> str:
-        """
-        LockReason to use
-        """
+        """LockReason to use"""
         side_str = f" for {side} trades" if self._only_per_side else ""
         return (
             f"{profit} < {self._required_profit} in {self.lookback_period_str}{side_str}, "
@@ -43,9 +39,7 @@ class LowProfitPairs(IProtection):
     def _low_profit(
         self, date_now: datetime, pair: str, side: LongShort
     ) -> ProtectionReturn | None:
-        """
-        Evaluate recent trades for pair
-        """
+        """Evaluate recent trades for pair"""
         look_back_until = date_now - timedelta(minutes=self._lookback_period)
         # filters = [
         #     Trade.is_open.is_(False),

@@ -63,9 +63,7 @@ def start_backtesting(args: dict[str, Any]) -> None:
 
 
 def start_backtesting_show(args: dict[str, Any]) -> None:
-    """
-    Show previous backtest result
-    """
+    """Show previous backtest result"""
     from freqtrade.configuration import setup_utils_configuration
 
     config = setup_utils_configuration(args, RunMode.UTIL_NO_EXCHANGE)
@@ -102,9 +100,7 @@ def start_backtesting_show(args: dict[str, Any]) -> None:
 
 
 def _export_backtest_params(config: Config, strategy_name: str, params: dict[str, Any]) -> None:
-    """
-    Write the parameters of a stored backtest to the strategy's parameter file.
-    """
+    """Write the parameters of a stored backtest to the strategy's parameter file."""
     from freqtrade.optimize.hyperopt_tools import HyperoptTools
 
     fn = HyperoptTools.get_strategy_filename(config, strategy_name)

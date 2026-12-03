@@ -1,8 +1,6 @@
 # pragma pylint: disable=attribute-defined-outside-init
 
-"""
-This module load custom hyperopt
-"""
+"""This module load custom hyperopt"""
 
 import logging
 from pathlib import Path
@@ -17,9 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class HyperOptLossResolver(IResolver):
-    """
-    This class contains all the logic to load custom hyperopt loss class
-    """
+    """This class contains all the logic to load custom hyperopt loss class"""
 
     object_type = IHyperOptLoss
     object_type_str = "HyperoptLoss"

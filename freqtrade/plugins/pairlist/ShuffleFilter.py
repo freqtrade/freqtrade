@@ -1,6 +1,4 @@
-"""
-Shuffle pair list filter
-"""
+"""Shuffle pair list filter"""
 
 import logging
 import random
@@ -47,9 +45,7 @@ class ShuffleFilter(IPairList):
         )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return f"{self.name} - Shuffling pairs every {self._shuffle_freq}" + (
             f", seed = {self._seed}." if self._seed is not None else "."
         )

@@ -34,6 +34,4 @@ class IHyperOptLoss(ABC):
         starting_balance: float,
         **kwargs,
     ) -> float:
-        """
-        Objective function, returns smaller number for better results
-        """
+        """Objective function, returns smaller number for better results"""

@@ -38,9 +38,7 @@ SB3_CONTRIB_MODELS = ["TRPO", "ARS", "RecurrentPPO", "MaskablePPO", "QRDQN"]
 
 
 class BaseReinforcementLearningModel(IFreqaiModel):
-    """
-    User created Reinforcement Learning Model prediction class
-    """
+    """User created Reinforcement Learning Model prediction class"""
 
     def __init__(self, **kwargs) -> None:
         super().__init__(config=kwargs["config"])
@@ -185,9 +183,7 @@ class BaseReinforcementLearningModel(IFreqaiModel):
         self.tensorboard_callback = TensorboardCallback(verbose=1, actions=actions)
 
     def pack_env_dict(self, pair: str) -> dict[str, Any]:
-        """
-        Create dictionary of environment arguments
-        """
+        """Create dictionary of environment arguments"""
         env_info = {
             "window_size": self.CONV_WIDTH,
             "reward_kwargs": self.reward_params,
@@ -305,9 +301,7 @@ class BaseReinforcementLearningModel(IFreqaiModel):
     def build_ohlc_price_dataframes(
         self, data_dictionary: dict, pair: str, dk: FreqaiDataKitchen
     ) -> tuple[DataFrame, DataFrame]:
-        """
-        Builds the train prices and test prices for the environment.
-        """
+        """Builds the train prices and test prices for the environment."""
 
         pair = pair.replace(":", "")
         train_df = data_dictionary["train_features"]
@@ -360,9 +354,7 @@ class BaseReinforcementLearningModel(IFreqaiModel):
         return prices_train, prices_test
 
     def drop_ohlc_from_df(self, df: DataFrame, dk: FreqaiDataKitchen):
-        """
-        Given a dataframe, drop the ohlc data
-        """
+        """Given a dataframe, drop the ohlc data"""
         drop_list = ["%-raw_open", "%-raw_low", "%-raw_high", "%-raw_close"]
 
         if self.rl_config["drop_ohlc_from_features"]:
@@ -387,9 +379,7 @@ class BaseReinforcementLearningModel(IFreqaiModel):
         return model
 
     def _on_stop(self):
-        """
-        Hook called on bot shutdown. Close SubprocVecEnv subprocesses for clean shutdown.
-        """
+        """Hook called on bot shutdown. Close SubprocVecEnv subprocesses for clean shutdown."""
 
         if self.train_env:
             self.train_env.close()

@@ -25,9 +25,7 @@ class PairLocks:
 
     @staticmethod
     def reset_locks() -> None:
-        """
-        Resets all locks. Only active for backtesting mode.
-        """
+        """Resets all locks. Only active for backtesting mode."""
         if not PairLocks.use_db:
             PairLocks.locks = []
 
@@ -108,9 +106,7 @@ class PairLocks:
     def get_pair_longest_lock(
         pair: str, now: datetime | None = None, side: str = "*"
     ) -> PairLock | None:
-        """
-        Get the lock that expires the latest for the pair given.
-        """
+        """Get the lock that expires the latest for the pair given."""
         locks = PairLocks.get_pair_locks(pair, now, side=side)
         locks = sorted(locks, key=lambda lock: lock.lock_end_time, reverse=True)
         return locks[0] if locks else None
@@ -191,9 +187,7 @@ class PairLocks:
 
     @staticmethod
     def get_all_locks() -> Sequence[PairLock]:
-        """
-        Return all locks, also locks with expired end date
-        """
+        """Return all locks, also locks with expired end date"""
         if PairLocks.use_db:
             return PairLock.get_all_locks().all()
         else:

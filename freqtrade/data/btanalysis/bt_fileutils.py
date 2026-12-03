@@ -1,6 +1,4 @@
-"""
-Helpers when analyzing backtest data
-"""
+"""Helpers when analyzing backtest data"""
 
 import logging
 import tempfile
@@ -260,16 +258,12 @@ def _extract_backtest_result(filename: Path) -> list[BacktestHistoryEntryType]:
 
 
 def get_backtest_result(filename: Path) -> list[BacktestHistoryEntryType]:
-    """
-    Get backtest result read from metadata file
-    """
+    """Get backtest result read from metadata file"""
     return _extract_backtest_result(filename)
 
 
 def get_backtest_resultlist(dirname: Path) -> list[BacktestHistoryEntryType]:
-    """
-    Get list of backtest results read from metadata files
-    """
+    """Get list of backtest results read from metadata files"""
     return [
         result
         for filename in _get_backtest_files(dirname)
@@ -278,9 +272,7 @@ def get_backtest_resultlist(dirname: Path) -> list[BacktestHistoryEntryType]:
 
 
 def delete_backtest_result(file_abs: Path):
-    """
-    Delete backtest result file and corresponding metadata file.
-    """
+    """Delete backtest result file and corresponding metadata file."""
     # *.meta.json
     logger.info(f"Deleting backtest result file: {file_abs.name}")
 
@@ -305,9 +297,7 @@ def update_backtest_metadata(filename: Path, strategy: str, content: dict[str, A
 
 
 def get_backtest_market_change(filename: Path, include_ts: bool = True) -> pd.DataFrame:
-    """
-    Read backtest market change file.
-    """
+    """Read backtest market change file."""
     if filename.suffix == ".zip":
         data = load_file_from_zip(filename, f"{filename.stem}_market_change.feather")
         df = pd.read_feather(BytesIO(data))
@@ -443,9 +433,7 @@ def find_existing_backtest_stats(
 
 
 def _load_backtest_data_df_compatibility(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Compatibility support for older backtest data.
-    """
+    """Compatibility support for older backtest data."""
     df["open_date"] = pd.to_datetime(df["open_date"], utc=True)
     df["close_date"] = pd.to_datetime(df["close_date"], utc=True)
     # Compatibility support for pre short Columns

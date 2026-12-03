@@ -715,9 +715,7 @@ def download_data(
     *,
     progress_tracker: CustomProgress | None = None,
 ) -> None:
-    """
-    Download data function. Used from both cli and API.
-    """
+    """Download data function. Used from both cli and API."""
     exchange.validate_trading_mode_and_margin_mode(
         config.get("trading_mode", TradingMode.SPOT), None, allow_none_margin_mode=True
     )

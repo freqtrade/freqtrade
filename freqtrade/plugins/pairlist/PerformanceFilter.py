@@ -1,6 +1,4 @@
-"""
-Performance pair list filter
-"""
+"""Performance pair list filter"""
 
 import logging
 from datetime import timedelta
@@ -26,9 +24,7 @@ class PerformanceFilter(IPairList):
         self._min_profit = self._pairlistconfig.get("min_profit")
 
     def short_desc(self) -> str:
-        """
-        Short allowlist method description - used for startup-messages
-        """
+        """Short allowlist method description - used for startup-messages"""
         return f"{self.name} - Sorting pairs by performance."
 
     @staticmethod

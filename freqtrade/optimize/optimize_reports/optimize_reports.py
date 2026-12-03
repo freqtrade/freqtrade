@@ -170,9 +170,7 @@ def _generate_result_line(
     starting_balance: float,
     first_column: str | list[str],
 ) -> dict:
-    """
-    Generate one result dict, with "first_column" as key.
-    """
+    """Generate one result dict, with "first_column" as key."""
     # (end-capital - starting capital) / starting capital
     profit_total = result["profit_abs"].sum() / starting_balance
     backtest_days = (max_date - min_date).days or 1

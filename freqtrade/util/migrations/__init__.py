@@ -5,9 +5,7 @@ from freqtrade.util.migrations.migrate_wallet_history import migrate_wallet_hist
 
 
 def migrate_data(config: Config, exchange: Exchange | None = None) -> None:
-    """
-    Migrate persisted data from old formats to new formats
-    """
+    """Migrate persisted data from old formats to new formats"""
 
     migrate_funding_fee_timeframe(config, exchange)
 

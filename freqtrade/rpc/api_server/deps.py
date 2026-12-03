@@ -47,9 +47,7 @@ def get_api_config() -> dict[str, Any]:
 
 
 def _generate_exchange_key(config: Config) -> str:
-    """
-    Exchange key - used for caching the exchange object.
-    """
+    """Exchange key - used for caching the exchange object."""
     return f"{config['exchange']['name']}_{config.get('trading_mode', 'spot')}"
 
 

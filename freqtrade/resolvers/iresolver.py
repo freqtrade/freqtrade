@@ -1,8 +1,6 @@
 # pragma pylint: disable=attribute-defined-outside-init
 
-"""
-This module load custom objects
-"""
+"""This module load custom objects"""
 
 import importlib.util
 import inspect
@@ -36,9 +34,7 @@ class PathModifier:
 
 
 class IResolver:
-    """
-    This class contains all the logic to load custom classes
-    """
+    """This class contains all the logic to load custom classes"""
 
     # Childclasses need to override this
     object_type: type[Any]

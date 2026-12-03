@@ -26,9 +26,7 @@ class PyTorchDataConvertor(ABC):
 
 
 class DefaultPyTorchDataConvertor(PyTorchDataConvertor):
-    """
-    A default conversion that keeps features dataframe shapes.
-    """
+    """A default conversion that keeps features dataframe shapes."""
 
     def __init__(
         self,

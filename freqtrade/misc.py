@@ -1,6 +1,4 @@
-"""
-Various tool function for Freqtrade and scripts
-"""
+"""Various tool function for Freqtrade and scripts"""
 
 import gzip
 import logging
@@ -136,9 +134,7 @@ def deep_merge_dicts(source, destination, allow_null_overrides: bool = True):
 
 
 def round_dict(d, n):
-    """
-    Rounds float values in the dict to n digits after the decimal point.
-    """
+    """Rounds float values in the dict to n digits after the decimal point."""
     return {k: (round(v, n) if isinstance(v, float) else v) for k, v in d.items()}
 
 

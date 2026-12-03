@@ -1,6 +1,4 @@
-"""
-This module contains the argument manager class
-"""
+"""This module contains the argument manager class"""
 
 import logging
 import re
@@ -95,9 +93,7 @@ class TimeRange:
 
     @property
     def start_fmt(self) -> str:
-        """
-        Returns a string representation of the start date
-        """
+        """Returns a string representation of the start date"""
         val = "unbounded"
         if (startdt := self.startdt) is not None:
             val = startdt.strftime(DATETIME_PRINT_FORMAT)
@@ -105,9 +101,7 @@ class TimeRange:
 
     @property
     def stop_fmt(self) -> str:
-        """
-        Returns a string representation of the stop date
-        """
+        """Returns a string representation of the stop date"""
         val = "unbounded"
         if (stopdt := self.stopdt) is not None:
             val = stopdt.strftime(DATETIME_PRINT_FORMAT)

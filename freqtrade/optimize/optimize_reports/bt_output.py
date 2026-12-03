@@ -15,18 +15,14 @@ __EMPTY_LINE = ("", "")
 
 
 def _get_line_floatfmt(stake_currency: str) -> list[str]:
-    """
-    Generate floatformat (goes in line with _generate_result_line())
-    """
+    """Generate floatformat (goes in line with _generate_result_line())"""
     return ["s", "d", ".2f", f".{decimals_per_coin(stake_currency)}f", ".2f", "d", "s", "s"]
 
 
 def _get_line_header(
     first_column: str | list[str], stake_currency: str, direction: str = "Trades"
 ) -> list[str]:
-    """
-    Generate header lines (goes in line with _generate_result_line())
-    """
+    """Generate header lines (goes in line with _generate_result_line())"""
     return [
         *([first_column] if isinstance(first_column, str) else first_column),
         direction,
@@ -543,9 +539,7 @@ def text_table_add_metrics(strat_results: dict) -> None:
 
 
 def _show_tag_subresults(results: dict[str, Any], stake_currency: str):
-    """
-    Print tag subresults (enter_tag, exit_reason_summary, mix_tag_stats)
-    """
+    """Print tag subresults (enter_tag, exit_reason_summary, mix_tag_stats)"""
     if (enter_tags := results.get("results_per_enter_tag")) is not None:
         text_table_tags("enter_tag", enter_tags, stake_currency)
 
@@ -559,9 +553,7 @@ def _show_tag_subresults(results: dict[str, Any], stake_currency: str):
 def show_backtest_result(
     strategy: str, results: dict[str, Any], stake_currency: str, backtest_breakdown: list[str]
 ):
-    """
-    Print results for one strategy
-    """
+    """Print results for one strategy"""
     # Print results
     print(f"Result for strategy {strategy}")
     text_table_bt_results(

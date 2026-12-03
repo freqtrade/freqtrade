@@ -95,9 +95,7 @@ class ExchangeWS:
         logger.debug("Stopped")
 
     def reset_connections(self, cleanup: bool = False) -> None:
-        """
-        Reset all connections - avoids "connection-reset" errors that happen after ~9 days
-        """
+        """Reset all connections - avoids "connection-reset" errors that happen after ~9 days"""
         if self._wait_for_loop() and not self._loop.is_closed():
             logger.info(f"{'Cleaning up' if cleanup else 'Resetting'} exchange WS connections.")
             try:
@@ -121,9 +119,7 @@ class ExchangeWS:
             logger.exception("Exception in _cleanup_async")
 
     def _pop_history(self, paircomb: PairWithTimeframe) -> None:
-        """
-        Remove history for a pair/timeframe combination from ccxt cache
-        """
+        """Remove history for a pair/timeframe combination from ccxt cache"""
         with self._state_lock:
             self._ccxt_object.ohlcvs.get(paircomb[0], {}).pop(paircomb[1], None)
             self._klines_last_refresh.pop(paircomb, None)
@@ -155,9 +151,7 @@ class ExchangeWS:
     def get_ohlcv_with_refresh(
         self, pair: str, timeframe: str, candle_type: CandleType
     ) -> tuple[list[list], float]:
-        """
-        Get deepcopied klines and update the last refresh time
-        """
+        """Get deepcopied klines and update the last refresh time"""
         ohlcvs = self.ohlcvs(pair, timeframe)
         with self._state_lock:
             last_refresh = self._klines_last_refresh.get((pair, timeframe, candle_type), 0)
@@ -384,9 +378,7 @@ class ExchangeWS:
                 self._klines_watching.discard((pair, timeframe, candle_type))
 
     def schedule_ohlcv(self, pair: str, timeframe: str, candle_type: CandleType) -> None:
-        """
-        Schedule a pair/timeframe combination to be watched
-        """
+        """Schedule a pair/timeframe combination to be watched"""
         if not self._wait_for_loop():
             logger.warning(f"Websocket loop not ready. Could not schedule {pair}, {timeframe}.")
             return
@@ -497,9 +489,7 @@ class ExchangeWS:
         return last_refresh > 0 and (dt_ts() - last_refresh) < (max_age * 1000)
 
     def schedule_orderbook(self, pair: str) -> None:
-        """
-        Schedule a pair to be watched for orderbook updates
-        """
+        """Schedule a pair to be watched for orderbook updates"""
         if not self._wait_for_loop():
             logger.warning(f"Websocket loop not ready. Could not schedule orderbook for {pair}.")
             return

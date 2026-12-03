@@ -1,6 +1,4 @@
-"""
-Minimum age (days listed) pair list filter
-"""
+"""Minimum age (days listed) pair list filter"""
 
 import logging
 from datetime import datetime, timedelta
@@ -51,9 +49,7 @@ class AgeFilter(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return (
             f"{self.name} - Filtering pairs with age less than "
             f"{self._min_days_listed} {plural(self._min_days_listed, 'day')}"

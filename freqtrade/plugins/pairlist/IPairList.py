@@ -1,6 +1,4 @@
-"""
-PairList Handler base class
-"""
+"""PairList Handler base class"""
 
 import logging
 from abc import ABC, abstractmethod
@@ -58,9 +56,7 @@ PairlistParameter = (
 
 
 class SupportsBacktesting(StrEnum):
-    """
-    Enum to indicate if a Pairlist Handler supports backtesting.
-    """
+    """Enum to indicate if a Pairlist Handler supports backtesting."""
 
     YES = "yes"
     NO = "no"
