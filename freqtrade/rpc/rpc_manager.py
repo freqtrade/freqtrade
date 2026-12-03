@@ -72,7 +72,7 @@ class RPCManager:
             worker.start()
 
     def _worker(self, mod: RPCHandler, q: "Queue[RPCSendMsg | None]") -> None:
-        """Deliver queued messages to the given module until the stop sentinel (None) is received."""
+        """Deliver queued messages to the given module until the stop sentinel (None) is received"""
         while True:
             msg = q.get()
             try:

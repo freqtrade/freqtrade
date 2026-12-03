@@ -984,7 +984,7 @@ class RPC:
         return {"status": "Reloading config ..."}
 
     def _rpc_pause(self) -> dict[str, str]:
-        """Handler to pause trading (stop entering new trades), but handle open trades gracefully."""
+        """Pause trading (stop entering new trades), but handle open trades gracefully."""
         if self._freqtrade.state == State.RUNNING:
             self._freqtrade.state = State.PAUSED
 

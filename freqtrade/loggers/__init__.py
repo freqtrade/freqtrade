@@ -28,7 +28,7 @@ error_console = get_rich_console(stderr=True, color_system=None)
 
 
 def get_existing_handlers(handlertype):
-    """Returns Existing handler or None (if the handler has not yet been added to the root handlers)."""
+    """Returns existing handler or None (if not yet added to the root handlers)."""
     return next((h for h in logging.root.handlers if isinstance(h, handlertype)), None)
 
 

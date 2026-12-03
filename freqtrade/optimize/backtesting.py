@@ -1490,7 +1490,7 @@ class Backtesting:
         return row_index
 
     def _collate_rejected(self, pair, row):
-        """Temporarily store rejected signal information for downstream use in backtesting_analysis"""
+        """Temporarily store rejected signal info for downstream use in backtesting_analysis"""
         # It could be fun to enable hyperopt mode to write
         # a loss function to reduce rejected signals
         if self.config.get("export", "none") == "signals" and self._is_backtest_runmode:
