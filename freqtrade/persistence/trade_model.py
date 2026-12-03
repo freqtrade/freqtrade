@@ -1573,22 +1573,26 @@ class LocalTrade:
 
     @staticmethod
     def get_open_trades() -> list[Any]:
-        """
-        Retrieve open trades
-        """
+        """Retrieve open trades"""
         return Trade.get_trades_proxy(is_open=True)
 
     @staticmethod
     def get_open_trade_count() -> int:
-        """
-        get open trade count
-        """
+        """get open trade count"""
         if Trade.use_db:
             return Trade.session.execute(
                 select(func.count(Trade.id)).filter(Trade.is_open.is_(True))
             ).scalar_one()
         else:
             return LocalTrade.bt_open_open_trade_count
+
+    @staticmethod
+    def get_trade_count() -> int:
+        """get total trade count (open and closed)"""
+        if Trade.use_db:
+            return Trade.session.execute(select(func.count(Trade.id))).scalar_one()
+        else:
+            return len(LocalTrade.bt_trades) + len(LocalTrade.bt_trades_open)
 
     @staticmethod
     def stoploss_reinitialization(desired_stoploss: float):
