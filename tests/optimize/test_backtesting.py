@@ -1229,9 +1229,7 @@ def test_backtest_one_detail_futures_funding_fees(
     ff_updates,
     expected_ff,
 ) -> None:
-    """
-    Funding fees are expected to differ, as the maximum position size differs.
-    """
+    """Funding fees are expected to differ, as the maximum position size differs."""
     default_conf_usdt["use_exit_signal"] = False
     default_conf_usdt["trading_mode"] = "futures"
     default_conf_usdt["margin_mode"] = "isolated"
@@ -1615,9 +1613,7 @@ def test_backtest_alternate_buy_sell(default_conf, fee, mocker, testdatadir):
 @pytest.mark.parametrize("tres", [0, 20, 30])
 def test_backtest_multi_pair(default_conf, fee, mocker, tres, pair, testdatadir):
     def _trend_alternate_hold(dataframe=None, metadata=None):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         if metadata["pair"] in ("ETH/BTC", "LTC/BTC"):
             multi = 20
         else:
@@ -1736,9 +1732,7 @@ def test_backtest_multi_pair_detail(
     """
 
     def _trend_alternate_hold(dataframe=None, metadata=None):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         if metadata["pair"] in ("ETH/USDT", "LTC/USDT"):
             multi = 20
         else:
@@ -1855,9 +1849,7 @@ def test_backtest_multi_pair_detail_simplified(
     """
 
     def _always_buy(dataframe, metadata):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         dataframe["enter_long"] = 1
         dataframe["enter_short"] = 0
         dataframe["exit_short"] = 0
@@ -1986,9 +1978,7 @@ def test_backtest_multi_pair_long_short_switch(
     """
 
     def _trend_alternate_hold(dataframe=None, metadata=None):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         if metadata["pair"] in ("ETH/USDT", "LTC/USDT"):
             multi = 20
         else:

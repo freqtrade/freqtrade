@@ -1,6 +1,4 @@
-"""
-Unit test file for rpc/api_server.py
-"""
+"""Unit test file for rpc/api_server.py"""
 
 import asyncio
 import logging
@@ -352,9 +350,7 @@ def test_api_stop_workflow(botclient):
 
 
 def test_api__init__(default_conf, mocker):
-    """
-    Test __init__() method
-    """
+    """Test __init__() method"""
     default_conf.update(
         {
             "api_server": {

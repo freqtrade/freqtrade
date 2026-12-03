@@ -532,9 +532,7 @@ def test_setup_configuration_with_arguments(mocker, default_conf, caplog, tmp_pa
 
 
 def test_setup_configuration_with_stratlist(mocker, default_conf, caplog) -> None:
-    """
-    Test setup_configuration() function
-    """
+    """Test setup_configuration() function"""
     patched_configuration_load_config_file(mocker, default_conf)
 
     arglist = [
@@ -1075,9 +1073,7 @@ def test_validate_edge_removal(default_conf):
 
 
 def test_load_config_test_comments() -> None:
-    """
-    Load config with comments
-    """
+    """Load config with comments"""
     config_file = Path(__file__).parents[0] / "config_test_comments.json"
     conf = load_config_file(str(config_file))
 

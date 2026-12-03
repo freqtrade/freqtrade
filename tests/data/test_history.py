@@ -126,9 +126,7 @@ def test_load_data_startup_candles(mocker, testdatadir) -> None:
 def test_load_data_with_new_pair_1min(
     ohlcv_history, mocker, caplog, default_conf, tmp_path, candle_type
 ) -> None:
-    """
-    Test load_pair_history() with 1 min timeframe
-    """
+    """Test load_pair_history() with 1 min timeframe"""
     exchange = get_patched_exchange(mocker, default_conf)
     mocker.patch.object(exchange, "get_historic_ohlcv", return_value=ohlcv_history)
     file = tmp_path / "MEME_BTC-1m.feather"
@@ -868,9 +866,7 @@ def test_download_all_pairs_history_parallel(mocker, default_conf_usdt):
 
 
 def test_download_pair_history_with_pair_candles(mocker, default_conf, tmp_path, caplog) -> None:
-    """
-    Test _download_pair_history with pair_candles parameter (parallel method).
-    """
+    """Test _download_pair_history with pair_candles parameter (parallel method)."""
     exchange = get_patched_exchange(mocker, default_conf)
 
     # Create test data for existing cached data

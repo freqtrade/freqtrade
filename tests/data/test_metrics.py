@@ -455,9 +455,7 @@ def test_calculate_sqn(testdatadir):
     ],
 )
 def test_calculate_sqn_cases(profits, starting_balance, expected_sqn, description):
-    """
-    Test SQN calculation with various scenarios:
-    """
+    """Test SQN calculation with various scenarios:"""
     trades = DataFrame({"profit_abs": profits})
     sqn = calculate_sqn(trades, starting_balance=starting_balance)
 

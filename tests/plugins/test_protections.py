@@ -241,9 +241,7 @@ def test_validate_protections(protconf, expected):
     ],
 )
 def test_protections_init(default_conf, timeframe, expected_lookback, expected_stop, protconf):
-    """
-    Test the initialization of protections with different configurations, including unlock_at.
-    """
+    """Test the initialization of protections with different configurations, including unlock_at."""
     default_conf["timeframe"] = timeframe
     man = ProtectionManager(default_conf, protconf)
     assert len(man._protection_handlers) == len(protconf)

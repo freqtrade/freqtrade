@@ -93,9 +93,7 @@ def patch_eventloop_threading(telegrambot):
 
 
 class DummyCls(Telegram):
-    """
-    Dummy class for testing the Telegram @authorized_only decorator
-    """
+    """Dummy class for testing the Telegram @authorized_only decorator"""
 
     def __init__(self, rpc: RPC, config) -> None:
         super().__init__(rpc, config)
@@ -106,16 +104,12 @@ class DummyCls(Telegram):
 
     @authorized_only
     async def dummy_handler(self, *args, **kwargs) -> None:
-        """
-        Fake method that only change the state of the object
-        """
+        """Fake method that only change the state of the object"""
         self.state["called"] = True
 
     @authorized_only
     async def dummy_exception(self, *args, **kwargs) -> None:
-        """
-        Fake method that throw an exception
-        """
+        """Fake method that throw an exception"""
         raise Exception("test")
 
 

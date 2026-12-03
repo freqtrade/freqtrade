@@ -4534,9 +4534,7 @@ def test_order_book_entry_pricing1(
     order_book,
     caplog,
 ) -> None:
-    """
-    test if function get_rate will return the order book price instead of the ask rate
-    """
+    """test if function get_rate will return the order book price instead of the ask rate"""
     patch_exchange(mocker)
     ticker_usdt_mock = MagicMock(return_value={"ask": ask, "last": last})
     mocker.patch.multiple(
@@ -4566,9 +4564,7 @@ def test_order_book_entry_pricing1(
 
 
 def test_check_depth_of_market(default_conf_usdt, mocker, order_book_l2) -> None:
-    """
-    test check depth of market
-    """
+    """test check depth of market"""
     patch_exchange(mocker)
     mocker.patch.multiple(EXMS, fetch_l2_order_book=order_book_l2)
     default_conf_usdt["telegram"]["enabled"] = False
@@ -4594,9 +4590,7 @@ def test_order_book_exit_pricing(
     order_book_l2,
     caplog,
 ) -> None:
-    """
-    test order book ask strategy
-    """
+    """test order book ask strategy"""
     mocker.patch(f"{EXMS}.fetch_l2_order_book", order_book_l2)
     default_conf_usdt["exchange"]["name"] = "binance"
     default_conf_usdt["exit_pricing"]["use_order_book"] = True

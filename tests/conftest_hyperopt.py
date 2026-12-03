@@ -2,9 +2,7 @@ from datetime import timedelta
 
 
 def hyperopt_test_result():
-    """
-    Sample hyperopt test result, used for some tests.
-    """
+    """Sample hyperopt test result, used for some tests."""
     hyperopt_res = [
         {
             "loss": 0.4366182531161519,

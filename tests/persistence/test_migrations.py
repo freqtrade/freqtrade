@@ -72,9 +72,7 @@ def test_init_dryrun_db(default_conf, tmpdir):
 
 
 def test_migrate(mocker, default_conf, fee, caplog):
-    """
-    Test Database migration (starting with new pairformat)
-    """
+    """Test Database migration (starting with new pairformat)"""
     caplog.set_level(logging.DEBUG)
     amount = 103.223
     # Always create all columns apart from the last!
@@ -311,9 +309,7 @@ def test_migrate(mocker, default_conf, fee, caplog):
 
 
 def test_migrate_too_old(mocker, default_conf, fee, caplog):
-    """
-    Test Database migration (starting with new pairformat)
-    """
+    """Test Database migration (starting with new pairformat)"""
     caplog.set_level(logging.DEBUG)
     amount = 103.223
     create_table_old = """CREATE TABLE IF NOT EXISTS "trades" (
@@ -430,9 +426,7 @@ def test_migrate_set_sequence_ids():
 
 
 def test_migrate_pairlocks(mocker, default_conf, fee, caplog):
-    """
-    Test Database migration (starting with new pairformat)
-    """
+    """Test Database migration (starting with new pairformat)"""
     caplog.set_level(logging.DEBUG)
     # Always create all columns apart from the last!
     create_table_old = """CREATE TABLE pairlocks (

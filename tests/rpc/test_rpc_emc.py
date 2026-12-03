@@ -1,6 +1,4 @@
-"""
-Unit test file for rpc/external_message_consumer.py
-"""
+"""Unit test file for rpc/external_message_consumer.py"""
 
 import asyncio
 import logging

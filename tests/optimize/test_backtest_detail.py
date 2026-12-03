@@ -1324,9 +1324,7 @@ TESTS = [
 
 @pytest.mark.parametrize("data", TESTS)
 def test_backtest_results(default_conf, mocker, caplog, data: BTContainer) -> None:
-    """
-    run functional tests
-    """
+    """run functional tests"""
     default_conf["stoploss"] = data.stop_loss
     default_conf["minimal_roi"] = data.roi
     default_conf["timeframe"] = tests_timeframe

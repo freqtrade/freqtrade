@@ -399,9 +399,7 @@ def create_mock_trades(fee, is_short: bool | None = False, use_db: bool = True):
 
 
 def create_mock_trades_with_leverage(fee, use_db: bool = True):
-    """
-    Create some fake trades ...
-    """
+    """Create some fake trades ..."""
     if use_db:
         Trade.session.rollback()
 
@@ -441,9 +439,7 @@ def create_mock_trades_with_leverage(fee, use_db: bool = True):
 
 
 def create_mock_trades_usdt(fee, is_short: bool | None = False, use_db: bool = True):
-    """
-    Create some fake trades ...
-    """
+    """Create some fake trades ..."""
 
     def add_trade(trade):
         if use_db:
@@ -1613,9 +1609,7 @@ def markets_static():
 
 @pytest.fixture
 def shitcoinmarkets(markets_static):
-    """
-    Fixture with shitcoin markets - used to test filters in pairlists
-    """
+    """Fixture with shitcoin markets - used to test filters in pairlists"""
     shitmarkets = deepcopy(markets_static)
     shitmarkets.update(
         {

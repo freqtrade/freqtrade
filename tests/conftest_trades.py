@@ -86,9 +86,7 @@ def mock_order_2_sell(is_short: bool):
 
 
 def mock_trade_2(fee, is_short: bool):
-    """
-    Closed trade...
-    """
+    """Closed trade"""
     trade = Trade(
         pair="ETC/BTC",
         stake_amount=0.001,
@@ -149,9 +147,7 @@ def mock_order_3_sell(is_short: bool):
 
 
 def mock_trade_3(fee, is_short: bool):
-    """
-    Closed trade
-    """
+    """Closed trade"""
     trade = Trade(
         pair="XRP/BTC",
         stake_amount=0.001,
@@ -195,9 +191,7 @@ def mock_order_4(is_short: bool):
 
 
 def mock_trade_4(fee, is_short: bool):
-    """
-    Simulate prod entry
-    """
+    """Simulate prod entry"""
     trade = Trade(
         pair="ETC/BTC",
         stake_amount=0.001,
@@ -250,9 +244,7 @@ def mock_order_5_stoploss(is_short: bool):
 
 
 def mock_trade_5(fee, is_short: bool):
-    """
-    Simulate prod entry with stoploss
-    """
+    """Simulate prod entry with stoploss"""
     trade = Trade(
         pair="XRP/BTC",
         stake_amount=0.001,
@@ -308,9 +300,7 @@ def mock_order_6_sell(is_short: bool):
 
 
 def mock_trade_6(fee, is_short: bool):
-    """
-    Simulate prod entry with open exit order
-    """
+    """Simulate prod entry with open exit order"""
     trade = Trade(
         pair="LTC/BTC",
         stake_amount=0.001,

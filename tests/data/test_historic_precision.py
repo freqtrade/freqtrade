@@ -10,9 +10,7 @@ from freqtrade.data.btanalysis.historic_precision import get_tick_size_over_time
 
 
 def test_get_tick_size_over_time():
-    """
-    Test the get_tick_size_over_time function with predefined data
-    """
+    """Test the get_tick_size_over_time function with predefined data"""
     # Create test dataframe with different levels of precision
     data = {
         "date": [
@@ -61,9 +59,7 @@ def test_get_tick_size_over_time():
 
 
 def test_get_tick_size_over_time_real_data(testdatadir):
-    """
-    Test the get_tick_size_over_time function with real data from the testdatadir
-    """
+    """Test the get_tick_size_over_time function with real data from the testdatadir"""
     from freqtrade.data.history import load_pair_history
 
     # Load some test data from the testdata directory
@@ -93,9 +89,7 @@ def test_get_tick_size_over_time_real_data(testdatadir):
 
 
 def test_get_tick_size_over_time_small_numbers():
-    """
-    Test the get_tick_size_over_time function with predefined data
-    """
+    """Test the get_tick_size_over_time function with predefined data"""
     # Create test dataframe with different levels of precision
     data = {
         "date": [
@@ -183,9 +177,7 @@ def test_get_tick_size_over_time_small_numbers():
 
 
 def test_get_tick_size_over_time_big_numbers():
-    """
-    Test the get_tick_size_over_time function with predefined data
-    """
+    """Test the get_tick_size_over_time function with predefined data"""
     # Create test dataframe with different levels of precision
     data = {
         "date": [

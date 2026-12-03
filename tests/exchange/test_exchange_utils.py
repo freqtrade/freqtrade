@@ -274,9 +274,7 @@ def test_amount_to_precision(
     precision,
     expected,
 ):
-    """
-    Test rounds down
-    """
+    """Test rounds down"""
     # digits counting mode
     # DECIMAL_PLACES = 2
     # SIGNIFICANT_DIGITS = 3
