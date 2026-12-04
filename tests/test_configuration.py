@@ -1113,6 +1113,19 @@ def test_load_config_stoploss_exchange_limit_ratio(all_conf) -> None:
         validate_config_schema(all_conf)
 
 
+@pytest.mark.parametrize("hip3_dexes", ["xyz", ["xyz", "xyz"], [1]])
+def test_load_config_invalid_hip3_dexes(all_conf, hip3_dexes) -> None:
+    all_conf["exchange"]["hip3_dexes"] = hip3_dexes
+
+    with pytest.raises(ConfigurationError):
+        validate_config_schema(all_conf)
+
+
+def test_load_config_hip3_dexes(all_conf) -> None:
+    all_conf["exchange"]["hip3_dexes"] = ["xyz", "vntl"]
+    validate_config_schema(all_conf)
+
+
 @pytest.mark.parametrize(
     "base,key,expected",
     [

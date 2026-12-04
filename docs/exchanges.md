@@ -490,6 +490,8 @@ To trade on HIP-3 DEXes with Freqtrade, you need to add them to your configurati
 
 Replace `"dex_name_1"` and `"dex_name_2"` with the actual names of the HIP-3 DEXes you want to trade on (e.g. `vntl` and `xyz`).
 
+HIP-3 DEXes are only supported in futures mode with isolated margin (`"trading_mode": "futures"` and `"margin_mode": "isolated"`) - Freqtrade will refuse to start with any other combination.
+
 !!! Warning "Performance and Rate Limit Impact"
     Each HIP-3 DEX you add significantly impacts bot performance and rate limits.
 
