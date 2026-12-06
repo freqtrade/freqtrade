@@ -1065,6 +1065,22 @@ CONF_SCHEMA = {
                     "type": "integer",
                     "default": 60,
                 },
+                "skip_open_order_update": {
+                    "description": (
+                        "Skip open order updates on startup should the exchange cause problems. "
+                        "Only relevant in live conditions."
+                    ),
+                    "type": "boolean",
+                    "default": False,
+                },
+                "use_public_trades": {
+                    "description": (
+                        "Download public trades from the exchange to build orderflow data. "
+                        "Requires the `orderflow` configuration section."
+                    ),
+                    "type": "boolean",
+                    "default": False,
+                },
                 "ccxt_config": {
                     "description": (
                         "CCXT configuration settings - applicable to both synchronous "
