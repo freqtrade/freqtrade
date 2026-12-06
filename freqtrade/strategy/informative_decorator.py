@@ -240,6 +240,15 @@ def _get_populated_informative_dataframe(
     return prepared.dataframe
 
 
+def __raise_market_not_available(strategy, asset: str, exchange: str | None) -> NoReturn:
+    on_exchange = f" on {exchange}" if exchange else ""
+    if not strategy.dp._get_exchange(exchange).markets:
+        raise OperationalException(
+            f"Could not load markets{on_exchange}, so informative pair {asset} is not available."
+        )
+    raise OperationalException(f"Market {asset} is not available{on_exchange}.")
+
+
 def _create_and_merge_informative_pair(
     strategy,
     dataframe: DataFrame,
@@ -271,9 +280,7 @@ def _create_and_merge_informative_pair(
 
     market = strategy.dp._market(asset, exchange)
     if market is None:
-        raise OperationalException(
-            f"Market {asset} is not available{f' on {exchange}' if exchange else ''}."
-        )
+        __raise_market_not_available(strategy, asset, exchange)
 
     # Default format. This optimizes for the common case: informative pairs using same stake
     # currency. When quote currency matches stake currency, column name will omit base currency.

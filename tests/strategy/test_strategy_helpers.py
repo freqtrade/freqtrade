@@ -714,8 +714,13 @@ def test_informative_decorator_exchange(mocker, default_conf_usdt):
     assert (merged["kraken_rsi_1h"] == merged["eth_usdt_rsi_1h"] * 2).all()
 
     # Market must exist on the informative exchange
-    strategy.dp._informative_exchanges["kraken"] = MagicMock(markets={})
+    strategy.dp._informative_exchanges["kraken"] = MagicMock(markets={"ETH/USDT": {}})
     with pytest.raises(OperationalException, match=r"Market \S+ is not available on kraken"):
+        strategy.advise_all_indicators({"XRP/USDT": test_data_5m})
+
+    # Markets failed to load on the informative exchange
+    strategy.dp._informative_exchanges["kraken"] = MagicMock(markets={})
+    with pytest.raises(OperationalException, match=r"Could not load markets on kraken"):
         strategy.advise_all_indicators({"XRP/USDT": test_data_5m})
 
 
