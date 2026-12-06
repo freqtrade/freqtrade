@@ -42,6 +42,7 @@ from freqtrade.rpc.api_server.uvicorn_threaded import UvicornServer
 from freqtrade.rpc.api_server.webserver_bgwork import ApiBG
 from freqtrade.rpc.api_server.ws.channel import WebSocketChannel
 from freqtrade.strategy.hyper import HyperStrategyMixin
+from freqtrade.util import dt_ts
 from freqtrade.util.datetime_helpers import format_date
 from tests.conftest import (
     CURRENT_TEST_STRATEGY,
@@ -2744,6 +2745,42 @@ def test_api_pair_history_live_mode(botclient, tmp_path, mocker):
     assert "fastd" in result["columns"]
     assert "date" in result["columns"]
     assert gho.call_count == 1
+
+    # Strategy with informative pairs - informative data is downloaded, too.
+    gho.reset_mock()
+    gho.side_effect = lambda pair, timeframe, **kwargs: generate_test_data(
+        timeframe, 200, "2024-01-01 00:00:00+00:00"
+    )
+    load_mock = mocker.patch("freqtrade.data.dataprovider.load_pair_history")
+    rc = client_post(
+        client,
+        f"{BASE_URI}/pair_history",
+        data={
+            "pair": "XRP/BTC",
+            "timeframe": "5m",
+            "timerange": "20240101-",
+            "strategy": "InformativeDecoratorTest",
+            "live_mode": True,
+        },
+    )
+
+    assert_response(rc, 200)
+    result = rc.json()
+    assert result["length"] == 200 - 20
+    assert "rsi_1h" in result["columns"]
+    assert "neo_btc_rsi_1h" in result["columns"]
+    assert "eth_btc_rsi_1h" in result["columns"]
+    # Informative pairs are downloaded from the exchange - not loaded from disk.
+    assert load_mock.call_count == 0
+    downloaded = {(c.kwargs["pair"], c.kwargs["timeframe"]) for c in gho.call_args_list}
+    assert ("XRP/BTC", "1h") in downloaded
+    assert ("NEO/BTC", "1h") in downloaded
+    assert ("ETH/BTC", "1h") in downloaded
+    # Startup candles are subtracted from the informative start date.
+    inf_call = next(c for c in gho.call_args_list if c.kwargs["timeframe"] == "1h")
+    assert inf_call.kwargs["since_ms"] == dt_ts(
+        datetime(2024, 1, 1, tzinfo=UTC) - timedelta(hours=20)
+    )
 
 
 def test_api_plot_config(botclient, mocker, tmp_path):

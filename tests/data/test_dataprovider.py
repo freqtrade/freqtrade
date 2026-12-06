@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
@@ -8,7 +8,7 @@ from freqtrade.data.dataprovider import DataProvider
 from freqtrade.enums import CandleType, RunMode
 from freqtrade.exceptions import ExchangeError, OperationalException
 from freqtrade.plugins.pairlistmanager import PairListManager
-from freqtrade.util import dt_utc
+from freqtrade.util import dt_ts, dt_utc
 from tests.conftest import EXMS, generate_test_data, get_patched_exchange, log_has_re
 
 
@@ -61,6 +61,48 @@ def test_historic_ohlcv(mocker, default_conf, ohlcv_history):
     assert isinstance(data, DataFrame)
     assert historymock.call_count == 1
     assert historymock.call_args_list[0][1]["timeframe"] == "5m"
+
+
+def test_historic_ohlcv_download_history(mocker, default_conf, time_machine):
+    time_machine.move_to("2024-02-01 00:00:00 +00:00", tick=False)
+    load_mock = mocker.patch("freqtrade.data.dataprovider.load_pair_history")
+    default_conf["startup_candle_count"] = 10
+
+    dp = DataProvider(default_conf, None, download_history=True)
+    with pytest.raises(OperationalException, match=r"Exchange is not available to DataProvider\."):
+        dp.historic_ohlcv("UNITTEST/BTC", "1h")
+
+    exchange = get_patched_exchange(mocker, default_conf)
+    gho = mocker.patch.object(
+        exchange, "get_historic_ohlcv", return_value=generate_test_data("1h", 100, "2024-01-01")
+    )
+    # No start date - last 30 days, plus startup candles
+    dp = DataProvider(default_conf, exchange, download_history=True)
+    data = dp.historic_ohlcv("UNITTEST/BTC", "1h")
+    assert len(data) == 100
+    assert load_mock.call_count == 0
+    assert gho.call_count == 1
+    assert gho.call_args.kwargs["since_ms"] == dt_ts(
+        datetime(2024, 1, 2, tzinfo=UTC) - timedelta(hours=10)
+    )
+    assert gho.call_args.kwargs["until_ms"] is None
+    assert gho.call_args.kwargs["candle_type"] == CandleType.SPOT
+
+    # Cached - no second download
+    dp.historic_ohlcv("UNITTEST/BTC", "1h")
+    assert gho.call_count == 1
+
+    # With timerange - startup candles subtracted, candles after the stop date are removed
+    gho.reset_mock()
+    default_conf["timerange"] = "20240101-20240102"
+    dp = DataProvider(default_conf, exchange, download_history=True)
+    data = dp.historic_ohlcv("UNITTEST/BTC", "1h")
+    assert gho.call_args.kwargs["since_ms"] == dt_ts(
+        datetime(2024, 1, 1, tzinfo=UTC) - timedelta(hours=10)
+    )
+    assert gho.call_args.kwargs["until_ms"] == dt_ts(datetime(2024, 1, 2, tzinfo=UTC))
+    assert data["date"].max() == datetime(2024, 1, 2, tzinfo=UTC)
+    assert len(data) == 25
 
 
 def test_historic_trades(mocker, default_conf, trades_history_df):
