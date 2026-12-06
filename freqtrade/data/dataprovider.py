@@ -7,7 +7,7 @@ Common Interface for bot and strategy to access data.
 
 import logging
 from collections import deque
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pandas import DataFrame, Timedelta, Timestamp, to_timedelta
@@ -27,7 +27,7 @@ from freqtrade.exchange.exchange_types import FundingRate, OrderBook
 from freqtrade.misc import append_candles_to_dataframe
 from freqtrade.rpc import RPCManager
 from freqtrade.rpc.rpc_types import RPCAnalyzedDFMsg
-from freqtrade.util import PeriodicCache
+from freqtrade.util import PeriodicCache, dt_now, dt_ts
 
 
 logger = logging.getLogger(__name__)
@@ -43,9 +43,16 @@ class DataProvider:
         exchange: Exchange | None,
         pairlists=None,
         rpc: RPCManager | None = None,
+        *,
+        download_history: bool = False,
     ) -> None:
+        """
+        :param download_history: Download historic data from the exchange instead of
+            loading it from disk (used by the webserver's live mode).
+        """
         self._config = config
         self._exchange = exchange
+        self._download_history = download_history
         self._pairlists = pairlists
         self.__rpc = rpc
         self.__cached_pairs: dict[PairWithTimeframe, tuple[DataFrame, datetime]] = {}
@@ -318,20 +325,60 @@ class DataProvider:
             tf_seconds = timeframe_to_seconds(str(timeframe))
             timerange.subtract_start(tf_seconds * startup_candles)
 
-            logger.info(
-                f"Loading data for {pair} {timeframe} "
-                f"from {timerange.start_fmt} to {timerange.stop_fmt}"
-            )
+            if self._download_history:
+                self.__cached_pairs_backtesting[saved_pair] = self.__download_pair_history(
+                    pair, str(timeframe), _candle_type, timerange, tf_seconds * startup_candles
+                )
+            else:
+                logger.info(
+                    f"Loading data for {pair} {timeframe} "
+                    f"from {timerange.start_fmt} to {timerange.stop_fmt}"
+                )
 
-            self.__cached_pairs_backtesting[saved_pair] = load_pair_history(
-                pair=pair,
-                timeframe=timeframe,
-                datadir=self._config["datadir"],
-                timerange=timerange,
-                data_format=self._config["dataformat_ohlcv"],
-                candle_type=_candle_type,
-            )
+                self.__cached_pairs_backtesting[saved_pair] = load_pair_history(
+                    pair=pair,
+                    timeframe=timeframe,
+                    datadir=self._config["datadir"],
+                    timerange=timerange,
+                    data_format=self._config["dataformat_ohlcv"],
+                    candle_type=_candle_type,
+                )
         return self.__cached_pairs_backtesting[saved_pair].copy()
+
+    def __download_pair_history(
+        self,
+        pair: str,
+        timeframe: str,
+        candle_type: CandleType,
+        timerange: TimeRange,
+        startup_seconds: int,
+    ) -> DataFrame:
+        """
+        Download historic data from the exchange instead of loading it from disk.
+        :param timerange: Timerange to download - startup candles already subtracted if
+            a start date is set. Without start date, the last 30 days are downloaded.
+        :param startup_seconds: Startup period, used when the timerange has no start date.
+        """
+        if self._exchange is None:
+            raise OperationalException(NO_EXCHANGE_EXCEPTION)
+        since_ms = (
+            timerange.startts * 1000
+            if timerange.startts
+            else dt_ts(dt_now() - timedelta(days=30, seconds=startup_seconds))
+        )
+        logger.info(f"Downloading data for {pair} {timeframe} {candle_type} from exchange.")
+        data = self._exchange.get_historic_ohlcv(
+            pair=pair,
+            timeframe=timeframe,
+            since_ms=since_ms,
+            is_new_pair=True,
+            candle_type=candle_type,
+            until_ms=timerange.stopts * 1000 if timerange.stopts else None,
+        )
+        if timerange.stopts and len(data) > 1:
+            # Trim last candle if it is newer than the stop time
+            data = data.loc[data["date"] <= timerange.stopdt]
+        return data
 
     def get_required_startup(self, timeframe: str) -> int:
         freqai_config = self._config.get("freqai", {})

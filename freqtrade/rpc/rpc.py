@@ -1692,7 +1692,9 @@ class RPC:
 
             annotations = []
             if config.get("strategy"):
-                strategy.dp = DataProvider(config, exchange=exchange, pairlists=None)
+                strategy.dp = DataProvider(
+                    config, exchange=exchange, pairlists=None, download_history=live
+                )
                 strategy.ft_bot_start()
 
                 df_analyzed = strategy.analyze_ticker(data, {"pair": pair})
