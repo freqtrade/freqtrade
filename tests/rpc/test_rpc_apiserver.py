@@ -24,6 +24,7 @@ from requests.auth import _basic_auth_str
 from sqlalchemy import select
 
 from freqtrade.__init__ import __version__
+from freqtrade.data.dataprovider import DataProvider
 from freqtrade.enums import CandleType, RunMode, State, TradingMode
 from freqtrade.exceptions import (
     ConfigurationError,
@@ -2761,6 +2762,7 @@ def test_api_pair_history_live_mode(botclient, tmp_path, mocker):
         timeframe, 200, "2024-01-01 00:00:00+00:00"
     )
     load_mock = mocker.patch("freqtrade.data.dataprovider.load_pair_history")
+    close_spy = mocker.spy(DataProvider, "close")
     rc = client_post(
         client,
         f"{BASE_URI}/pair_history",
@@ -2781,6 +2783,8 @@ def test_api_pair_history_live_mode(botclient, tmp_path, mocker):
     assert "eth_btc_rsi_1h" in result["columns"]
     # Informative pairs are downloaded from the exchange - not loaded from disk.
     assert load_mock.call_count == 0
+    # Informative exchanges created for the request are closed.
+    assert close_spy.call_count == 1
     downloaded = {(c.kwargs["pair"], c.kwargs["timeframe"]) for c in gho.call_args_list}
     assert ("XRP/BTC", "1h") in downloaded
     assert ("NEO/BTC", "1h") in downloaded

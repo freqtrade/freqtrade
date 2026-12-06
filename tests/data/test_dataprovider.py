@@ -750,6 +750,20 @@ def test_historic_ohlcv_informative_exchange(mocker, default_conf, ohlcv_history
     dp.historic_ohlcv("UNITTEST/BTC", "5m")
     assert historymock.call_count == 2
 
+    # Live mode download - uses the informative exchange, not the trading exchange.
+    historymock.reset_mock()
+    exchange = MagicMock()
+    kraken = MagicMock()
+    kraken.get_historic_ohlcv.return_value = ohlcv_history
+    dp = DataProvider(default_conf, exchange, download_history=True)
+    dp._informative_exchanges["kraken"] = kraken
+    data = dp._historic_ohlcv("UNITTEST/BTC", "5m", exchange_name="kraken")
+    assert len(data) == len(ohlcv_history)
+    assert historymock.call_count == 0
+    assert exchange.get_historic_ohlcv.call_count == 0
+    assert kraken.get_historic_ohlcv.call_count == 1
+    assert kraken.get_historic_ohlcv.call_args.kwargs["candle_type"] == CandleType.FUTURES
+
 
 @pytest.mark.parametrize(
     "settings,trading_mode,margin_mode",
