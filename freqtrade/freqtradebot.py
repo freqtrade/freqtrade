@@ -250,6 +250,8 @@ class FreqtradeBot(LoggingMixin):
             self.rpc.cleanup()
         if hasattr(self, "emc") and self.emc:
             self.emc.shutdown()
+        if getattr(self, "dataprovider", None):
+            self.dataprovider.close()
         if getattr(self, "exchange", None):
             self.exchange.close()
         try:

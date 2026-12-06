@@ -639,6 +639,15 @@ class DataProvider:
         exchange._set_startup_candle_count(config)
         return exchange
 
+    def close(self) -> None:
+        """
+        Close all informative exchanges.
+        The trading exchange is not owned by the DataProvider and must be closed by its owner.
+        """
+        for exchange in self._informative_exchanges.values():
+            exchange.close()
+        self._informative_exchanges.clear()
+
     def ohlcv(
         self, pair: str, timeframe: str | None = None, copy: bool = True, candle_type: str = ""
     ) -> DataFrame:

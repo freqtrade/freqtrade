@@ -813,3 +813,17 @@ def test_refresh_informative_exchanges(mocker, default_conf):
     informative_exchange.refresh_latest_ohlcv.assert_called_once_with(
         [("BTC/USD", "1h", CandleType.SPOT)]
     )
+
+
+def test_dataprovider_close(mocker, default_conf):
+    exchange = get_patched_exchange(mocker, default_conf)
+    close_mock = mocker.patch.object(exchange, "close")
+    informative_exchange = MagicMock()
+    dp = DataProvider(default_conf, exchange)
+    dp._informative_exchanges["kraken"] = informative_exchange
+
+    dp.close()
+    informative_exchange.close.assert_called_once()
+    assert dp._informative_exchanges == {}
+    # The trading exchange is closed by its owner
+    assert close_mock.call_count == 0

@@ -126,9 +126,12 @@ def test_bot_cleanup(mocker, default_conf_usdt, caplog) -> None:
     mock_cleanup = mocker.patch("freqtrade.freqtradebot.Trade.commit")
     coo_mock = mocker.patch("freqtrade.freqtradebot.FreqtradeBot.cancel_all_open_orders")
     freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    informative_exchange = MagicMock()
+    freqtrade.dataprovider._informative_exchanges["kraken"] = informative_exchange
     freqtrade.cleanup()
     assert log_has("Cleaning up modules ...", caplog)
     assert mock_cleanup.call_count == 1
+    informative_exchange.close.assert_called_once()
     assert coo_mock.call_count == 0
 
     freqtrade.config["cancel_open_orders_on_exit"] = True
