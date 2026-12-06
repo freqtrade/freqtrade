@@ -18,6 +18,7 @@ from tests.conftest import (
     log_has,
     log_has_re,
 )
+from tests.conftest_trades_usdt import mock_trade_usdt_5
 
 
 spot, margin, futures = TradingMode.SPOT, TradingMode.MARGIN, TradingMode.FUTURES
@@ -565,6 +566,38 @@ def test_update_market_order(market_buy_order_usdt, market_sell_order_usdt, fee,
         r"open_rate=2, open_since=.*\).",
         caplog,
     )
+
+
+@pytest.mark.usefixtures("init_persistence")
+@pytest.mark.parametrize(
+    "status,filled,sl_hit",
+    [
+        ("canceled", None, False),
+        ("expired", None, False),
+        ("canceled", 0.0, False),
+        ("canceled", 5.0, True),
+        ("closed", 10.0, True),
+        # Some exchanges don't provide filled for triggered stoploss orders
+        ("closed", None, True),
+    ],
+)
+def test_update_trade_stoploss_order(fee, status, filled, sl_hit):
+    trade = mock_trade_usdt_5(fee, is_short=False)
+    trade.stop_loss = 1.8
+    trade.exit_reason = "exit_signal"
+    trade.close_rate_requested = 2.2
+    sl_order = trade.select_order("stoploss", None)
+    sl_order.status = status
+    sl_order.filled = filled
+    sl_order.average = 1.8 if filled else None
+    sl_order.order_filled_date = dt_now() if filled else None
+    trade.update_trade(sl_order)
+    if sl_hit:
+        assert trade.exit_reason == "stoploss_on_exchange"
+        assert trade.close_rate_requested == 1.8
+    else:
+        assert trade.exit_reason == "exit_signal"
+        assert trade.close_rate_requested == 2.2
 
 
 @pytest.mark.parametrize(
