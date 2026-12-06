@@ -717,3 +717,36 @@ def test_informative_decorator_exchange(mocker, default_conf_usdt):
     strategy.dp._informative_exchanges["kraken"] = MagicMock(markets={})
     with pytest.raises(OperationalException, match=r"Market \S+ is not available on kraken"):
         strategy.advise_all_indicators({"XRP/USDT": test_data_5m})
+
+
+@pytest.mark.parametrize(
+    "informative_exchanges,kraken_candle_type",
+    [
+        # Defaults to the trading mode of the trading exchange
+        ({}, CandleType.FUTURES),
+        ({"kraken": {"trading_mode": "spot"}}, CandleType.SPOT),
+    ],
+)
+def test_informative_decorator_exchange_candle_type(
+    default_conf_usdt, informative_exchanges, kraken_candle_type
+):
+    default_conf_usdt["trading_mode"] = "futures"
+    default_conf_usdt["candle_type_def"] = CandleType.FUTURES
+    default_conf_usdt["informative_exchanges"] = informative_exchanges
+    default_conf_usdt["strategy"] = "InformativeDecoratorExchangeTest"
+    strategy = StrategyResolver.load_strategy(default_conf_usdt)
+
+    candle_types = {
+        (inf_data.exchange, inf_data.asset): inf_data.candle_type
+        for inf_data, _ in strategy._ft_informative
+    }
+    assert candle_types == {
+        ("kraken", "BTC/{stake}"): kraken_candle_type,
+        # Explicit candle type is kept
+        ("kraken", ""): CandleType.SPOT,
+        # Trading exchange uses the trading candle type
+        (None, "ETH/{stake}"): CandleType.FUTURES,
+    }
+    # Decorator data on the class must not be modified
+    cls_method = type(strategy).populate_indicators_kraken_btc_1h
+    assert cls_method._ft_informative[0].candle_type is None

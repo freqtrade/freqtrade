@@ -13,7 +13,7 @@ from typing import Any
 
 from pandas import DataFrame, Timedelta, Timestamp, to_timedelta
 
-from freqtrade.configuration import TimeRange
+from freqtrade.configuration import TimeRange, get_informative_candle_type_def
 from freqtrade.constants import (
     FULL_DATAFRAME_THRESHOLD,
     Config,
@@ -325,7 +325,11 @@ class DataProvider:
         _candle_type = (
             CandleType.from_string(candle_type)
             if candle_type != ""
-            else self._config["candle_type_def"]
+            else (
+                get_informative_candle_type_def(self._config, exchange_name)
+                if exchange_name
+                else self._config["candle_type_def"]
+            )
         )
         saved_pair: PairWithTimeframe = (pair, str(timeframe), _candle_type)
         cache_key = (exchange_name, saved_pair)
@@ -680,7 +684,7 @@ class DataProvider:
             _candle_type = (
                 CandleType.from_string(candle_type)
                 if candle_type != ""
-                else self._config["candle_type_def"]
+                else exchange._config["candle_type_def"]
             )
             return exchange.klines(
                 (pair, timeframe or self._config["timeframe"], _candle_type), copy=copy

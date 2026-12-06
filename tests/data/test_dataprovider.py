@@ -732,14 +732,18 @@ def test_historic_ohlcv_informative_exchange(mocker, default_conf, ohlcv_history
     historymock = MagicMock(return_value=ohlcv_history)
     mocker.patch("freqtrade.data.dataprovider.load_pair_history", historymock)
     default_conf["datadir"] = tmp_path / "binance"
+    default_conf["informative_exchanges"] = {"kraken": {"trading_mode": "futures"}}
 
     dp = DataProvider(default_conf, None)
     dp.historic_ohlcv("UNITTEST/BTC", "5m")
     assert historymock.call_args_list[0][1]["datadir"] == tmp_path / "binance"
+    assert historymock.call_args_list[0][1]["candle_type"] == CandleType.SPOT
 
     dp._historic_ohlcv("UNITTEST/BTC", "5m", exchange_name="kraken")
     assert historymock.call_count == 2
     assert historymock.call_args_list[1][1]["datadir"] == tmp_path / "kraken"
+    # Default candle type follows the informative exchange's trading mode
+    assert historymock.call_args_list[1][1]["candle_type"] == CandleType.FUTURES
 
     # Cached separately per exchange
     dp._historic_ohlcv("UNITTEST/BTC", "5m", exchange_name="kraken")

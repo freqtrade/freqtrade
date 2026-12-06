@@ -12,7 +12,7 @@ from math import isinf, isnan
 from pandas import DataFrame
 from pydantic import ValidationError
 
-from freqtrade.configuration import TimeRange
+from freqtrade.configuration import TimeRange, get_informative_candle_type_def
 from freqtrade.constants import CUSTOM_TAG_MAX_LENGTH, Config, IntOrInf, ListPairsWithTimeframes
 from freqtrade.data.converter import populate_dataframe_with_trades
 from freqtrade.data.converter.converter import reduce_dataframe_footprint
@@ -175,11 +175,20 @@ class IStrategy(ABC, HyperStrategyMixin):
                     raise OperationalException(
                         "Informative timeframe must be equal or higher than strategy timeframe!"
                     )
-                if not informative_data.candle_type:
-                    informative_data.candle_type = config["candle_type_def"]
                 if informative_data.exchange == config.get("exchange", {}).get("name", "").lower():
                     # Same as the trading exchange - no separate exchange instance needed.
                     informative_data = replace(informative_data, exchange=None)
+                if not informative_data.candle_type:
+                    # Default to the candle type of the exchange the data is loaded from.
+                    # Use replace() to avoid modifying the decorator's (class-level) data.
+                    informative_data = replace(
+                        informative_data,
+                        candle_type=(
+                            get_informative_candle_type_def(config, informative_data.exchange)
+                            if informative_data.exchange
+                            else config["candle_type_def"]
+                        ),
+                    )
                 self._ft_informative.append((informative_data, cls_method))
 
         if config.get("runmode") in (RunMode.DRY_RUN, RunMode.LIVE) and any(

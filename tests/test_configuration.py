@@ -12,6 +12,7 @@ import pytest
 from freqtrade.commands import Arguments
 from freqtrade.configuration import (
     Configuration,
+    get_informative_candle_type_def,
     remove_exchange_credentials,
     sanitize_config,
     validate_config_consistency,
@@ -31,7 +32,7 @@ from freqtrade.configuration.load_config import (
     log_config_error_range,
 )
 from freqtrade.constants import DEFAULT_DB_DRYRUN_URL, DEFAULT_DB_PROD_URL, ENV_VAR_PREFIX
-from freqtrade.enums import RunMode
+from freqtrade.enums import CandleType, RunMode
 from freqtrade.exceptions import ConfigurationError, OperationalException
 from tests.conftest import (
     CURRENT_TEST_STRATEGY,
@@ -1708,3 +1709,23 @@ def test_remove_exchange_credentials_ccxt_config() -> None:
     assert exchange_config["ccxt_async_config"] == {"password": None}
     # Didn't add non-existing sections
     assert "ccxt_sync_config" not in exchange_config
+
+
+@pytest.mark.parametrize(
+    "trading_mode,informative_exchanges,expected",
+    [
+        ("futures", {}, CandleType.FUTURES),
+        ("futures", {"coinbase": {"trading_mode": "spot"}}, CandleType.SPOT),
+        ("spot", {"coinbase": {"trading_mode": "futures"}}, CandleType.FUTURES),
+        # Settings for other exchanges don't apply
+        ("futures", {"kraken": {"trading_mode": "spot"}}, CandleType.FUTURES),
+        ("futures", {"coinbase": {"ccxt_config": {}}}, CandleType.FUTURES),
+        ("margin", {}, CandleType.SPOT),
+        (None, {}, CandleType.SPOT),
+    ],
+)
+def test_get_informative_candle_type_def(trading_mode, informative_exchanges, expected) -> None:
+    config = {"informative_exchanges": informative_exchanges}
+    if trading_mode:
+        config["trading_mode"] = trading_mode
+    assert get_informative_candle_type_def(config, "coinbase") == expected
