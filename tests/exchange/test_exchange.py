@@ -4944,6 +4944,8 @@ def test_cancel_stoploss_order_with_result(default_conf, mocker, exchange_name):
     co = exchange.cancel_stoploss_order_with_result(order_id="_", pair="TKN/BTC", amount=555)
     assert co["amount"] == 555
     assert co == {"id": "_", "fee": {}, "status": "canceled", "amount": 555, "info": {}}
+    # Fake order has no "type" - must not crash fee detection
+    assert exchange.get_order_id_conditional(co) == "_"
 
     with pytest.raises(InvalidOrderException):
         exc = InvalidOrderException("Did not find order")

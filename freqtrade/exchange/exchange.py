@@ -2539,7 +2539,7 @@ class Exchange(LoggingMixin):
         :return: correct order id
         """
         if self.get_option("stoploss_query_requires_stop_flag") and (
-            order["type"] in ("stoploss", "stop")
+            order.get("type") in ("stoploss", "stop")
         ):
             return safe_value_fallback(order, "id_stop", "id")
         return order["id"]
