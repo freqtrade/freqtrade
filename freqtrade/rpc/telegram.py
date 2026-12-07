@@ -85,6 +85,14 @@ def safe_async_db(func: Callable[..., Any]):
     return wrapper
 
 
+def _kv(label: str, value: Any) -> str:
+    """
+    Format a "label: value" pair for telegram (HTML parse mode).
+    The value is html-escaped.
+    """
+    return f"<b>{label}:</b> <code>{escape(str(value))}</code>"
+
+
 @dataclass
 class TimeunitMappings:
     header: str
@@ -433,33 +441,24 @@ class Telegram(RPCHandler):
         message = (
             f"{emoji} <b>{self._exchange_from_msg(msg)}:</b>"
             f" {wording} (#{msg['trade_id']})\n"
-            f"<b>Pair:</b> <code>{msg['pair']}</code>\n"
+            f"{_kv('Pair', msg['pair'])}\n"
         )
         message += self._add_analyzed_candle(msg["pair"])
-        message += (
-            f"<b>Enter Tag:</b> <code>{escape(str(msg['enter_tag']))}</code>\n"
-            if msg.get("enter_tag")
-            else ""
-        )
-        message += f"<b>Amount:</b> <code>{round_value(msg['amount'], 8)}</code>\n"
-        message += f"<b>Direction:</b> <code>{msg['direction']}"
+        message += f"{_kv('Enter Tag', msg['enter_tag'])}\n" if msg.get("enter_tag") else ""
+        message += f"{_kv('Amount', round_value(msg['amount'], 8))}\n"
+        direction = msg["direction"]
         if msg.get("leverage") and msg.get("leverage", 1.0) != 1.0:
-            message += f" ({msg['leverage']:.3g}x)"
-        message += "</code>\n"
-        message += (
-            f"<b>Open Rate:</b> <code>{fmt_coin2(msg['open_rate'], msg['quote_currency'])}</code>\n"
-        )
+            direction += f" ({msg['leverage']:.3g}x)"
+        message += f"{_kv('Direction', direction)}\n"
+        message += f"{_kv('Open Rate', fmt_coin2(msg['open_rate'], msg['quote_currency']))}\n"
         if msg["type"] == RPCMessageType.ENTRY and msg["current_rate"]:
             current_rate = fmt_coin2(msg["current_rate"], msg["quote_currency"])
-            message += f"<b>Current Rate:</b> <code>{current_rate}</code>\n"
+            message += f"{_kv('Current Rate', current_rate)}\n"
 
         profit_fiat_extra = self.__format_profit_fiat(msg, "stake_amount")  # type: ignore
         total = fmt_coin(msg["stake_amount"], msg["quote_currency"])
 
-        message += (
-            f"<b>{'New ' if msg['sub_trade'] else ''}Total:</b> "
-            f"<code>{total}{profit_fiat_extra}</code>"
-        )
+        message += _kv(f"{'New ' if msg['sub_trade'] else ''}Total", f"{total}{profit_fiat_extra}")
 
         return message
 
@@ -495,54 +494,54 @@ class Telegram(RPCHandler):
             if is_final_exit:
                 profit_prefix = "Sub "
                 cp_extra = (
-                    f"<b>Final Profit:</b> <code>{format_pct(msg['final_profit_ratio'])} "
-                    f"({fmt_coin(msg['cumulative_profit'], msg['stake_currency'])}{cp_fiat})"
-                    "</code>\n"
+                    _kv(
+                        "Final Profit",
+                        f"{format_pct(msg['final_profit_ratio'])} "
+                        f"({fmt_coin(msg['cumulative_profit'], msg['stake_currency'])}{cp_fiat})",
+                    )
+                    + "\n"
                 )
             else:
                 exit_wording = f"Partially {exit_wording.lower()}"
                 if msg["cumulative_profit"]:
                     cp_extra = (
-                        f"<b>Cumulative Profit:</b> <code>"
-                        f"{fmt_coin(msg['cumulative_profit'], msg['stake_currency'])}{cp_fiat}"
-                        "</code>\n"
+                        _kv(
+                            "Cumulative Profit",
+                            f"{fmt_coin(msg['cumulative_profit'], msg['stake_currency'])}{cp_fiat}",
+                        )
+                        + "\n"
                     )
-        enter_tag = (
-            f"<b>Enter Tag:</b> <code>{escape(str(msg['enter_tag']))}</code>\n"
-            if msg.get("enter_tag")
-            else ""
-        )
+        enter_tag = f"{_kv('Enter Tag', msg['enter_tag'])}\n" if msg.get("enter_tag") else ""
+        profit_label = f"{'' if is_fill else 'Unrealized '}{profit_prefix}Profit"
         message = (
             f"{self._get_exit_emoji(msg)} <b>{self._exchange_from_msg(msg)}:</b> "
             f"{exit_wording} {msg['pair']} (#{msg['trade_id']})\n"
             f"{self._add_analyzed_candle(msg['pair'])}"
-            f"<b>{'' if is_fill else 'Unrealized '}{profit_prefix}Profit:</b> "
-            f"<code>{format_pct(msg['profit_ratio'])}{profit_extra}</code>\n"
+            f"{_kv(profit_label, f'{format_pct(msg["profit_ratio"])}{profit_extra}')}\n"
             f"{cp_extra}"
             f"{enter_tag}"
-            f"<b>Exit Reason:</b> <code>{escape(str(msg['exit_reason']))}</code>\n"
-            f"<b>Direction:</b> <code>{msg['direction']}"
-            f"{leverage_text}</code>\n"
-            f"<b>Amount:</b> <code>{round_value(msg['amount'], 8)}</code>\n"
-            f"<b>Open Rate:</b> <code>{fmt_coin2(msg['open_rate'], msg['quote_currency'])}</code>\n"
+            f"{_kv('Exit Reason', msg['exit_reason'])}\n"
+            f"{_kv('Direction', msg['direction'] + leverage_text)}\n"
+            f"{_kv('Amount', round_value(msg['amount'], 8))}\n"
+            f"{_kv('Open Rate', fmt_coin2(msg['open_rate'], msg['quote_currency']))}\n"
         )
         if msg["type"] == RPCMessageType.EXIT and msg["current_rate"]:
             current_rate = fmt_coin2(msg["current_rate"], msg["quote_currency"])
-            message += f"<b>Current Rate:</b> <code>{current_rate}</code>\n"
+            message += f"{_kv('Current Rate', current_rate)}\n"
             if msg["order_rate"]:
                 exit_rate = fmt_coin2(msg["order_rate"], msg["quote_currency"])
-                message += f"<b>Exit Rate:</b> <code>{exit_rate}</code>"
+                message += f"{_kv('Exit Rate', exit_rate)}"
         elif msg["type"] == RPCMessageType.EXIT_FILL:
             exit_rate = fmt_coin2(msg["close_rate"], msg["quote_currency"])
-            message += f"<b>Exit Rate:</b> <code>{exit_rate}</code>"
+            message += f"{_kv('Exit Rate', exit_rate)}"
 
         if is_sub_trade:
             stake_amount_fiat = self.__format_profit_fiat(msg, "stake_amount")
 
             rem = fmt_coin(msg["stake_amount"], msg["quote_currency"])
-            message += f"\n<b>Remaining:</b> <code>{rem}{stake_amount_fiat}</code>"
+            message += f"\n{_kv('Remaining', f'{rem}{stake_amount_fiat}')}"
         else:
-            message += f"\n<b>Duration:</b> <code>{duration} ({duration_min:.1f} min)</code>"
+            message += f"\n{_kv('Duration', f'{duration} ({duration_min:.1f} min)')}"
         return message
 
     def __format_profit_fiat(
@@ -558,6 +557,7 @@ class Telegram(RPCHandler):
         return profit_fiat_extra
 
     def _format_liquidation_warning_msg(self, msg: RPCLiquidationWarningMsg) -> str:
+        quote_currency = msg["quote_currency"]
         direction = msg["direction"]
         if msg.get("leverage") and msg.get("leverage", 1.0) != 1.0:
             direction += f" ({msg['leverage']:.3g}x)"
@@ -569,7 +569,7 @@ class Telegram(RPCHandler):
                 f"{msg['positions_at_risk']} of {msg['open_positions']} positions "
                 f"{'is' if single else 'are'} approaching "
                 f"{'its' if single else 'their'} liquidation stop\n"
-                f"<b>Closest:</b> <code>{msg['pair']}</code> (#{msg['trade_id']})\n"
+                f"{_kv('Closest', msg['pair'])} (#{msg['trade_id']})\n"
             )
             advice = (
                 "In cross margin all positions share the same collateral. Adding margin moves "
@@ -590,12 +590,10 @@ class Telegram(RPCHandler):
             )
 
         return (
-            headline + f"<b>Direction:</b> <code>{direction}</code>\n"
-            "<b>Current Rate:</b> "
-            f"<code>{fmt_coin2(msg['current_rate'], msg['quote_currency'])}</code>\n"
-            "<b>Liquidation Stop:</b> "
-            f"<code>{fmt_coin2(msg['liquidation_price'], msg['quote_currency'])}</code>\n"
-            f"<b>Remaining:</b> <code>{msg['remaining_ratio']:.2%}</code> of the price move the "
+            headline + f"{_kv('Direction', direction)}\n"
+            f"{_kv('Current Rate', fmt_coin2(msg['current_rate'], quote_currency))}\n"
+            f"{_kv('Liquidation Stop', fmt_coin2(msg['liquidation_price'], quote_currency))}\n"
+            f"{_kv('Remaining', f'{msg["remaining_ratio"]:.2%}')} of the price move the "
             "margin covers\n\n"
             "This is freqtrade's own liquidation, placed ahead of the exchange's liquidation "
             "price by <code>liquidation_buffer</code> - it is not an exchange liquidation. "
@@ -845,7 +843,7 @@ class Telegram(RPCHandler):
             r["realized_profit_r"] = fmt_coin(r["realized_profit"], r["quote_currency"])
             r["total_profit_abs_r"] = fmt_coin(r["total_profit_abs"], r["quote_currency"])
             lines = [
-                f"<b>Trade ID:</b> <code>{r['trade_id']}</code>"
+                _kv("Trade ID", r["trade_id"])
                 + (f" <code>(since {r['open_date_hum']})</code>" if r["is_open"] else ""),
                 f"<b>Current Pair:</b> {r['pair']}",
                 (
@@ -853,44 +851,29 @@ class Telegram(RPCHandler):
                     f"{'<code>Short</code>' if r.get('is_short') else '<code>Long</code>'}"
                     + (f" <code> ({r['leverage']}x)</code>" if r.get("leverage") else "")
                 ),
-                f"<b>Amount:</b> <code>{r['amount']} ({r['stake_amount_r']})</code>",
-                f"<b>Total invested:</b> <code>{r['max_stake_amount_r']}</code>"
-                if position_adjust
-                else "",
-                f"<b>Enter Tag:</b> <code>{escape(str(r['enter_tag']))}</code>"
-                if r["enter_tag"]
-                else "",
-                (
-                    f"<b>Exit Reason:</b> <code>{escape(str(r['exit_reason']))}</code>"
-                    if r.get("exit_reason")
-                    else ""
-                ),
+                _kv("Amount", f"{r['amount']} ({r['stake_amount_r']})"),
+                f"{_kv('Total invested', r['max_stake_amount_r'])}" if position_adjust else "",
+                f"{_kv('Enter Tag', r['enter_tag'])}" if r["enter_tag"] else "",
+                (f"{_kv('Exit Reason', r['exit_reason'])}" if r.get("exit_reason") else ""),
             ]
 
             if position_adjust:
                 max_buy_str = f"/{max_entries + 1}" if (max_entries > 0) else ""
                 lines.extend(
                     [
-                        (
-                            "<b>Number of Entries:</b> "
-                            f"<code>{r['nr_of_successful_entries']}{max_buy_str}</code>"
-                        ),
-                        f"<b>Number of Exits:</b> <code>{r['nr_of_successful_exits']}</code>",
+                        _kv("Number of Entries", f"{r['nr_of_successful_entries']}{max_buy_str}"),
+                        _kv("Number of Exits", r["nr_of_successful_exits"]),
                     ]
                 )
 
             lines.extend(
                 [
-                    f"<b>Open Rate:</b> <code>{round_value(r['open_rate'], 8)}</code>",
+                    _kv("Open Rate", round_value(r["open_rate"], 8)),
+                    (_kv("Close Rate", round_value(r["close_rate"], 8)) if r["close_rate"] else ""),
+                    _kv("Open Date", r["open_date"]),
+                    f"{_kv('Close Date', r['close_date'])}" if r["close_date"] else "",
                     (
-                        f"<b>Close Rate:</b> <code>{round_value(r['close_rate'], 8)}</code>"
-                        if r["close_rate"]
-                        else ""
-                    ),
-                    f"<b>Open Date:</b> <code>{r['open_date']}</code>",
-                    f"<b>Close Date:</b> <code>{r['close_date']}</code>" if r["close_date"] else "",
-                    (
-                        f" \n<b>Current Rate:</b> <code>{round_value(r['current_rate'], 8)}</code>"
+                        f" \n{_kv('Current Rate', round_value(r['current_rate'], 8))}"
                         if r["is_open"]
                         else ""
                     ),
@@ -906,20 +889,24 @@ class Telegram(RPCHandler):
                     and r.get("realized_profit_ratio") is not None
                 ):
                     lines.append(
-                        f"<b>Realized Profit:</b> <code>{format_pct(r['realized_profit_ratio'])} "
-                        f"({r['realized_profit_r']})</code>"
+                        _kv(
+                            "Realized Profit",
+                            f"{format_pct(r['realized_profit_ratio'])} ({r['realized_profit_r']})",
+                        )
                     )
                 if r.get("total_profit_ratio") is not None:
                     lines.append(
-                        f"<b>Total Profit:</b> <code>{format_pct(r['total_profit_ratio'])} "
-                        f"({r['total_profit_abs_r']})</code>"
+                        _kv(
+                            "Total Profit",
+                            f"{format_pct(r['total_profit_ratio'])} ({r['total_profit_abs_r']})",
+                        )
                     )
 
                 # Append empty line to improve readability
                 lines.append(" ")
                 # Adding liquidation only if it is not None
                 if liquidation := r.get("liquidation_price"):
-                    lines.append(f"<b>Liquidation:</b> <code>{round_value(liquidation, 8)}</code>")
+                    lines.append(_kv("Liquidation", round_value(liquidation, 8)))
 
                 if (
                     r["stop_loss_abs"] != r["initial_stop_loss_abs"]
@@ -934,7 +921,7 @@ class Telegram(RPCHandler):
 
                 # Adding stoploss and stoploss percentage only if it is not None
                 lines.append(
-                    f"<b>Stoploss:</b> <code>{round_value(r['stop_loss_abs'], 8)}</code> "
+                    f"{_kv('Stoploss', round_value(r['stop_loss_abs'], 8))} "
                     + (
                         f"<code>({format_pct(r['stop_loss_ratio'])})</code>"
                         if r["stop_loss_ratio"]
@@ -948,7 +935,7 @@ class Telegram(RPCHandler):
                 )
                 if open_orders := r.get("open_orders"):
                     lines.append(
-                        f"<b>Open Order:</b> <code>{open_orders}</code>"
+                        _kv("Open Order", open_orders)
                         + (
                             f"- <code>{r['exit_order_status']}</code>"
                             if r["exit_order_status"]
@@ -968,9 +955,7 @@ class Telegram(RPCHandler):
                     msg += line + "\n"
                 else:
                     await self._send_msg(msg)
-                    msg = (
-                        f"<b>Trade ID:</b> <code>{r['trade_id']}</code> - continued\n" + line + "\n"
-                    )
+                    msg = f"{_kv('Trade ID', r['trade_id'])} - continued\n" + line + "\n"
 
         await self._send_msg(msg)
 
@@ -1147,6 +1132,7 @@ class Telegram(RPCHandler):
         trade_count = stats["trade_count"]
         first_trade_date = f"{stats['first_trade_humanized']} ({stats['first_trade_date']})"
         latest_trade_date = f"{stats['latest_trade_humanized']} ({stats['latest_trade_date']})"
+        first_trade_label = "Showing Profit since" if timescale else "First Trade opened"
         avg_duration = stats["avg_duration"]
         best_pair = stats["best_pair"]
         best_pair_profit_ratio = stats["best_pair_profit_ratio"]
@@ -1158,8 +1144,7 @@ class Telegram(RPCHandler):
         # Direction-specific labels
         direction_label = f" {direction}" if direction else ""
         no_trades_msg = (
-            f"No{direction_label} trades yet.\n"
-            f"<b>Bot started:</b> <code>{stats['bot_start_date']}</code>"
+            f"No{direction_label} trades yet.\n{_kv('Bot started', stats['bot_start_date'])}"
         )
         no_closed_msg = f"<code>No closed{direction_label} trade</code> \n"
         closed_roi_label = f"<b>ROI:</b> Closed{direction_label} trades"
@@ -1194,33 +1179,38 @@ class Telegram(RPCHandler):
             f"({format_pct(profit_all_ratio_mean)}) "
             f"({profit_all_percent} \N{GREEK CAPITAL LETTER SIGMA}%)</code>\n"
             f"{fiat_all_trades}"
-            f"<b>Total Trade Count:</b> <code>{trade_count}</code>\n"
-            f"<b>Bot started:</b> <code>{stats['bot_start_date']}</code>\n"
-            f"<b>{'First Trade opened' if not timescale else 'Showing Profit since'}:</b> "
-            f"<code>{first_trade_date}</code>\n"
-            f"<b>Latest Trade opened:</b> <code>{latest_trade_date}</code>\n"
-            f"<b>Win / Loss:</b> <code>{stats['winning_trades']} / "
-            f"{stats['losing_trades']}</code>\n"
-            f"<b>Winrate:</b> <code>{format_pct(winrate)}</code>\n"
-            f"<b>Expectancy (Ratio):</b> <code>{expectancy:.2f} ({expectancy_ratio:.2f})</code>"
+            f"{_kv('Total Trade Count', trade_count)}\n"
+            f"{_kv('Bot started', stats['bot_start_date'])}\n"
+            f"{_kv(first_trade_label, first_trade_date)}\n"
+            f"{_kv('Latest Trade opened', latest_trade_date)}\n"
+            f"{_kv('Win / Loss', f'{stats["winning_trades"]} / {stats["losing_trades"]}')}\n"
+            f"{_kv('Winrate', format_pct(winrate))}\n"
+            f"{_kv('Expectancy (Ratio)', f'{expectancy:.2f} ({expectancy_ratio:.2f})')}"
         )
 
         if stats["closed_trade_count"] > 0:
+            best_performing = (
+                f"{best_pair}: {best_pair_profit_abs} ({format_pct(best_pair_profit_ratio)})"
+            )
+            max_drawdown = (
+                f"{format_pct(stats['max_drawdown'])} "
+                f"({fmt_coin(stats['max_drawdown_abs'], stake_cur)})"
+            )
+            current_drawdown = (
+                f"{format_pct(stats['current_drawdown'])} "
+                f"({fmt_coin(stats['current_drawdown_abs'], stake_cur)})"
+            )
             markdown_msg += (
-                f"\n<b>Avg. Duration:</b> <code>{avg_duration}</code>\n"
-                f"<b>Best Performing:</b> <code>{best_pair}: {best_pair_profit_abs} "
-                f"({format_pct(best_pair_profit_ratio)})</code>\n"
-                "<b>Trading volume:</b> "
-                f"<code>{fmt_coin(stats['trading_volume'], stake_cur)}</code>\n"
-                f"<b>Profit factor:</b> <code>{stats['profit_factor']:.2f}</code>\n"
-                f"<b>Max Drawdown:</b> <code>{format_pct(stats['max_drawdown'])} "
-                f"({fmt_coin(stats['max_drawdown_abs'], stake_cur)})</code>\n"
+                f"\n{_kv('Avg. Duration', avg_duration)}\n"
+                f"{_kv('Best Performing', best_performing)}\n"
+                f"{_kv('Trading volume', fmt_coin(stats['trading_volume'], stake_cur))}\n"
+                f"{_kv('Profit factor', f'{stats["profit_factor"]:.2f}')}\n"
+                f"{_kv('Max Drawdown', max_drawdown)}\n"
                 f"    from <code>{stats['max_drawdown_start']} "
                 f"({fmt_coin(stats['drawdown_high'], stake_cur)})</code>\n"
                 f"    to <code>{stats['max_drawdown_end']} "
                 f"({fmt_coin(stats['drawdown_low'], stake_cur)})</code>\n"
-                f"<b>Current Drawdown:</b> <code>{format_pct(stats['current_drawdown'])} "
-                f"({fmt_coin(stats['current_drawdown_abs'], stake_cur)})</code>\n"
+                f"{_kv('Current Drawdown', current_drawdown)}\n"
                 f"    from <code>{stats['current_drawdown_start']} "
                 f"({fmt_coin(stats['current_drawdown_high'], stake_cur)})</code>\n"
             )
@@ -2152,7 +2142,7 @@ class Telegram(RPCHandler):
         :return: None
         """
         strategy_version = self._rpc._freqtrade.strategy.version()
-        version_string = f"<b>Version:</b> <code>{__version__}</code>"
+        version_string = f"{_kv('Version', __version__)}"
         if strategy_version is not None:
             version_string += (
                 f"\n<b>Strategy version: </b> <code>{escape(str(strategy_version))}</code>"
@@ -2173,41 +2163,37 @@ class Telegram(RPCHandler):
 
         if val["trailing_stop"]:
             sl_info = (
-                f"<b>Initial Stoploss:</b> <code>{val['stoploss']}</code>\n"
-                f"<b>Trailing stop positive:</b> <code>{val['trailing_stop_positive']}</code>\n"
-                "<b>Trailing stop offset:</b> "
-                f"<code>{val['trailing_stop_positive_offset']}</code>\n"
-                "<b>Only trail above offset:</b> "
-                f"<code>{val['trailing_only_offset_is_reached']}</code>\n"
+                f"{_kv('Initial Stoploss', val['stoploss'])}\n"
+                f"{_kv('Trailing stop positive', val['trailing_stop_positive'])}\n"
+                f"{_kv('Trailing stop offset', val['trailing_stop_positive_offset'])}\n"
+                f"{_kv('Only trail above offset', val['trailing_only_offset_is_reached'])}\n"
             )
 
         else:
-            sl_info = f"<b>Stoploss:</b> <code>{val['stoploss']}</code>\n"
+            sl_info = f"{_kv('Stoploss', val['stoploss'])}\n"
 
         if val["position_adjustment_enable"]:
             pa_info = (
                 f"<b>Position adjustment:</b> On\n"
-                "<b>Max enter position adjustment:</b> "
-                f"<code>{val['max_entry_position_adjustment']}</code>\n"
+                f"{_kv('Max enter position adjustment', val['max_entry_position_adjustment'])}\n"
             )
         else:
             pa_info = "<b>Position adjustment:</b> Off\n"
 
         await self._send_msg(
-            f"<b>Mode:</b> <code>{'Dry-run' if val['dry_run'] else 'Live'}</code>\n"
-            "<b>Exchange:</b> "
-            f"<code>{val['exchange']}{' (Demo)' if val['demo_trading'] else ''}</code>\n"
+            f"{_kv('Mode', 'Dry-run' if val['dry_run'] else 'Live')}\n"
+            f"{_kv('Exchange', val['exchange'] + (' (Demo)' if val['demo_trading'] else ''))}\n"
             f"<b>Market: </b> <code>{val['trading_mode']}</code>\n"
-            f"<b>Stake per trade:</b> <code>{val['stake_amount']} {val['stake_currency']}</code>\n"
-            f"<b>Max open Trades:</b> <code>{val['max_open_trades']}</code>\n"
-            f"<b>Minimum ROI:</b> <code>{val['minimal_roi']}</code>\n"
+            f"{_kv('Stake per trade', f'{val["stake_amount"]} {val["stake_currency"]}')}\n"
+            f"{_kv('Max open Trades', val['max_open_trades'])}\n"
+            f"{_kv('Minimum ROI', val['minimal_roi'])}\n"
             f"<b>Entry strategy:</b> <pre>{escape(json.dumps(val['entry_pricing']))}</pre>\n"
             f"<b>Exit strategy:</b> <pre>{escape(json.dumps(val['exit_pricing']))}</pre>\n"
             f"{sl_info}"
             f"{pa_info}"
-            f"<b>Timeframe:</b> <code>{val['timeframe']}</code>\n"
-            f"<b>Strategy:</b> <code>{escape(str(val['strategy']))}</code>\n"
-            f"<b>Current state:</b> <code>{val['state']}</code>"
+            f"{_kv('Timeframe', val['timeframe'])}\n"
+            f"{_kv('Strategy', val['strategy'])}\n"
+            f"{_kv('Current state', val['state'])}"
         )
 
     @authorized_only
@@ -2234,17 +2220,11 @@ class Telegram(RPCHandler):
                 )
                 for custom_data in trade_custom_data:
                     lines = [
-                        f"<b>Key:</b> <code>{escape(str(custom_data['key']))}</code>",
-                        f"<b>Type:</b> <code>{escape(str(custom_data['type']))}</code>",
-                        f"<b>Value:</b> <code>{escape(str(custom_data['value']))}</code>",
-                        (
-                            "<b>Create Date:</b> "
-                            f"<code>{format_date(custom_data['created_at'])}</code>"
-                        ),
-                        (
-                            "<b>Update Date:</b> "
-                            f"<code>{format_date(custom_data['updated_at'])}</code>"
-                        ),
+                        _kv("Key", custom_data["key"]),
+                        _kv("Type", custom_data["type"]),
+                        _kv("Value", custom_data["value"]),
+                        _kv("Create Date", format_date(custom_data["created_at"])),
+                        _kv("Update Date", format_date(custom_data["updated_at"])),
                     ]
                     # Filter empty lines using list-comprehension
                     messages.append("\n".join([line for line in lines if line]))
