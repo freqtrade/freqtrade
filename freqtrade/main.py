@@ -6,6 +6,7 @@ Read the documentation to know what cli arguments you need.
 
 import logging
 import sys
+from importlib.metadata import version
 
 
 # check min. python version
@@ -47,6 +48,7 @@ def main(sysargv: list[str] | None = None) -> None:
             return_code = 0
         elif "func" in args:
             logger.info(f"freqtrade {__version__}")
+            logger.info(f"Using CCXT {version('ccxt')}")
             gc_set_threshold()
             set_mp_start_method()
             return_code = args["func"](args)

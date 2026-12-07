@@ -266,9 +266,6 @@ class Exchange(LoggingMixin):
         # Holds all open sell orders for dry_run
         self._dry_run_open_orders: dict[str, Any] = {}
         self._is_demo_trading = exchange_conf.get("demo_trading", False)
-        if self._config["dry_run"]:
-            logger.info("Instance is running with dry_run enabled")
-        logger.info(f"Using CCXT {ccxt.__version__}")
 
         # Don't remove exchange credentials for dry-run or if always_require_api_keys is set
         remove_exchange_credentials(
