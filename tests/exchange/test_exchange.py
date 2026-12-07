@@ -167,7 +167,7 @@ async def async_ccxt_exception(
 def test_init(default_conf, mocker, caplog):
     caplog.set_level(logging.INFO)
     get_patched_exchange(mocker, default_conf)
-    assert log_has("Instance is running with dry_run enabled", caplog)
+    assert log_has_re(r'Using Exchange ".*"', caplog)
 
 
 @pytest.mark.parametrize(
