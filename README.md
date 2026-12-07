@@ -68,6 +68,8 @@ We invite you to read the bot documentation to ensure you understand how the bot
 
 Please find the complete documentation on the [freqtrade website](https://www.freqtrade.io).
 
+For AI-assisted market research, you can also query live spot prices and token metadata with the zero-key [CoinGecko Crypto Spot MCP](https://mcpstamp.com/free-servers/coingecko-crypto-spot-mcp/) server ([source](https://github.com/theluckystrike/coingecko-crypto-spot-mcp)).
+
 ## Features
 
 - [x] **Based on Python 3.12+**: For botting on any operating system - Windows, macOS and Linux.
