@@ -3,6 +3,6 @@
 
 # Required for hyperopt
 scikit-learn==1.9.1
-filelock==4.3.0
+filelock==4.3.2
 optuna==5.1.0
 cmaes==0.13.1
