@@ -28,7 +28,7 @@ from telegram import (
     Update,
 )
 from telegram.constants import MessageLimit, ParseMode
-from telegram.error import BadRequest, NetworkError, TelegramError
+from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 from telegram.ext import Application, CallbackContext, CallbackQueryHandler, CommandHandler
 from telegram.helpers import escape_markdown
 
@@ -2215,7 +2215,9 @@ class Telegram(RPCHandler):
                 reply_markup = InlineKeyboardMarkup(keyboard)
             else:
                 reply_markup = ReplyKeyboardMarkup(self._keyboard, resize_keyboard=True)
-        try:
+        network_retried = False
+        flood_retries = 0
+        while True:
             try:
                 await self._app.bot.send_message(
                     self._config["telegram"]["chat_id"],
@@ -2225,22 +2227,46 @@ class Telegram(RPCHandler):
                     disable_notification=disable_notification,
                     message_thread_id=self._config["telegram"].get("topic_id"),
                 )
+                return
+            except RetryAfter as retry_err:
+                if flood_retries >= 3:
+                    logger.warning(
+                        f"TelegramError: {retry_err.message}! Giving up on that message."
+                    )
+                    return
+                flood_retries += 1
+                delay = self._retry_after_seconds(retry_err)
+                logger.warning(
+                    f"Telegram flood control exceeded, retrying in {delay} seconds "
+                    f"(attempt {flood_retries}/3)."
+                )
+                await asyncio.sleep(delay)
             except NetworkError as network_err:
                 # Sometimes the telegram server resets the current connection,
                 # if this is the case we send the message again.
+                if network_retried:
+                    logger.warning(
+                        f"TelegramError: {network_err.message}! Giving up on that message."
+                    )
+                    return
+                network_retried = True
                 logger.warning(
-                    "Telegram NetworkError: %s! Trying one more time.", network_err.message
+                    f"Telegram NetworkError: {network_err.message}! Trying one more time."
                 )
-                await self._app.bot.send_message(
-                    self._config["telegram"]["chat_id"],
-                    text=msg,
-                    parse_mode=parse_mode,
-                    reply_markup=reply_markup,
-                    disable_notification=disable_notification,
-                    message_thread_id=self._config["telegram"].get("topic_id"),
-                )
-        except TelegramError as telegram_err:
-            logger.warning("TelegramError: %s! Giving up on that message.", telegram_err.message)
+            except TelegramError as telegram_err:
+                logger.warning(f"TelegramError: {telegram_err.message}! Giving up on that message.")
+                return
+
+    @staticmethod
+    def _retry_after_seconds(retry_err: RetryAfter) -> float:
+        """
+        Seconds to wait before retrying, as requested by telegram.
+        PTB returns int or timedelta (depending on PTB_TIMEDELTA / PTB version).
+        """
+        retry_after = retry_err.retry_after
+        if isinstance(retry_after, timedelta):
+            return retry_after.total_seconds()
+        return float(retry_after)
 
     @authorized_only
     async def _changemarketdir(self, update: Update, context: CallbackContext) -> None:

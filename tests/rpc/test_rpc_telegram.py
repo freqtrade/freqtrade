@@ -17,7 +17,7 @@ import time_machine
 from pandas import DataFrame
 from sqlalchemy import select
 from telegram import Chat, Message, ReplyKeyboardMarkup, Update, User
-from telegram.error import BadRequest, NetworkError, TelegramError
+from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 
 from freqtrade import __version__
 from freqtrade.constants import CANCEL_REASON
@@ -2920,6 +2920,61 @@ async def test__send_msg_network_error(default_conf, mocker, caplog) -> None:
     # Bot should've tried to send it twice
     assert len(bot.method_calls) == 2
     assert log_has("Telegram NetworkError: Oh snap! Trying one more time.", caplog)
+
+
+async def test__send_msg_network_error_twice(default_conf, mocker, caplog) -> None:
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    bot = MagicMock()
+    bot.send_message = AsyncMock(side_effect=NetworkError("Oh snap"))
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot = bot
+
+    await telegram._send_msg("test")
+
+    assert bot.send_message.call_count == 2
+    assert log_has("TelegramError: Oh snap! Giving up on that message.", caplog)
+
+
+@pytest.mark.filterwarnings("ignore::telegram.warnings.PTBDeprecationWarning")
+@pytest.mark.parametrize("ptb_timedelta", ["false", "true"])
+async def test__send_msg_retry_after(
+    default_conf, mocker, caplog, monkeypatch, ptb_timedelta
+) -> None:
+    # ptb_timedelta will switch to timedelta in next PTB versions
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    monkeypatch.setenv("PTB_TIMEDELTA", ptb_timedelta)
+    sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
+    bot = MagicMock()
+    bot.send_message = AsyncMock(side_effect=[RetryAfter(5), RetryAfter(7), None])
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot = bot
+
+    await telegram._send_msg("test")
+
+    assert bot.send_message.call_count == 3
+    assert [c.args[0] for c in sleep_mock.call_args_list] == [5.0, 7.0]
+    assert log_has_re(r"Telegram flood control exceeded, retrying in 5.0 seconds.*", caplog)
+    assert not log_has_re(r".*Giving up.*", caplog)
+
+
+@pytest.mark.filterwarnings("ignore::telegram.warnings.PTBDeprecationWarning")
+async def test__send_msg_retry_after_gives_up(default_conf, mocker, caplog) -> None:
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
+    bot = MagicMock()
+    bot.send_message = AsyncMock(side_effect=RetryAfter(3))
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot = bot
+
+    await telegram._send_msg("test")
+
+    # Initial attempt + 3 retries
+    assert bot.send_message.call_count == 4
+    assert sleep_mock.call_count == 3
+    assert log_has_re(r"TelegramError: Flood control exceeded.*Giving up.*", caplog)
 
 
 @pytest.mark.filterwarnings("ignore:.*ChatPermissions")
