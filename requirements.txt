@@ -14,7 +14,7 @@ aiohttp==3.14.5
 SQLAlchemy==2.1.9
 python-telegram-bot==22.8
 # can't be hard-pinned due to telegram-bot pinning httpx with ~
-httpx>=0.29.0
+httpx>=0.28.1
 humanize==4.17.0
 cachetools==8.0.4
 requests==2.34.2
