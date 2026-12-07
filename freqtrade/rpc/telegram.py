@@ -2424,15 +2424,16 @@ class Telegram(RPCHandler):
             update.effective_user.id if topic_id is not None and update.effective_user else None
         )
 
-        msg = f"""Freqtrade Bot Info:
-<pre><code class="language-json">{{
-    "enabled": true,
-    "token": "********",
-    "chat_id": "{chat_id}",
-    {f'"topic_id": "{topic_id}",' if topic_id else ""}
-    {f'//"authorized_users": ["{user_id}"]' if topic_id and user_id else ""}
-}}</code></pre>
-"""
+        config_lines = ['"enabled": true', '"token": "********"', f'"chat_id": "{chat_id}"']
+        if topic_id:
+            config_lines.append(f'"topic_id": "{topic_id}"')
+            if user_id:
+                config_lines.append(f'//"authorized_users": ["{user_id}"]')
+        config_str = ",\n    ".join(config_lines)
+        msg = (
+            "Freqtrade Bot Info:\n"
+            f'<pre><code class="language-json">{{\n    {config_str}\n}}</code></pre>'
+        )
         try:
             await context.bot.send_message(
                 chat_id=chat_id,
