@@ -71,6 +71,6 @@ repos:
 
   # Ensure github actions remain safe
   - repo: https://github.com/woodruffw/zizmor-pre-commit
-    rev: v1.33.0
+    rev: v1.33.1
     hooks:
     - id: zizmor
