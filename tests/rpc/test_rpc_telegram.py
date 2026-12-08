@@ -671,7 +671,7 @@ async def test_status_handle(default_conf, update, ticker, fee, mocker) -> None:
     assert "Close Profit" not in "".join(lines)
 
     assert msg_mock.call_count == 3
-    assert "ETH/BTC" in msg_mock.call_args_list[0][0][0]
+    assert "<b>Current Pair:</b> <code>ETH/BTC</code>" in msg_mock.call_args_list[0][0][0]
     assert "LTC/BTC" in msg_mock.call_args_list[1][0][0]
 
     msg_mock.reset_mock()

@@ -909,7 +909,7 @@ class Telegram(RPCHandler):
             lines = [
                 _kv("Trade ID", r["trade_id"])
                 + (f" <code>(since {r['open_date_hum']})</code>" if r["is_open"] else ""),
-                f"<b>Current Pair:</b> {r['pair']}",
+                _kv("Current Pair", r["pair"]),
                 (
                     "<b>Direction:</b> "
                     f"{'<code>Short</code>' if r.get('is_short') else '<code>Long</code>'}"
