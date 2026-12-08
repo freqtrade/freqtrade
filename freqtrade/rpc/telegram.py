@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from tabulate import tabulate
 from telegram import (
+    BotCommand,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -277,53 +278,69 @@ class Telegram(RPCHandler):
 
         self._loop.run_until_complete(self._startup_telegram())
 
-    def _setup_commands(self) -> None:
-        """Registers all known command and callback handlers"""
-        handles = [
-            CommandHandler("status", self._status),
-            CommandHandler("profit", self._profit),
-            CommandHandler("balance", self._balance),
-            CommandHandler("start", self._start),
-            CommandHandler("stop", self._stop),
-            CommandHandler(["forcesell", "forceexit", "fx"], self._force_exit),
-            CommandHandler(
-                ["forcebuy", "forcelong"],
+    async def _setup_commands(self) -> None:
+        """
+        Registers all known command and callback handlers
+        and publishes the commands for telegram's command menu ("/" autocomplete).
+        """
+        force_entry = self._config.get("force_entry_enable", False)
+        futures = self._rpc._freqtrade.trading_mode != TradingMode.SPOT
+        # (commands, handler, description for the telegram command menu)
+        # The first command is shown in the menu, others are aliases.
+        # Commands without description are not shown in the menu.
+        commands: list[tuple[list[str], Callable, str | None]] = [
+            (["status"], self._status, "Show open trades - optionally as table"),
+            (["profit"], self._profit, "Show cumulative profit"),
+            (["profit_long"], self._profit_long, "Show cumulative profit of long trades"),
+            (["profit_short"], self._profit_short, "Show cumulative profit of short trades"),
+            (["balance"], self._balance, "Show bot managed balance per currency"),
+            (["start"], self._start, "Start the trader"),
+            (["stop"], self._stop, "Stop the trader"),
+            (["pause", "stopbuy", "stopentry"], self._pause, "Pause new entries"),
+            (["forceexit", "forcesell", "fx"], self._force_exit, "Exit a trade immediately"),
+            (
+                ["forcelong", "forcebuy"],
                 partial(self._force_enter, order_side=SignalDirection.LONG),
+                "Enter a long trade immediately" if force_entry else None,
             ),
-            CommandHandler(
-                "forceshort", partial(self._force_enter, order_side=SignalDirection.SHORT)
+            (
+                ["forceshort"],
+                partial(self._force_enter, order_side=SignalDirection.SHORT),
+                "Enter a short trade immediately" if force_entry and futures else None,
             ),
-            CommandHandler("reload_trade", self._reload_trade_from_exchange),
-            CommandHandler("trades", self._trades),
-            CommandHandler("delete", self._delete_trade),
-            CommandHandler(["coo", "cancel_open_order"], self._cancel_open_order),
-            CommandHandler("performance", self._performance),
-            CommandHandler(["buys", "entries"], self._enter_tag_performance),
-            CommandHandler(["sells", "exits"], self._exit_reason_performance),
-            CommandHandler("mix_tags", self._mix_tag_performance),
-            CommandHandler("stats", self._stats),
-            CommandHandler("daily", self._daily),
-            CommandHandler("weekly", self._weekly),
-            CommandHandler("monthly", self._monthly),
-            CommandHandler("count", self._count),
-            CommandHandler("locks", self._locks),
-            CommandHandler(["unlock", "delete_locks"], self._delete_locks),
-            CommandHandler(["reload_config", "reload_conf"], self._reload_config),
-            CommandHandler(["show_config", "show_conf"], self._show_config),
-            CommandHandler(["stopbuy", "stopentry", "pause"], self._pause),
-            CommandHandler("whitelist", self._whitelist),
-            CommandHandler("blacklist", self._blacklist),
-            CommandHandler(["blacklist_delete", "bl_delete"], self._blacklist_delete),
-            CommandHandler("logs", self._logs),
-            CommandHandler("health", self._health),
-            CommandHandler("help", self._help),
-            CommandHandler("version", self._version),
-            CommandHandler("marketdir", self._changemarketdir),
-            CommandHandler("order", self._order),
-            CommandHandler("list_custom_data", self._list_custom_data),
-            CommandHandler("tg_info", self._tg_info),
-            CommandHandler("profit_long", self._profit_long),
-            CommandHandler("profit_short", self._profit_short),
+            (["reload_trade"], self._reload_trade_from_exchange, "Reload trade from exchange"),
+            (["trades"], self._trades, "Show recently closed trades"),
+            (["delete"], self._delete_trade, "Delete a trade from the database"),
+            (["cancel_open_order", "coo"], self._cancel_open_order, "Cancel open order of a trade"),
+            (["performance"], self._performance, "Show performance per pair"),
+            (["entries", "buys"], self._enter_tag_performance, "Show entry tag performance"),
+            (["exits", "sells"], self._exit_reason_performance, "Show exit reason performance"),
+            (["mix_tags"], self._mix_tag_performance, "Show entry tag + exit reason performance"),
+            (["stats"], self._stats, "Show wins / losses by exit reason and durations"),
+            (["daily"], self._daily, "Show profit per day"),
+            (["weekly"], self._weekly, "Show profit per week"),
+            (["monthly"], self._monthly, "Show profit per month"),
+            (["count"], self._count, "Show number of open trades"),
+            (["locks"], self._locks, "Show locked pairs"),
+            (["unlock", "delete_locks"], self._delete_locks, "Unlock a pair or lock id"),
+            (["reload_config", "reload_conf"], self._reload_config, "Reload configuration"),
+            (["show_config", "show_conf"], self._show_config, "Show running configuration"),
+            (["whitelist"], self._whitelist, "Show current whitelist"),
+            (["blacklist"], self._blacklist, "Show or extend the blacklist"),
+            (["blacklist_delete", "bl_delete"], self._blacklist_delete, "Remove from blacklist"),
+            (["logs"], self._logs, "Show latest logs"),
+            (["health"], self._health, "Show latest process timestamp"),
+            (["help"], self._help, "Show all commands"),
+            (["version"], self._version, "Show version"),
+            (["marketdir"], self._changemarketdir, "Show or set market direction"),
+            (["order"], self._order, "Show orders of a trade"),
+            (["list_custom_data"], self._list_custom_data, "Show custom data of a trade"),
+            (["tg_info"], self._tg_info, "Show telegram configuration for this chat"),
+        ]
+        # Register command handlers - and build the command menu
+        handles = [CommandHandler(names, handler) for names, handler, _ in commands]
+        bot_commands = [
+            BotCommand(names[0], description) for names, _, description in commands if description
         ]
         callbacks = [
             CallbackQueryHandler(self._status_table, pattern="update_status_table"),
@@ -356,6 +373,10 @@ class Telegram(RPCHandler):
             "rpc.telegram is listening for following commands: %s",
             [[x for x in sorted(h.commands)] for h in handles],
         )
+        try:
+            await self._app.bot.set_my_commands(bot_commands)
+        except TelegramError as telegram_err:
+            logger.warning(f"Could not set telegram commands: {telegram_err.message}")
 
     async def _startup_telegram(self) -> None:
         retries = 3
@@ -374,7 +395,7 @@ class Telegram(RPCHandler):
                     logger.warning("Telegram init failed.")
                     return
                 await asyncio.sleep(2)
-        self._setup_commands()
+        await self._setup_commands()
         if self._app.updater:
             await self._app.updater.start_polling(
                 bootstrap_retries=10,
