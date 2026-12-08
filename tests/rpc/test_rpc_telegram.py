@@ -30,6 +30,7 @@ from freqtrade.enums import (
     RunMode,
     SignalDirection,
     State,
+    TradingMode,
 )
 from freqtrade.exceptions import OperationalException
 from freqtrade.freqtradebot import FreqtradeBot
@@ -159,32 +160,76 @@ def test_telegram_init(default_conf, mocker) -> None:
     assert app_mock.add_handler.call_count == 0
 
 
-def test_telegram_setup_commands(default_conf, mocker, caplog) -> None:
+async def test_telegram_setup_commands(default_conf, mocker, caplog) -> None:
     app_mock = MagicMock()
+    app_mock.bot.set_my_commands = AsyncMock()
     telegram, _, _ = get_telegram_testobject(mocker, default_conf)
     telegram._app = app_mock
-    telegram._setup_commands()
+
+    await telegram._setup_commands()
 
     # number of handles registered
     assert app_mock.add_handler.call_count > 0
-    # assert start_polling.start_polling.call_count == 1
 
     message_str = (
         "rpc.telegram is listening for following commands: [['status'], ['profit'], "
-        "['balance'], ['start'], ['stop'], "
+        "['profit_long'], ['profit_short'], ['balance'], ['start'], ['stop'], "
+        "['pause', 'stopbuy', 'stopentry'], "
         "['forceexit', 'forcesell', 'fx'], ['forcebuy', 'forcelong'], ['forceshort'], "
         "['reload_trade'], ['trades'], ['delete'], ['cancel_open_order', 'coo'], "
         "['performance'], ['buys', 'entries'], ['exits', 'sells'], ['mix_tags'], "
         "['stats'], ['daily'], ['weekly'], ['monthly'], "
         "['count'], ['locks'], ['delete_locks', 'unlock'], "
         "['reload_conf', 'reload_config'], ['show_conf', 'show_config'], "
-        "['pause', 'stopbuy', 'stopentry'], ['whitelist'], ['blacklist'], "
-        "['bl_delete', 'blacklist_delete'], "
+        "['whitelist'], ['blacklist'], ['bl_delete', 'blacklist_delete'], "
         "['logs'], ['health'], ['help'], ['version'], ['marketdir'], "
-        "['order'], ['list_custom_data'], ['tg_info'], ['profit_long'], ['profit_short']]"
+        "['order'], ['list_custom_data'], ['tg_info']]"
     )
 
     assert log_has(message_str, caplog)
+
+    # Command menu - aliases are not shown, force entry commands are disabled by default
+    assert app_mock.bot.set_my_commands.call_count == 1
+    bot_commands = app_mock.bot.set_my_commands.call_args[0][0]
+    menu = [c.command for c in bot_commands]
+    assert "status" in menu
+    assert "forceexit" in menu
+    assert "fx" not in menu
+    assert "forcesell" not in menu
+    assert "forcelong" not in menu
+    assert "forceshort" not in menu
+    registered = {
+        c for h in app_mock.add_handler.call_args_list for c in getattr(h[0][0], "commands", [])
+    }
+    assert set(menu) <= registered
+    for c in bot_commands:
+        assert re.fullmatch(r"[a-z0-9_]{1,32}", c.command)
+        assert 0 < len(c.description) <= 256
+
+    # Failing to set the command menu is not fatal
+    app_mock.bot.set_my_commands = AsyncMock(side_effect=TelegramError("menu failed"))
+    await telegram._setup_commands()
+    assert log_has("Could not set telegram commands: menu failed", caplog)
+
+
+@pytest.mark.parametrize(
+    "trading_mode,expected",
+    [("spot", ["forcelong"]), ("futures", ["forcelong", "forceshort"])],
+)
+async def test_telegram_setup_commands_force_entry(
+    default_conf, mocker, trading_mode, expected
+) -> None:
+    default_conf["force_entry_enable"] = True
+    app_mock = MagicMock()
+    app_mock.bot.set_my_commands = AsyncMock()
+    telegram, ftbot, _ = get_telegram_testobject(mocker, default_conf)
+    telegram._app = app_mock
+    ftbot.trading_mode = TradingMode(trading_mode)
+
+    await telegram._setup_commands()
+
+    menu = [c.command for c in app_mock.bot.set_my_commands.call_args[0][0]]
+    assert [c for c in menu if c.startswith("force") and c != "forceexit"] == expected
 
 
 async def test_telegram_startup(default_conf, mocker, caplog) -> None:
@@ -194,7 +239,7 @@ async def test_telegram_startup(default_conf, mocker, caplog) -> None:
     app_mock.updater.start_polling = AsyncMock()
     app_mock.updater.running = False
     sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
-    setup_mock = mocker.patch("freqtrade.rpc.telegram.Telegram._setup_commands", MagicMock())
+    setup_mock = mocker.patch("freqtrade.rpc.telegram.Telegram._setup_commands", AsyncMock())
 
     telegram, _, _ = get_telegram_testobject(mocker, default_conf)
     telegram._app = app_mock
