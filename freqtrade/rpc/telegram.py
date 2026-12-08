@@ -90,6 +90,8 @@ def _kv(label: str, value: Any) -> str:
     """
     Format a "label: value" pair for telegram (HTML parse mode).
     The value is html-escaped.
+    :param label: label, rendered bold
+    :param value: value, rendered as code
     """
     return f"<b>{label}:</b> <code>{escape(str(value))}</code>"
 
@@ -164,7 +166,6 @@ class Telegram(RPCHandler):
         Init the Telegram call, and init the super class RPCHandler
         :param rpc: instance of RPC Helper class
         :param config: Configuration object
-        :return: None
         """
         super().__init__(rpc, config)
 
@@ -414,10 +415,7 @@ class Telegram(RPCHandler):
         await self._app.shutdown()
 
     def cleanup(self) -> None:
-        """
-        Stops all running telegram threads.
-        :return: None
-        """
+        """Stops all running telegram threads."""
         # This can take up to `timeout` from the call to `start_polling`.
         asyncio.run_coroutine_threadsafe(self._cleanup_telegram(), self._loop)
         self._thread.join()
@@ -570,7 +568,11 @@ class Telegram(RPCHandler):
     def __format_profit_fiat(
         self, msg: RPCExitMsg, key: Literal["stake_amount", "profit_amount", "cumulative_profit"]
     ) -> str:
-        """Format Fiat currency to append to regular profit output"""
+        """
+        Format Fiat currency to append to regular profit output
+        :param msg: exit message
+        :param key: key in msg holding the stake-currency amount to convert
+        """
         profit_fiat_extra = ""
         if self._rpc._fiat_converter and (fiat_currency := msg.get("fiat_currency")):
             profit_fiat = self._rpc._fiat_converter.convert_amount(
@@ -676,7 +678,10 @@ class Telegram(RPCHandler):
         return message
 
     def _message_loudness(self, msg: RPCSendMsg) -> str:
-        """Determine the loudness of the message - on, off or silent"""
+        """
+        Determine the loudness of the message - on, off or silent
+        :param msg: message to be sent
+        """
         default_noti = "on"
 
         msg_type = msg["type"]
@@ -702,7 +707,10 @@ class Telegram(RPCHandler):
         return noti
 
     def send_msg(self, msg: RPCSendMsg) -> None:
-        """Send a message to telegram channel"""
+        """
+        Send a message to telegram channel
+        :param msg: message to be sent
+        """
         noti = self._message_loudness(msg)
 
         if noti == "off":
@@ -732,8 +740,11 @@ class Telegram(RPCHandler):
                 self._loop,
             )
 
-    def _get_exit_emoji(self, msg):
-        """Get emoji for exit-messages"""
+    def _get_exit_emoji(self, msg: RPCExitMsg) -> str:
+        """
+        Get emoji for exit-messages
+        :param msg: exit message
+        """
 
         if float(msg["profit_ratio"]) >= 0.05:
             return "\N{ROCKET}"
@@ -745,7 +756,12 @@ class Telegram(RPCHandler):
             return "\N{CROSS MARK}"
 
     def _prepare_order_details(self, filled_orders: list, quote_currency: str, is_open: bool):
-        """Prepare details of trade with entry adjustment enabled"""
+        """
+        Prepare details of trade with entry adjustment enabled
+        :param filled_orders: list of order dicts of the trade
+        :param quote_currency: quote currency of the pair
+        :param is_open: whether the trade is still open
+        """
         lines_detail: list[str] = []
         if len(filled_orders) > 0:
             first_avg = filled_orders[0]["safe_price"]
@@ -791,9 +807,7 @@ class Telegram(RPCHandler):
         """
         Handler for /order.
         Returns the orders of the trade
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
 
         trade_ids = []
@@ -811,7 +825,11 @@ class Telegram(RPCHandler):
             await self.__send_order_msg(lines, r)
 
     async def __send_order_msg(self, lines: list[str], r: dict[str, Any]) -> None:
-        """Send status message."""
+        """
+        Send order message, split into multiple messages if necessary.
+        :param lines: message lines
+        :param r: trade dict
+        """
         msg = ""
 
         for line in lines:
@@ -832,10 +850,8 @@ class Telegram(RPCHandler):
     async def _status(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /status.
-        Returns the current TradeThread status
-        :param bot: telegram bot
+        Returns the current trade status
         :param update: message update
-        :return: None
         """
 
         if context.args and "table" in context.args:
@@ -845,7 +861,10 @@ class Telegram(RPCHandler):
             await self._status_msg(update, context)
 
     async def _status_msg(self, update: Update, context: CallbackContext) -> None:
-        """handler for `/status` and `/status <id>`."""
+        """
+        Handler for `/status` and `/status <id>`.
+        :param update: message update
+        """
         # Check if there's at least one numerical ID provided.
         # If so, try to get only these trades.
         trade_ids = []
@@ -969,7 +988,11 @@ class Telegram(RPCHandler):
             await self.__send_status_msg(lines, r)
 
     async def __send_status_msg(self, lines: list[str], r: dict[str, Any]) -> None:
-        """Send status message."""
+        """
+        Send status message, split into multiple messages if necessary.
+        :param lines: message lines
+        :param r: trade dict
+        """
         msg = ""
 
         for line in lines:
@@ -986,10 +1009,8 @@ class Telegram(RPCHandler):
     async def _status_table(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /status table.
-        Returns the current TradeThread status in table format
-        :param bot: telegram bot
+        Returns the current trade status in table format
         :param update: message update
-        :return: None
         """
         fiat_currency = self._config.get("fiat_display_currency", "")
         statlist, head, fiat_profit_sum, fiat_total_profit_sum = self._rpc._rpc_status_table(
@@ -1038,11 +1059,10 @@ class Telegram(RPCHandler):
 
     async def _timeunit_stats(self, update: Update, context: CallbackContext, unit: str) -> None:
         """
-        Handler for /daily <n>
-        Returns a daily profit (in BTC) over the last n days.
-        :param bot: telegram bot
+        Common handler for /daily, /weekly and /monthly.
+        Returns the profit (in stake currency) over the last n time units.
         :param update: message update
-        :return: None
+        :param unit: time unit - one of "days", "weeks" or "months"
         """
 
         vals = {
@@ -1096,10 +1116,8 @@ class Telegram(RPCHandler):
     async def _daily(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /daily <n>
-        Returns a daily profit (in BTC) over the last n days.
-        :param bot: telegram bot
+        Returns a daily profit (in stake currency) over the last n days.
         :param update: message update
-        :return: None
         """
         await self._timeunit_stats(update, context, "days")
 
@@ -1107,10 +1125,8 @@ class Telegram(RPCHandler):
     async def _weekly(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /weekly <n>
-        Returns a weekly profit (in BTC) over the last n weeks.
-        :param bot: telegram bot
+        Returns a weekly profit (in stake currency) over the last n weeks.
         :param update: message update
-        :return: None
         """
         await self._timeunit_stats(update, context, "weeks")
 
@@ -1118,10 +1134,8 @@ class Telegram(RPCHandler):
     async def _monthly(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /monthly <n>
-        Returns a monthly profit (in BTC) over the last n months.
-        :param bot: telegram bot
+        Returns a monthly profit (in stake currency) over the last n months.
         :param update: message update
-        :return: None
         """
         await self._timeunit_stats(update, context, "months")
 
@@ -1252,7 +1266,6 @@ class Telegram(RPCHandler):
         :param update: Telegram update
         :param context: Callback context
         :param direction: Trade direction filter ('long', 'short', or None)
-        :param callback_path: Callback path for message updates
         """
         stake_cur = self._config["stake_currency"]
         fiat_disp_cur = self._config.get("fiat_display_currency", "")
@@ -1298,9 +1311,7 @@ class Telegram(RPCHandler):
         """
         Handler for /profit.
         Returns a cumulative profit statistics.
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         await self._profit_handler(update, context)
 
@@ -1309,6 +1320,7 @@ class Telegram(RPCHandler):
         """
         Handler for /profit_long.
         Returns cumulative profit statistics for long trades.
+        :param update: message update
         """
         await self._profit_handler(update, context, direction="long")
 
@@ -1317,6 +1329,7 @@ class Telegram(RPCHandler):
         """
         Handler for /profit_short.
         Returns cumulative profit statistics for short trades.
+        :param update: message update
         """
         await self._profit_handler(update, context, direction="short")
 
@@ -1325,6 +1338,7 @@ class Telegram(RPCHandler):
         """
         Handler for /stats
         Show stats of recent trades
+        :param update: message update
         """
         stats = self._rpc._rpc_stats()
 
@@ -1376,7 +1390,10 @@ class Telegram(RPCHandler):
 
     @authorized_only
     async def _balance(self, update: Update, context: CallbackContext) -> None:
-        """Handler for /balance"""
+        """
+        Handler for /balance
+        :param update: message update
+        """
         full_result = context.args and "full" in context.args
         result = self._rpc._rpc_balance(
             self._config["stake_currency"], self._config.get("fiat_display_currency", "")
@@ -1476,10 +1493,8 @@ class Telegram(RPCHandler):
     async def _start(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /start.
-        Starts TradeThread
-        :param bot: telegram bot
+        Starts the bot
         :param update: message update
-        :return: None
         """
         msg = self._rpc._rpc_start()
         await self._send_msg(f"Status: <code>{escape(str(msg['status']))}</code>")
@@ -1488,10 +1503,8 @@ class Telegram(RPCHandler):
     async def _stop(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /stop.
-        Stops TradeThread
-        :param bot: telegram bot
+        Stops the bot
         :param update: message update
-        :return: None
         """
         msg = self._rpc._rpc_stop()
         await self._send_msg(f"Status: <code>{escape(str(msg['status']))}</code>")
@@ -1501,9 +1514,7 @@ class Telegram(RPCHandler):
         """
         Handler for /reload_config.
         Triggers a config file reload
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         msg = self._rpc._rpc_reload_config()
         await self._send_msg(f"Status: <code>{escape(str(msg['status']))}</code>")
@@ -1513,16 +1524,17 @@ class Telegram(RPCHandler):
         """
         Handler for /stop_buy /stop_entry and /pause.
         Sets bot state to paused
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         msg = self._rpc._rpc_pause()
         await self._send_msg(f"Status: <code>{escape(str(msg['status']))}</code>")
 
     @authorized_only
     async def _reload_trade_from_exchange(self, update: Update, context: CallbackContext) -> None:
-        """Handler for /reload_trade <tradeid>."""
+        """
+        Handler for /reload_trade <tradeid>.
+        :param update: message update
+        """
         if not context.args or len(context.args) == 0:
             raise RPCException("Trade-id not set.")
         trade_id = int(context.args[0])
@@ -1534,9 +1546,7 @@ class Telegram(RPCHandler):
         """
         Handler for /forceexit <id>.
         Sells the given trade at current price
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
 
         if context.args:
@@ -1646,9 +1656,8 @@ class Telegram(RPCHandler):
         """
         Handler for /forcelong <asset> <price> and `/forceshort <asset> <price>
         Buys a pair trade at the given or current price
-        :param bot: telegram bot
         :param update: message update
-        :return: None
+        :param order_side: direction of the trade (long or short)
         """
         if context.args:
             pair = context.args[0]
@@ -1676,9 +1685,7 @@ class Telegram(RPCHandler):
         """
         Handler for /trades <n>
         Returns last n recent trades.
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         stake_cur = self._config["stake_currency"]
         try:
@@ -1716,9 +1723,7 @@ class Telegram(RPCHandler):
         """
         Handler for /delete <id>.
         Delete the given trade
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         if not context.args or len(context.args) == 0:
             raise RPCException("Trade-id not set.")
@@ -1734,9 +1739,7 @@ class Telegram(RPCHandler):
         """
         Handler for /cancel_open_order <id>.
         Cancel open order for tradeid
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         if not context.args or len(context.args) == 0:
             raise RPCException("Trade-id not set.")
@@ -1749,9 +1752,7 @@ class Telegram(RPCHandler):
         """
         Handler for /performance.
         Shows a performance statistic from finished trades
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         trades = self._rpc._rpc_performance()
         output = "<b>Performance:</b>\n"
@@ -1782,9 +1783,7 @@ class Telegram(RPCHandler):
         """
         Handler for /entries PAIR .
         Shows a performance statistic from finished trades
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         pair = None
         if context.args and isinstance(context.args[0], str):
@@ -1819,9 +1818,7 @@ class Telegram(RPCHandler):
         """
         Handler for /exits.
         Shows a performance statistic from finished trades
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         pair = None
         if context.args and isinstance(context.args[0], str):
@@ -1856,9 +1853,7 @@ class Telegram(RPCHandler):
         """
         Handler for /mix_tags.
         Shows a performance statistic from finished trades
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         pair = None
         if context.args and isinstance(context.args[0], str):
@@ -1893,9 +1888,7 @@ class Telegram(RPCHandler):
         """
         Handler for /count.
         Returns the number of trades running
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         counts = self._rpc._rpc_count()
         message = tabulate(
@@ -1918,6 +1911,7 @@ class Telegram(RPCHandler):
         """
         Handler for /locks.
         Returns the currently active locks
+        :param update: message update
         """
         rpc_locks = self._rpc._rpc_locks()
         if not rpc_locks["locks"]:
@@ -1940,7 +1934,8 @@ class Telegram(RPCHandler):
     async def _delete_locks(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /delete_locks.
-        Returns the currently active locks
+        Deletes the given lock (by id or pair) and shows the remaining locks
+        :param update: message update
         """
         arg = context.args[0] if context.args and len(context.args) > 0 else None
         lockid = None
@@ -1959,6 +1954,7 @@ class Telegram(RPCHandler):
         """
         Handler for /whitelist
         Shows the currently active whitelist
+        :param update: message update
         """
         whitelist = self._rpc._rpc_whitelist()
 
@@ -1982,6 +1978,7 @@ class Telegram(RPCHandler):
         """
         Handler for /blacklist
         Shows the currently active blacklist
+        :param update: message update
         """
         await self.send_blacklist_msg(self._rpc._rpc_blacklist(context.args))
 
@@ -2003,6 +2000,7 @@ class Telegram(RPCHandler):
         """
         Handler for /bl_delete
         Deletes pair(s) from current blacklist
+        :param update: message update
         """
         await self.send_blacklist_msg(self._rpc._rpc_blacklist_delete(context.args or []))
 
@@ -2011,6 +2009,7 @@ class Telegram(RPCHandler):
         """
         Handler for /logs
         Shows the latest logs
+        :param update: message update
         """
         try:
             limit = int(context.args[0]) if context.args else 10
@@ -2039,9 +2038,7 @@ class Telegram(RPCHandler):
         """
         Handler for /help.
         Show commands of the bot
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         force_enter_text = (
             "<b>/forcelong &lt;pair&gt; [&lt;rate&gt;]:</b> <code>Instantly buys the given pair. "
@@ -2148,6 +2145,7 @@ class Telegram(RPCHandler):
         """
         Handler for /health
         Shows the last process timestamp
+        :param update: message update
         """
         health = self._rpc.health()
         message = f"Last process: <code>{health['last_process_loc']}</code>\n"
@@ -2160,9 +2158,7 @@ class Telegram(RPCHandler):
         """
         Handler for /version.
         Show version information
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         strategy_version = self._rpc._freqtrade.strategy.version()
         version_string = f"{_kv('Version', __version__)}"
@@ -2177,10 +2173,8 @@ class Telegram(RPCHandler):
     async def _show_config(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /show_config.
-        Show config information information
-        :param bot: telegram bot
+        Show config information
         :param update: message update
-        :return: None
         """
         val = RPC._rpc_show_config(self._config, self._rpc._freqtrade.state)
 
@@ -2224,9 +2218,7 @@ class Telegram(RPCHandler):
         """
         Handler for /list_custom_data <id> <key>.
         List custom_data for specified trade (and key if supplied).
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         try:
             if not context.args or len(context.args) == 0:
@@ -2312,9 +2304,12 @@ class Telegram(RPCHandler):
         """
         Send given message (HTML by default)
         :param msg: message
-        :param bot: alternative bot
         :param parse_mode: telegram parse mode
-        :return: None
+        :param disable_notification: send the message silently
+        :param keyboard: inline keyboard to attach - defaults to the reply keyboard
+        :param callback_path: callback data for the "Refresh" button
+        :param reload_able: attach a "Refresh" button (if reload is enabled in the config)
+        :param query: callback query - if set, the existing message is updated instead
         """
         reply_markup: InlineKeyboardMarkup | ReplyKeyboardMarkup
         if query:
@@ -2382,6 +2377,7 @@ class Telegram(RPCHandler):
         """
         Seconds to wait before retrying, as requested by telegram.
         PTB returns int or timedelta (depending on PTB_TIMEDELTA / PTB version).
+        :param retry_err: RetryAfter exception raised by telegram
         """
         retry_after = retry_err.retry_after
         if isinstance(retry_after, timedelta):
@@ -2393,9 +2389,7 @@ class Telegram(RPCHandler):
         """
         Handler for /marketdir.
         Updates the bot's market_direction
-        :param bot: telegram bot
         :param update: message update
-        :return: None
         """
         if context.args and len(context.args) == 1:
             new_market_dir_arg = context.args[0]
@@ -2437,7 +2431,6 @@ class Telegram(RPCHandler):
         correspond to this chat.
 
         :param update: message update
-        :return: None
         """
         if not update.message:
             return
