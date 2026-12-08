@@ -263,8 +263,7 @@ class Telegram(RPCHandler):
 
     def _init(self) -> None:
         """
-        Initializes this module with the given config,
-        registers all known command handlers
+        Initializes this module with the given config
         and starts polling for message updates
         Runs in a separate thread.
         """
@@ -276,7 +275,10 @@ class Telegram(RPCHandler):
 
         self._app = self._init_telegram_app()
 
-        # Register command handler and start telegram message polling
+        self._loop.run_until_complete(self._startup_telegram())
+
+    def _setup_commands(self) -> None:
+        """Registers all known command and callback handlers"""
         handles = [
             CommandHandler("status", self._status),
             CommandHandler("profit", self._profit),
@@ -354,7 +356,6 @@ class Telegram(RPCHandler):
             "rpc.telegram is listening for following commands: %s",
             [[x for x in sorted(h.commands)] for h in handles],
         )
-        self._loop.run_until_complete(self._startup_telegram())
 
     async def _startup_telegram(self) -> None:
         retries = 3
@@ -373,6 +374,7 @@ class Telegram(RPCHandler):
                     logger.warning("Telegram init failed.")
                     return
                 await asyncio.sleep(2)
+        self._setup_commands()
         if self._app.updater:
             await self._app.updater.start_polling(
                 bootstrap_retries=10,

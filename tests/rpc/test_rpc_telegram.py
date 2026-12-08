@@ -144,15 +144,26 @@ def test_telegram__init__(default_conf, mocker) -> None:
     assert telegram._config == default_conf
 
 
-def test_telegram_init(default_conf, mocker, caplog) -> None:
+def test_telegram_init(default_conf, mocker) -> None:
     app_mock = MagicMock()
     mocker.patch("freqtrade.rpc.telegram.Telegram._start_thread", MagicMock())
     mocker.patch("freqtrade.rpc.telegram.Telegram._init_telegram_app", return_value=app_mock)
-    mocker.patch("freqtrade.rpc.telegram.Telegram._startup_telegram", AsyncMock())
+    startup_mock = mocker.patch("freqtrade.rpc.telegram.Telegram._startup_telegram", AsyncMock())
 
     telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
     telegram._init()
     assert app_mock.call_count == 0
+    assert telegram._app == app_mock
+    assert startup_mock.call_count == 1
+    # Handlers are only registered on startup
+    assert app_mock.add_handler.call_count == 0
+
+
+def test_telegram_setup_commands(default_conf, mocker, caplog) -> None:
+    app_mock = MagicMock()
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf)
+    telegram._app = app_mock
+    telegram._setup_commands()
 
     # number of handles registered
     assert app_mock.add_handler.call_count > 0
@@ -183,20 +194,24 @@ async def test_telegram_startup(default_conf, mocker, caplog) -> None:
     app_mock.updater.start_polling = AsyncMock()
     app_mock.updater.running = False
     sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
+    setup_mock = mocker.patch("freqtrade.rpc.telegram.Telegram._setup_commands", MagicMock())
 
     telegram, _, _ = get_telegram_testobject(mocker, default_conf)
     telegram._app = app_mock
     await telegram._startup_telegram()
     assert app_mock.initialize.call_count == 1
     assert app_mock.start.call_count == 1
+    assert setup_mock.call_count == 1
     assert app_mock.updater.start_polling.call_count == 1
     assert sleep_mock.call_count == 1
 
     # Test telegram Retries and Exceptions
+    setup_mock.reset_mock()
     app_mock.start = AsyncMock(side_effect=Exception("Test exception"))
     await telegram._startup_telegram()
     assert app_mock.start.call_count == 3
     assert log_has("Telegram init failed.", caplog)
+    assert setup_mock.call_count == 0
 
 
 async def test_telegram_cleanup(
