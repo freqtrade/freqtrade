@@ -18,7 +18,7 @@ import time_machine
 from pandas import DataFrame
 from sqlalchemy import select
 from telegram import Chat, Message, ReplyKeyboardMarkup, Update, User
-from telegram.constants import ParseMode
+from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 
 from freqtrade import __version__
@@ -123,6 +123,7 @@ def get_telegram_testobject(mocker, default_conf, mock=True, ftbot=None, mock_fi
             "freqtrade.rpc.telegram.Telegram",
             _init=MagicMock(),
             _send_msg=msg_mock,
+            _send_typing=AsyncMock(),
             _start_thread=MagicMock(),
         )
     if not ftbot:
@@ -296,6 +297,24 @@ async def test_authorized_only(default_conf, mocker, caplog, update) -> None:
     assert log_has("Executing handler: dummy_handler for chat_id: 1235", caplog)
     assert not log_has("Rejected unauthorized message from: 1235", caplog)
     assert not log_has("Exception occurred within Telegram module", caplog)
+
+
+async def test_authorized_only_show_typing(default_conf, mocker, update) -> None:
+    telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
+
+    def assert_msg_count(count):
+        assert msg_mock.call_count == count
+
+    # Quick command - no typing indicator
+    await telegram._help(update=update, context=MagicMock())
+    assert msg_mock.call_count == 1
+    assert telegram._send_typing.call_count == 0
+
+    # Slow command - typing indicator is sent before the handler runs
+    telegram._send_typing.side_effect = lambda: assert_msg_count(1)
+    await telegram._performance(update=update, context=MagicMock())
+    assert msg_mock.call_count == 2
+    assert telegram._send_typing.call_count == 1
 
 
 async def test_authorized_only_unauthorized(default_conf, mocker, caplog) -> None:
@@ -3293,3 +3312,24 @@ async def test__tg_info(default_conf_usdt, mocker, update):
     content = context.bot.send_message.call_args[1]["text"]
     assert "Freqtrade Bot Info:\n" in content
     assert '"chat_id": "1235"' in content
+
+
+async def test__send_typing(default_conf, mocker, caplog) -> None:
+    caplog.set_level(logging.DEBUG)
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    default_conf["telegram"]["topic_id"] = "42"
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot.send_chat_action = AsyncMock()
+
+    await telegram._send_typing()
+    telegram._app.bot.send_chat_action.assert_called_once_with(
+        chat_id=default_conf["telegram"]["chat_id"],
+        action=ChatAction.TYPING,
+        message_thread_id="42",
+    )
+
+    # Errors are not fatal
+    telegram._app.bot.send_chat_action = AsyncMock(side_effect=TelegramError("nope"))
+    await telegram._send_typing()
+    assert log_has("Could not send chat action: nope", caplog)
