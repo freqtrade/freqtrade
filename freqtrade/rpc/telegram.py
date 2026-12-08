@@ -28,7 +28,7 @@ from telegram import (
     ReplyKeyboardMarkup,
     Update,
 )
-from telegram.constants import MessageLimit, ParseMode
+from telegram.constants import ChatAction, MessageLimit, ParseMode
 from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 from telegram.ext import Application, CallbackContext, CallbackQueryHandler, CommandHandler
 
@@ -106,13 +106,22 @@ class TimeunitMappings:
     dateformat: str
 
 
-def authorized_only(command_handler: Callable[..., Coroutine[Any, Any, None]]):
+def authorized_only(
+    command_handler: Callable[..., Coroutine[Any, Any, None]] | None = None,
+    *,
+    show_typing: bool = False,
+):
     """
     Decorator to check if the message comes from the correct chat_id
     can only be used with Telegram Class to decorate instance methods.
+    Use as `@authorized_only` or `@authorized_only(show_typing=True)`.
     :param command_handler: Telegram CommandHandler
+    :param show_typing: Show "typing..." in the chat while the handler runs.
+        Only use for commands that can take a while.
     :return: decorated function
     """
+    if command_handler is None:
+        return partial(authorized_only, show_typing=show_typing)
 
     @wraps(command_handler)
     async def wrapper(self, *args, **kwargs) -> None:
@@ -146,6 +155,8 @@ def authorized_only(command_handler: Callable[..., Coroutine[Any, Any, None]]):
         _CustomData.session.rollback()
         logger.debug("Executing handler: %s for chat_id: %s", command_handler.__name__, chat_id)
         try:
+            if show_typing:
+                await self._send_typing()
             return await command_handler(self, *args, **kwargs)
         except RPCException as e:
             await self._send_msg(str(e), parse_mode=ParseMode.MARKDOWN)
@@ -407,6 +418,17 @@ class Telegram(RPCHandler):
                 await asyncio.sleep(10)
                 if not self._app.updater.running:
                     break
+
+    async def _send_typing(self) -> None:
+        """Show "typing..." in the chat while a slow command is being processed"""
+        try:
+            await self._app.bot.send_chat_action(
+                chat_id=self._config["telegram"]["chat_id"],
+                action=ChatAction.TYPING,
+                message_thread_id=self._config["telegram"].get("topic_id"),
+            )
+        except TelegramError as telegram_err:
+            logger.debug("Could not send chat action: %s", telegram_err.message)
 
     async def _cleanup_telegram(self) -> None:
         if self._app.updater:
@@ -1112,7 +1134,7 @@ class Telegram(RPCHandler):
             query=update.callback_query,
         )
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _daily(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /daily <n>
@@ -1121,7 +1143,7 @@ class Telegram(RPCHandler):
         """
         await self._timeunit_stats(update, context, "days")
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _weekly(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /weekly <n>
@@ -1130,7 +1152,7 @@ class Telegram(RPCHandler):
         """
         await self._timeunit_stats(update, context, "weeks")
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _monthly(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /monthly <n>
@@ -1306,7 +1328,7 @@ class Telegram(RPCHandler):
             query=update.callback_query,
         )
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _profit(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /profit.
@@ -1315,7 +1337,7 @@ class Telegram(RPCHandler):
         """
         await self._profit_handler(update, context)
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _profit_long(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /profit_long.
@@ -1324,7 +1346,7 @@ class Telegram(RPCHandler):
         """
         await self._profit_handler(update, context, direction="long")
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _profit_short(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /profit_short.
@@ -1333,7 +1355,7 @@ class Telegram(RPCHandler):
         """
         await self._profit_handler(update, context, direction="short")
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _stats(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /stats
@@ -1388,7 +1410,7 @@ class Telegram(RPCHandler):
 
         await self._send_msg(msg)
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _balance(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /balance
@@ -1680,7 +1702,7 @@ class Telegram(RPCHandler):
                 msg="Which pair?", keyboard=buttons_aligned, query=update.callback_query
             )
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _trades(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /trades <n>
@@ -1747,7 +1769,7 @@ class Telegram(RPCHandler):
         self._rpc._rpc_cancel_open_order(trade_id)
         await self._send_msg("Open order canceled.")
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _performance(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /performance.
@@ -1778,7 +1800,7 @@ class Telegram(RPCHandler):
             query=update.callback_query,
         )
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _enter_tag_performance(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /entries PAIR .
@@ -1813,7 +1835,7 @@ class Telegram(RPCHandler):
             query=update.callback_query,
         )
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _exit_reason_performance(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /exits.
@@ -1848,7 +1870,7 @@ class Telegram(RPCHandler):
             query=update.callback_query,
         )
 
-    @authorized_only
+    @authorized_only(show_typing=True)
     async def _mix_tag_performance(self, update: Update, context: CallbackContext) -> None:
         """
         Handler for /mix_tags.
