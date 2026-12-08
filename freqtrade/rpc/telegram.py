@@ -28,7 +28,7 @@ from telegram import (
     ReplyKeyboardMarkup,
     Update,
 )
-from telegram.constants import ChatAction, MessageLimit, ParseMode
+from telegram.constants import ChatAction, KeyboardButtonStyle, MessageLimit, ParseMode
 from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 from telegram.ext import Application, CallbackContext, CallbackQueryHandler, CommandHandler
 
@@ -1594,7 +1594,13 @@ class Telegram(RPCHandler):
             buttons_aligned = self._layout_inline_keyboard(trade_buttons, cols=1)
 
             buttons_aligned.append(
-                [InlineKeyboardButton(text="Cancel", callback_data="force_exit__cancel")]
+                [
+                    InlineKeyboardButton(
+                        text="Cancel",
+                        callback_data="force_exit__cancel",
+                        style=KeyboardButtonStyle.DANGER,
+                    )
+                ]
             )
             await self._send_msg(msg="Which trade?", keyboard=buttons_aligned)
 
@@ -1696,7 +1702,13 @@ class Telegram(RPCHandler):
             buttons_aligned = self._layout_inline_keyboard(pair_buttons)
 
             buttons_aligned.append(
-                [InlineKeyboardButton(text="Cancel", callback_data="force_enter__cancel")]
+                [
+                    InlineKeyboardButton(
+                        text="Cancel",
+                        callback_data="force_enter__cancel",
+                        style=KeyboardButtonStyle.DANGER,
+                    )
+                ]
             )
             await self._send_msg(
                 msg="Which pair?", keyboard=buttons_aligned, query=update.callback_query
