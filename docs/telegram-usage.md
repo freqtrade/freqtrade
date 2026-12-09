@@ -247,6 +247,15 @@ official commands. You can ask at any moment for help with `/help`.
 | `/blacklist [pair]` | Show the current blacklist, or adds a pair to the blacklist.
 | `/blacklist_delete [pairs] | /bl_delete [pairs]` | Delete pair / pattern from blacklist. Will reset on reload_conf.
 
+### Command menu
+
+On startup, freqtrade registers its commands with Telegram, so they show up in the command menu and as suggestions when typing `/` in the chat.
+Only the main name of each command is listed - aliases (e.g. `/fx` for `/forceexit`) continue to work, but are not shown.
+`/forcelong` is only listed if `force_entry_enable` is set - `/forceshort` additionally requires a trading mode other than spot.
+
+!!! Note
+    This replaces any commands configured manually via the BotFather (`/setcommands`) every time the bot starts.
+
 ## Telegram commands in action
 
 Below, example of Telegram message you will receive for each command.
