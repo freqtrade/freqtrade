@@ -829,6 +829,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Telegram commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#command-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Command menu
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2335,6 +2352,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Telegram commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#command-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Command menu
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2925,6 +2959,14 @@ official commands. You can ask at any moment for help with <code>/help</code>.</
 </tr>
 </tbody>
 </table>
+<h3 id="command-menu">Command menu<a class="headerlink" href="#command-menu" title="Permanent link">&para;</a></h3>
+<p>On startup, freqtrade registers its commands with Telegram, so they show up in the command menu and as suggestions when typing <code>/</code> in the chat.
+Only the main name of each command is listed - aliases (e.g. <code>/fx</code> for <code>/forceexit</code>) continue to work, but are not shown.
+<code>/forcelong</code> is only listed if <code>force_entry_enable</code> is set - <code>/forceshort</code> additionally requires a trading mode other than spot.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This replaces any commands configured manually via the BotFather (<code>/setcommands</code>) every time the bot starts.</p>
+</div>
 <h2 id="telegram-commands-in-action">Telegram commands in action<a class="headerlink" href="#telegram-commands-in-action" title="Permanent link">&para;</a></h2>
 <p>Below, example of Telegram message you will receive for each command.</p>
 <h3 id="start">/start<a class="headerlink" href="#start" title="Permanent link">&para;</a></h3>
