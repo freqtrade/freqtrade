@@ -1905,6 +1905,32 @@ def test_get_total_closed_profit(fee, use_db, is_short, result):
 
 
 @pytest.mark.usefixtures("init_persistence")
+def test_get_total_closed_profit_backtest(fee):
+    Trade.use_db = False
+    try:
+        Trade.reset_trades()
+        assert Trade.get_total_closed_profit() == 0
+
+        # Closed trades added directly
+        create_mock_trades(fee, use_db=False)
+        expected = sum(t.close_profit_abs for t in Trade.bt_trades)
+        assert expected != 0
+        assert pytest.approx(Trade.get_total_closed_profit()) == expected
+
+        # Trade closed during the backtest
+        trade = Trade.bt_trades_open[0]
+        trade.close_profit_abs = 0.25
+        trade.is_open = False
+        LocalTrade.close_bt_trade(trade)
+        assert pytest.approx(Trade.get_total_closed_profit()) == expected + 0.25
+
+        Trade.reset_trades()
+        assert Trade.get_total_closed_profit() == 0
+    finally:
+        Trade.use_db = True
+
+
+@pytest.mark.usefixtures("init_persistence")
 @pytest.mark.parametrize("is_short", [True, False])
 @pytest.mark.parametrize("use_db", [True, False])
 def test_get_trades_proxy(fee, use_db, is_short):

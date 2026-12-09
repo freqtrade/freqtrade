@@ -1533,6 +1533,7 @@ class LocalTrade:
             LocalTrade.bt_open_open_trade_count += 1
         else:
             LocalTrade.bt_trades.append(trade)
+            LocalTrade.bt_total_profit += trade.close_profit_abs
 
     @staticmethod
     def remove_bt_trade(trade):
@@ -1923,10 +1924,7 @@ class Trade(ModelBase, LocalTrade):
                 select(func.sum(Trade.close_profit_abs)).filter(Trade.is_open.is_(False))
             ).scalar_one()
         else:
-            total_profit = sum(
-                t.close_profit_abs  # type: ignore
-                for t in LocalTrade.get_trades_proxy(is_open=False)
-            )
+            total_profit = LocalTrade.bt_total_profit
         return total_profit or 0
 
     @staticmethod
