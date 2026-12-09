@@ -46,7 +46,7 @@ dependencies = [
   "numpy>2.0,<3.0",
   "pandas>=3.0.0,<4.0",
   "bottleneck>=1.5.0",
-  "numexpr>=2.14.0",
+  "numexpr>=2.14.0; python_version < '3.15'",
   "TA-Lib<0.9",
   "ft-pandas-ta",
   "technical",

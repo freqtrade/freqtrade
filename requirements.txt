@@ -1,7 +1,8 @@
 numpy==2.5.5
 pandas==3.1.1
 bottleneck==1.6.1
-numexpr==2.14.2
+# numexpr doesn't ship cp315 wheels yet
+numexpr==2.14.2; python_version < '3.15'
 scipy==1.18.1
 # Indicator libraries
 ft-pandas-ta==0.3.16
