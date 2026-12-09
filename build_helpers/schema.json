@@ -1371,6 +1371,14 @@
           },
           "uniqueItems": true
         },
+        "hip3_dexes": {
+          "description": "Hyperliquid only. List of HIP-3 DEXes to trade on. Requires futures trading mode with isolated margin.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
         "log_responses": {
           "description": "Log responses from the exchange.Useful/required to debug issues with order processing.",
           "type": "boolean",

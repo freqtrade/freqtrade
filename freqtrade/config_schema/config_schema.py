@@ -1024,6 +1024,15 @@ CONF_SCHEMA = {
                     "items": {"type": "string"},
                     "uniqueItems": True,
                 },
+                "hip3_dexes": {
+                    "description": (
+                        "Hyperliquid only. List of HIP-3 DEXes to trade on. "
+                        "Requires futures trading mode with isolated margin."
+                    ),
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "uniqueItems": True,
+                },
                 "log_responses": {
                     "description": (
                         "Log responses from the exchange."
