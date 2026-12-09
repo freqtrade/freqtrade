@@ -18,7 +18,7 @@ import time_machine
 from pandas import DataFrame
 from sqlalchemy import select
 from telegram import Chat, Message, ReplyKeyboardMarkup, Update, User
-from telegram.constants import ChatAction, ParseMode
+from telegram.constants import ChatAction, KeyboardButtonStyle, ParseMode
 from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 
 from freqtrade import __version__
@@ -1682,6 +1682,9 @@ async def test_force_exit_no_pair(default_conf, update, ticker, fee, mocker) -> 
     # 4 pairs + cancel
     assert reduce(lambda acc, x: acc + len(x), keyboard, 0) == 5
     assert keyboard[-1][0].text == "Cancel"
+    # Only the cancel button is highlighted
+    assert keyboard[-1][0].style == KeyboardButtonStyle.DANGER
+    assert all(row[0].style is None for row in keyboard[:-1])
 
     assert keyboard[1][0].callback_data == "force_exit__2 "
     update = MagicMock()
@@ -1765,6 +1768,10 @@ async def test_force_enter_no_pair(default_conf, update, mocker) -> None:
     keyboard = msg_mock.call_args_list[0][1]["keyboard"]
     # One additional button - cancel
     assert reduce(lambda acc, x: acc + len(x), keyboard, 0) == 5
+    # Only the cancel button is highlighted
+    assert keyboard[-1][0].text == "Cancel"
+    assert keyboard[-1][0].style == KeyboardButtonStyle.DANGER
+    assert all(b.style is None for row in keyboard[:-1] for b in row)
     update = MagicMock()
     update.callback_query = AsyncMock()
     update.callback_query.message.chat_id = 1235
