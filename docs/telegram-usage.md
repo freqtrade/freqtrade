@@ -226,7 +226,7 @@ official commands. You can ask at any moment for help with `/help`.
 | `/forceexit all | /fx all` | Instantly exits all open trades (Ignoring `minimum_roi`).
 | `/fx` | alias for `/forceexit`
 | `/forcelong <pair> [rate]` | Instantly buys the given pair. Rate is optional and only applies to limit orders. (`force_entry_enable` must be set to True)
-| `/forceshort <pair> [rate]` | Instantly shorts the given pair. Rate is optional and only applies to limit orders. This will only work on non-spot markets. (`force_entry_enable` must be set to True)
+| `/forceshort <pair> [rate]` | Instantly shorts the given pair. Rate is optional and only applies to limit orders. This will only work on non-spot markets, with a strategy that can short (`can_short = True`). (`force_entry_enable` must be set to True)
 | `/delete <trade_id>` | Delete a specific trade from the Database. Tries to close open orders. Requires manual handling of this trade on the exchange.
 | `/reload_trade <trade_id>` | Reload a trade from the Exchange. Only works in live, and can potentially help recover a trade that was manually sold on the exchange.
 | `/cancel_open_order <trade_id> | /coo <trade_id>` | Cancel an open order for a trade.
@@ -251,7 +251,7 @@ official commands. You can ask at any moment for help with `/help`.
 
 On startup, freqtrade registers its commands with Telegram, so they show up in the command menu and as suggestions when typing `/` in the chat.
 Only the main name of each command is listed - aliases (e.g. `/fx` for `/forceexit`) continue to work, but are not shown.
-`/forcelong` is only listed if `force_entry_enable` is set - `/forceshort` additionally requires a trading mode other than spot.
+`/forcelong` is only listed if `force_entry_enable` is set - `/forceshort` additionally requires a trading mode other than spot, and a strategy that can short (`can_short = True`).
 
 !!! Note
     This replaces any commands configured manually via the BotFather (`/setcommands`) every time the bot starts.
@@ -377,6 +377,7 @@ Trades created through `/forcelong` will have the buy-tag of `force_entry`.
 ![Telegram force-buy screenshot](assets/telegram_forcebuy.png)
 
 Note that for this to work, `force_entry_enable` needs to be set to true.
+`/forceshort` is only available on non-spot markets, and only if the strategy can short (`can_short = True`) - it's also not listed in `/help` or in the command menu otherwise.
 
 [More details](configuration.md#understand-force_entry_enable)
 

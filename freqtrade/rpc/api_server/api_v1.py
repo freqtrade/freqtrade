@@ -103,10 +103,12 @@ def version():
 def show_config(rpc: RPC | None = Depends(get_rpc_optional), config=Depends(get_config)):
     state: State | str = ""
     strategy_version = None
+    can_short = None
     if rpc:
         state = rpc._freqtrade.state
         strategy_version = rpc._freqtrade.strategy.version()
-    resp = RPC._rpc_show_config(config, state, strategy_version)
+        can_short = rpc._freqtrade.strategy.can_short
+    resp = RPC._rpc_show_config(config, state, strategy_version, can_short)
     resp["api_version"] = API_VERSION
     return resp
 

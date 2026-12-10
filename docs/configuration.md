@@ -478,6 +478,7 @@ If it is not set in either Strategy or Configuration, a default of 1000% `{"0": 
 The `force_entry_enable` configuration parameter enables the usage of force-enter (`/forcelong`, `/forceshort`) commands via Telegram and REST API.
 For security reasons, it's disabled by default, and freqtrade will show a warning message on startup if enabled.
 For example, you can send `/forceenter ETH/BTC` to the bot, which will result in freqtrade buying the pair and holds it until a regular exit-signal (ROI, stoploss, /forceexit) appears.
+Force entries bypass the strategy's entry signals, but not its direction: short entries (`/forceshort`, or `side=short` via the REST API) require a strategy that can short (`can_short = True`).
 
 This can be dangerous with some strategies, so use with care.
 
