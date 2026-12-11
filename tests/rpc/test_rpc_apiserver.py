@@ -19,6 +19,7 @@ from fastapi import FastAPI, WebSocketDisconnect
 from fastapi.exceptions import HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter, ValidationError
 from requests.auth import _basic_auth_str
 from sqlalchemy import select
 
@@ -4415,6 +4416,29 @@ def test_api_backtest_pair_history(botclient, tmp_path: Path, mocker):
     )
     assert_response(rc, 422)
     assert "cannot be replayed" in rc.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "name,valid",
+    [
+        ("StrategyTestV3", True),
+        ("SampleStrategy", True),
+        ("strategy_v2", True),
+        # Not a path - only ever matched against class names, so it's harmless.
+        ("../whatever", True),
+        ("xx:cHJpbnQoImhlbGxvIHdvcmxkIik=", False),
+        ("StrategyTestV3:", False),
+        (":cHJpbnQoImhlbGxvIHdvcmxkIik=", False),
+        (":", False),
+    ],
+)
+def test_strategy_name_validator(name, valid):
+    adapter = TypeAdapter(StrategyName)
+    if valid:
+        assert adapter.validate_python(name) == name
+    else:
+        with pytest.raises(ValidationError, match="base64 encoded strategies are not allowed"):
+            adapter.validate_python(name)
 
 
 _STRATEGY_VALIDATOR = get_args(StrategyName)[1]
