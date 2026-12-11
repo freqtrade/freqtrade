@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from pydantic import TypeAdapter, ValidationError
 from requests.auth import _basic_auth_str
 from sqlalchemy import select
+from sqlalchemy.engine.reflection import Inspector
 
 from freqtrade.__init__ import __version__
 from freqtrade.data.dataprovider import DataProvider
@@ -1567,6 +1568,20 @@ def test_api_historic_balance(botclient, mocker, ticker, fee, markets, is_short)
     assert resp1["length"] == 1
     assert "__date_ts" in resp1["columns"]
     assert "total_quote" in resp1["columns"]
+
+
+def test_api_historic_balance_no_reflection(botclient, mocker):
+    """
+    The wallet history is read without reflecting the table on each call:
+    each reflected table took a new entry in SQLAlchemy's compiled cache.
+    """
+    _, client = botclient
+    reflect = mocker.spy(Inspector, "reflect_table")
+    for _ in range(3):
+        rc = client_get(client, f"{BASE_URI}/historic_balance")
+        assert_response(rc, 200)
+        assert rc.json()["length"] == 0
+    assert reflect.call_count == 0
 
 
 def test_api_historic_balance_int_bot_managed(botclient, mocker):
