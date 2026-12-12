@@ -703,16 +703,24 @@ def test_api_show_config(botclient):
     assert "version" in response
     assert "api_version" in response
     assert "proxy_coin" not in response
+    assert response["short_allowed"] is False
     assert 2.1 <= response["api_version"] < 3.0
 
     # proxy_coin is only set when available
     ftbot.config["proxy_coin"] = "BNFCR"
     ftbot.config["trading_mode"] = "futures"
     ftbot.config["margin_mode"] = "cross"
+    ftbot.strategy.can_short = True
 
     rc = client_get(client, f"{BASE_URI}/show_config")
     response1 = rc.json()
     assert response1["proxy_coin"] == "BNFCR"
+    assert response1["short_allowed"] is True
+
+    # Shorts follow the strategy's can_short
+    ftbot.strategy.can_short = False
+    rc = client_get(client, f"{BASE_URI}/show_config")
+    assert rc.json()["short_allowed"] is False
 
 
 def test_api_daily(botclient, mocker, ticker, fee, markets):

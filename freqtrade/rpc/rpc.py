@@ -133,12 +133,17 @@ class RPC:
 
     @staticmethod
     def _rpc_show_config(
-        config, botstate: State | str, strategy_version: str | None = None
+        config,
+        botstate: State | str,
+        strategy_version: str | None = None,
+        can_short: bool | None = None,
     ) -> dict[str, Any]:
         """
         Return a dict of config options.
         Explicitly does NOT return the full config to avoid leakage of sensitive
         information via rpc.
+        :param can_short: The running strategy's can_short. None (no bot, e.g. webserver mode)
+            only checks the trading mode.
         """
         val = {
             "version": __version__,
@@ -146,7 +151,8 @@ class RPC:
             "dry_run": config["dry_run"],
             "trading_mode": config.get("trading_mode", "spot"),
             "margin_mode": config.get("margin_mode", ""),
-            "short_allowed": config.get("trading_mode", "spot") != "spot",
+            "short_allowed": config.get("trading_mode", "spot") != "spot"
+            and can_short is not False,
             "stake_currency": config["stake_currency"],
             "stake_currency_decimals": decimals_per_coin(config["stake_currency"]),
             "stake_amount": str(config["stake_amount"]),
@@ -1117,6 +1123,17 @@ class RPC:
                 raise RPCException("Failed to exit trade.")
             return {"result": f"Created exit order for trade {trade_id}."}
 
+    def _force_entry_side_validations(self, order_side: SignalDirection) -> None:
+        """
+        Check that the bot can enter on this side - independent of the pair.
+        :raises RPCException: if it can't
+        """
+        if order_side == SignalDirection.SHORT and self._freqtrade.trading_mode == TradingMode.SPOT:
+            raise RPCException("Can't go short on Spot markets.")
+
+        if order_side == SignalDirection.SHORT and not self._freqtrade.strategy.can_short:
+            raise RPCException("Can't go short: the strategy does not allow shorts (can_short).")
+
     def _force_entry_validations(self, pair: str, order_side: SignalDirection):
         if not self._freqtrade.config.get("force_entry_enable", False):
             raise RPCException("Force_entry not enabled.")
@@ -1124,8 +1141,7 @@ class RPC:
         if self._freqtrade.state != State.RUNNING:
             raise RPCException("trader is not running")
 
-        if order_side == SignalDirection.SHORT and self._freqtrade.trading_mode == TradingMode.SPOT:
-            raise RPCException("Can't go short on Spot markets.")
+        self._force_entry_side_validations(order_side)
 
         if pair not in self._freqtrade.exchange.get_markets(tradable_only=True):
             raise RPCException("Symbol does not exist or market is not active.")

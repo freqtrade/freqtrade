@@ -297,6 +297,7 @@ class Telegram(RPCHandler):
         """
         force_entry = self._config.get("force_entry_enable", False)
         futures = self._rpc._freqtrade.trading_mode != TradingMode.SPOT
+        can_short = futures and self._rpc._freqtrade.strategy.can_short
         # (commands, handler, description for the telegram command menu)
         # The first command is shown in the menu, others are aliases.
         # Commands without description are not shown in the menu.
@@ -318,7 +319,7 @@ class Telegram(RPCHandler):
             (
                 ["forceshort"],
                 partial(self._force_enter, order_side=SignalDirection.SHORT),
-                "Enter a short trade immediately" if force_entry and futures else None,
+                "Enter a short trade immediately" if force_entry and can_short else None,
             ),
             (["reload_trade"], self._reload_trade_from_exchange, "Reload trade from exchange"),
             (["trades"], self._trades, "Show recently closed trades"),
@@ -1692,6 +1693,12 @@ class Telegram(RPCHandler):
             price = float(context.args[1]) if len(context.args) > 1 else None
             await self._force_enter_action(pair, price, order_side)
         else:
+            try:
+                # Don't offer pairs for a side the bot can't enter
+                self._rpc._force_entry_side_validations(order_side)
+            except RPCException as e:
+                await self._send_msg(str(e), ParseMode.HTML)
+                return
             whitelist = self._rpc._rpc_whitelist()["whitelist"]
             pair_buttons = [
                 InlineKeyboardButton(
@@ -2079,7 +2086,10 @@ class Telegram(RPCHandler):
             "Optionally takes a rate at which to buy "
             "(only applies to limit orders).</code> \n"
         )
-        if self._rpc._freqtrade.trading_mode != TradingMode.SPOT:
+        if (
+            self._rpc._freqtrade.trading_mode != TradingMode.SPOT
+            and self._rpc._freqtrade.strategy.can_short
+        ):
             force_enter_text += (
                 "<b>/forceshort &lt;pair&gt; [&lt;rate&gt;]:</b> <code>Instantly shorts the given "
                 "pair. "
@@ -2210,7 +2220,11 @@ class Telegram(RPCHandler):
         Show config information
         :param update: message update
         """
-        val = RPC._rpc_show_config(self._config, self._rpc._freqtrade.state)
+        val = RPC._rpc_show_config(
+            self._config,
+            self._rpc._freqtrade.state,
+            can_short=self._rpc._freqtrade.strategy.can_short,
+        )
 
         if val["trailing_stop"]:
             sl_info = (

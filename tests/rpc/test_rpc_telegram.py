@@ -214,11 +214,15 @@ async def test_telegram_setup_commands(default_conf, mocker, caplog) -> None:
 
 
 @pytest.mark.parametrize(
-    "trading_mode,expected",
-    [("spot", ["forcelong"]), ("futures", ["forcelong", "forceshort"])],
+    "trading_mode,can_short,expected",
+    [
+        ("spot", True, ["forcelong"]),
+        ("futures", True, ["forcelong", "forceshort"]),
+        ("futures", False, ["forcelong"]),
+    ],
 )
 async def test_telegram_setup_commands_force_entry(
-    default_conf, mocker, trading_mode, expected
+    default_conf, mocker, trading_mode, can_short, expected
 ) -> None:
     default_conf["force_entry_enable"] = True
     app_mock = MagicMock()
@@ -226,6 +230,7 @@ async def test_telegram_setup_commands_force_entry(
     telegram, ftbot, _ = get_telegram_testobject(mocker, default_conf)
     telegram._app = app_mock
     ftbot.trading_mode = TradingMode(trading_mode)
+    ftbot.strategy.can_short = can_short
 
     await telegram._setup_commands()
 
@@ -1789,6 +1794,19 @@ async def test_force_enter_no_pair(default_conf, update, mocker) -> None:
     assert query.edit_message_text.call_count == 1
     assert query.edit_message_text.call_args_list[-1][1]["text"] == "Force enter canceled."
 
+    # No pairs are offered for a side the bot can't enter
+    msg_mock.reset_mock()
+    await telegram._force_enter(update=update, context=context, order_side=SignalDirection.SHORT)
+    assert msg_mock.call_args_list[0][0][0] == "Can't go short on Spot markets."
+    freqtradebot.trading_mode = TradingMode.FUTURES
+    freqtradebot.strategy.can_short = False
+    msg_mock.reset_mock()
+    await telegram._force_enter(update=update, context=context, order_side=SignalDirection.SHORT)
+    assert msg_mock.call_count == 1
+    assert "strategy does not allow shorts" in msg_mock.call_args_list[0][0][0]
+    assert "keyboard" not in msg_mock.call_args_list[0][1]
+    assert fbuy_mock.call_count == 0
+
 
 async def test_telegram_performance_handle(default_conf_usdt, update, ticker, fee, mocker) -> None:
     mocker.patch.multiple(
@@ -2238,11 +2256,21 @@ async def test_telegram_delete_open_order(mocker, update, default_conf, fee, is_
 
 
 async def test_help_handle(default_conf, update, mocker) -> None:
-    telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
+    default_conf["force_entry_enable"] = True
+    telegram, freqtradebot, msg_mock = get_telegram_testobject(mocker, default_conf)
 
     await telegram._help(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
     assert "<b>/help:</b> <code>This help message</code>" in msg_mock.call_args_list[0][0][0]
+    assert "/forceshort" not in msg_mock.call_args_list[0][0][0]
+
+    # /forceshort is listed in futures mode, if the strategy can short
+    freqtradebot.trading_mode = TradingMode.FUTURES
+    for can_short in (True, False):
+        msg_mock.reset_mock()
+        freqtradebot.strategy.can_short = can_short
+        await telegram._help(update=update, context=MagicMock())
+        assert ("/forceshort" in msg_mock.call_args_list[0][0][0]) is can_short
 
 
 async def test_version_handle(default_conf, update, mocker) -> None:
@@ -2263,10 +2291,12 @@ async def test_version_handle(default_conf, update, mocker) -> None:
 
 async def test_show_config_handle(default_conf, update, mocker) -> None:
     default_conf["runmode"] = RunMode.DRY_RUN
+    show_config_spy = mocker.spy(RPC, "_rpc_show_config")
 
     telegram, freqtradebot, msg_mock = get_telegram_testobject(mocker, default_conf)
 
     await telegram._show_config(update=update, context=MagicMock())
+    assert show_config_spy.call_args.kwargs["can_short"] is freqtradebot.strategy.can_short
     assert msg_mock.call_count == 1
     assert "<b>Mode:</b> <code>{}</code>".format("Dry-run") in msg_mock.call_args_list[0][0][0]
     assert "<b>Exchange:</b> <code>binance</code>" in msg_mock.call_args_list[0][0][0]
