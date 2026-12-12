@@ -49,7 +49,7 @@ def main(sysargv: list[str] | None = None) -> None:
         elif "func" in args:
             logger.info(f"freqtrade {__version__}")
             logger.info(f"Using CCXT {version('ccxt')}")
-            gc_set_threshold()
+            gc_set_threshold(live=args.get("command") == "trade")
             set_mp_start_method()
             return_code = args["func"](args)
         else:
