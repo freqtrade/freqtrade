@@ -4020,7 +4020,8 @@ If it is not set in either Strategy or Configuration, a default of 1000% <code>{
 <h3 id="understand-force_entry_enable">Understand force_entry_enable<a class="headerlink" href="#understand-force_entry_enable" title="Permanent link">&para;</a></h3>
 <p>The <code>force_entry_enable</code> configuration parameter enables the usage of force-enter (<code>/forcelong</code>, <code>/forceshort</code>) commands via Telegram and REST API.
 For security reasons, it's disabled by default, and freqtrade will show a warning message on startup if enabled.
-For example, you can send <code>/forceenter ETH/BTC</code> to the bot, which will result in freqtrade buying the pair and holds it until a regular exit-signal (ROI, stoploss, /forceexit) appears.</p>
+For example, you can send <code>/forceenter ETH/BTC</code> to the bot, which will result in freqtrade buying the pair and holds it until a regular exit-signal (ROI, stoploss, /forceexit) appears.
+Force entries bypass the strategy's entry signals, but not its direction: short entries (<code>/forceshort</code>, or <code>side=short</code> via the REST API) require a strategy that can short (<code>can_short = True</code>).</p>
 <p>This can be dangerous with some strategies, so use with care.</p>
 <p>See <a href="../telegram-usage/">the telegram documentation</a> for details on usage.</p>
 <h3 id="ignoring-expired-candles">Ignoring expired candles<a class="headerlink" href="#ignoring-expired-candles" title="Permanent link">&para;</a></h3>

@@ -2879,7 +2879,7 @@ official commands. You can ask at any moment for help with <code>/help</code>.</
 </tr>
 <tr>
 <td><code>/forceshort &lt;pair&gt; [rate]</code></td>
-<td>Instantly shorts the given pair. Rate is optional and only applies to limit orders. This will only work on non-spot markets. (<code>force_entry_enable</code> must be set to True)</td>
+<td>Instantly shorts the given pair. Rate is optional and only applies to limit orders. This will only work on non-spot markets, with a strategy that can short (<code>can_short = True</code>). (<code>force_entry_enable</code> must be set to True)</td>
 </tr>
 <tr>
 <td><code>/delete &lt;trade_id&gt;</code></td>
@@ -2962,7 +2962,7 @@ official commands. You can ask at any moment for help with <code>/help</code>.</
 <h3 id="command-menu">Command menu<a class="headerlink" href="#command-menu" title="Permanent link">&para;</a></h3>
 <p>On startup, freqtrade registers its commands with Telegram, so they show up in the command menu and as suggestions when typing <code>/</code> in the chat.
 Only the main name of each command is listed - aliases (e.g. <code>/fx</code> for <code>/forceexit</code>) continue to work, but are not shown.
-<code>/forcelong</code> is only listed if <code>force_entry_enable</code> is set - <code>/forceshort</code> additionally requires a trading mode other than spot.</p>
+<code>/forcelong</code> is only listed if <code>force_entry_enable</code> is set - <code>/forceshort</code> additionally requires a trading mode other than spot, and a strategy that can short (<code>can_short = True</code>).</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>This replaces any commands configured manually via the BotFather (<code>/setcommands</code>) every time the bot starts.</p>
@@ -3068,7 +3068,8 @@ This command has an alias in <code>/fx</code> - which has the same capabilities,
 <p>Omitting the pair will open a query asking for the pair to trade (based on the current whitelist).
 Trades created through <code>/forcelong</code> will have the buy-tag of <code>force_entry</code>.</p>
 <p><img alt="Telegram force-buy screenshot" src="../assets/telegram_forcebuy.png" /></p>
-<p>Note that for this to work, <code>force_entry_enable</code> needs to be set to true.</p>
+<p>Note that for this to work, <code>force_entry_enable</code> needs to be set to true.
+<code>/forceshort</code> is only available on non-spot markets, and only if the strategy can short (<code>can_short = True</code>) - it's also not listed in <code>/help</code> or in the command menu otherwise.</p>
 <p><a href="../configuration/#understand-force_entry_enable">More details</a></p>
 <h3 id="performance">/performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h3>
 <p>Return the performance of each crypto-currency the bot has sold.</p>
