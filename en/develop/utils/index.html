@@ -2791,7 +2791,7 @@ The file will be named inline with your class name, and will not overwrite exist
 <div class="highlight"><pre><span></span><code><span class="go">usage: freqtrade list-exchanges [-h] [-v] [--no-color] [--logfile FILE] [-V]</span>
 <span class="go">                                [-c PATH] [-d PATH] [--userdir PATH] [-1] [-a]</span>
 <span class="go">                                [--trading-mode {spot,margin,futures}]</span>
-<span class="go">                                [--dex-exchanges]</span>
+<span class="go">                                [--dex-exchanges] [--search TEXT]</span>
 
 <span class="go">options:</span>
 <span class="go">  -h, --help            show this help message and exit</span>
@@ -2800,6 +2800,8 @@ The file will be named inline with your class name, and will not overwrite exist
 <span class="go">  --trading-mode, --tradingmode {spot,margin,futures}</span>
 <span class="go">                        Select Trading mode</span>
 <span class="go">  --dex-exchanges       Print only DEX exchanges.</span>
+<span class="go">  --search TEXT         Only show exchanges whose name or class name contains</span>
+<span class="go">                        this text (case-insensitive).</span>
 
 <span class="go">Common arguments:</span>
 <span class="go">  -v, --verbose         Verbose mode (-vv for more, -vvv to get all messages).</span>
