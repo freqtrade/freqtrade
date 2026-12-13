@@ -319,6 +319,11 @@ X-Perps settle in USD, which the account holds in its "USD-M settlement currency
 Freqtrade reads the USD-M settlement currency from your account, and uses it as balance currency.
 In dry-run, this defaults to `USDC` - you can change it with `"proxy_coin": "USDG"`.
 
+!!! Note "Dry-run wallet"
+    The simulated wallet is held in the proxy coin, not in `USD`.
+    A numeric `dry_run_wallet` (e.g. `1000`) is assigned to the proxy coin automatically.
+    If you use the dictionary form of `dry_run_wallet`, you'll have to use the proxy coin as key (e.g. `{"USDC": 1000}`) - a `USD` key won't count towards the stake balance, leaving the bot unable to open trades.
+
 Your account will have to be in "Futures mode" (single-currency margin), and you'll have to complete OKX's appropriateness assessment to unlock X-Perps.
 Freqtrade will check the account mode on startup, but won't attempt to change it.
 
