@@ -139,16 +139,26 @@ class Okx(Exchange):
 
     def __fetch_leverage_already_set(self, pair: str, leverage: float, side: BuySell) -> bool:
         try:
+            pos_side = self._get_posSide(side, False)
             res_lev = self._api.fetch_leverage(
                 symbol=pair,
                 params={
                     "mgnMode": self.margin_mode.value,
-                    "posSide": self._get_posSide(side, False),
+                    "posSide": pos_side,
                 },
             )
             self._log_exchange_response("get_leverage", res_lev)
-            already_set = all(float(x["lever"]) == leverage for x in res_lev["data"])
-            return already_set
+            info = res_lev.get("info")
+            if not isinstance(info, list):
+                return False
+            levers = [
+                float(x["lever"])
+                for x in info
+                if isinstance(x, dict)
+                and x.get("lever") not in (None, "")
+                and (self.net_only or x.get("posSide") == pos_side)
+            ]
+            return bool(levers) and all(lev == leverage for lev in levers)
 
         except ccxt.BaseError:
             # Assume all errors as "not set yet"

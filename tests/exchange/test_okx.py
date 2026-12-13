@@ -510,8 +510,96 @@ def test__set_leverage_okx(mocker, default_conf):
         "posSide": "net",
     }
     api_mock.set_leverage = MagicMock(side_effect=ccxt.NetworkError())
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "3.2",
+                    "mgnMode": "isolated",
+                    "posSide": "net",
+                }
+            ],
+            "symbol": "BTC/USDT:USDT",
+            "marginMode": "isolated",
+            "longLeverage": 3,
+            "shortLeverage": 3,
+        }
+    )
     exchange._lev_prep("BTC/USDT:USDT", 3.2, "buy")
     assert api_mock.fetch_leverage.call_count == 1
+    assert api_mock.fetch_leverage.call_args_list[0][1] == {
+        "symbol": "BTC/USDT:USDT",
+        "params": {
+            "mgnMode": "isolated",
+            "posSide": "net",
+        },
+    }
+
+    # Mismatched leverage should raise TemporaryError
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "5.0",
+                    "mgnMode": "isolated",
+                    "posSide": "net",
+                }
+            ],
+            "symbol": "BTC/USDT:USDT",
+            "marginMode": "isolated",
+            "longLeverage": 5,
+            "shortLeverage": 5,
+        }
+    )
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 3.2, "buy")
+
+    # Empty info list must not be treated as "already set"
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [],
+            "symbol": None,
+            "marginMode": None,
+            "longLeverage": None,
+            "shortLeverage": None,
+        }
+    )
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 3.2, "buy")
+
+    # Hedge mode: OKX returns entries for both posSide="long" and posSide="short"
+    exchange.net_only = False
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "5.00000000",
+                    "mgnMode": "isolated",
+                    "posSide": "long",
+                },
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "3.00000000",
+                    "mgnMode": "isolated",
+                    "posSide": "short",
+                },
+            ],
+            "symbol": "BTC/USDT:USDT",
+            "marginMode": "isolated",
+            "longLeverage": 5,
+            "shortLeverage": 3,
+        }
+    )
+    exchange._lev_prep("BTC/USDT:USDT", 5.0, "buy")
+    exchange._lev_prep("BTC/USDT:USDT", 3.0, "sell")
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 5.0, "sell")
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 3.0, "buy")
+    exchange.net_only = True
 
     api_mock.fetch_leverage = MagicMock(side_effect=ccxt.NetworkError())
     ccxt_exceptionhandlers(
