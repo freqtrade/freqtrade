@@ -1452,6 +1452,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="OKX">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#myokx-okx-eea-futures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MyOKX (OKX EEA) futures
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2506,6 +2523,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="OKX">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#myokx-okx-eea-futures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MyOKX (OKX EEA) futures
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2847,6 +2881,24 @@
 <td>market, limit</td>
 </tr>
 <tr>
+<td><a href="./#okx">MyOKX</a></td>
+<td>spot</td>
+<td></td>
+<td>market, limit</td>
+</tr>
+<tr>
+<td><a href="./#myokx-okx-eea-futures">MyOKX</a></td>
+<td>futures</td>
+<td>isolated</td>
+<td>market, limit</td>
+</tr>
+<tr>
+<td><a href="./#okx">OkxUS</a></td>
+<td>spot</td>
+<td></td>
+<td>market, limit</td>
+</tr>
+<tr>
 <td><a href="./#bitvavo">Bitvavo</a></td>
 <td>spot</td>
 <td></td>
@@ -3093,6 +3145,50 @@ Using the wrong exchange will result in the error "OKX Error 50119: API key does
 <p>OKX Futures has the concept of "position mode" - which can be "Buy/Sell" or long/short (hedge mode).
 Freqtrade supports both modes (we recommend to use Buy/Sell mode) - but changing the mode mid-trading is not supported and will lead to exceptions and failures to place trades.
 OKX also only provides MARK candles for the past ~3 months. Backtesting futures prior to that date will therefore lead to slight deviations, as funding-fees cannot be calculated correctly without this data.</p>
+</div>
+<h3 id="myokx-okx-eea-futures">MyOKX (OKX EEA) futures<a class="headerlink" href="#myokx-okx-eea-futures" title="Permanent link">&para;</a></h3>
+<p>In the EEA, OKX offers futures only as "X-Perps" - linear futures with a 5 year expiry (e.g. <code>BTC/USD:USD-310404</code>), which pay funding like perpetual swaps.
+X-Perps settle in USD, which the account holds in its "USD-M settlement currency" (e.g. USDC).</p>
+<div class="highlight"><pre><span></span><code>{
+    // ...
+    "trading_mode": "futures",
+    "margin_mode": "isolated",
+    "stake_currency": "USD",
+    // ...
+}
+</code></pre></div>
+<p>Freqtrade reads the USD-M settlement currency from your account, and uses it as balance currency.
+In dry-run, this defaults to <code>USDC</code> - you can change it with <code>"proxy_coin": "USDG"</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Dry-run wallet</p>
+<p>The simulated wallet is held in the proxy coin, not in <code>USD</code>.
+A numeric <code>dry_run_wallet</code> (e.g. <code>1000</code>) is assigned to the proxy coin automatically.
+If you use the dictionary form of <code>dry_run_wallet</code>, you'll have to use the proxy coin as key (e.g. <code>{"USDC": 1000}</code>) - a <code>USD</code> key won't count towards the stake balance, leaving the bot unable to open trades.</p>
+</div>
+<p>Your account will have to be in "Futures mode" (single-currency margin), and you'll have to complete OKX's appropriateness assessment to unlock X-Perps.
+Freqtrade will check the account mode on startup, but won't attempt to change it.</p>
+<p>Your API Key will also need the trade - expiry permissions enabled to be able to trade X-Perps.</p>
+<div class="admonition tip">
+<p class="admonition-title">Pairlist configuration</p>
+<p>X-Perp pair names contain their expiry date, which changes once OKX lists a new contract series.
+Use regular expressions in the pairlist to always select the currently available contract, instead of hardcoding the full pair name.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">"pair_whitelist"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="s2">"BTC/USD:.*"</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"ETH/USD:.*"</span>
+<span class="p">]</span>
+</code></pre></div>
+<p>Only X-Perps are considered futures markets on MyOKX - so <code>BTC/USD:.*</code> will not match OKX's regular (quarterly) futures.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">X-Perp expiry</p>
+<p>X-Perps are cash-settled by OKX at expiry - which closes the position outside of freqtrade.
+Freqtrade reports the expiry as delisting time once it's less than 14 days away, so the <a href="../plugins/#delistfilter"><code>DelistFilter</code></a> can remove the pair from the whitelist.
+Freqtrade will however not exit open trades on its own - your strategy is responsible to exit before expiry, using <a href="../strategy-customization/#check_delistingpair"><code>check_delisting()</code></a>.</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">custom_exit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pair</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">trade</span><span class="p">:</span> <span class="n">Trade</span><span class="p">,</span> <span class="n">current_time</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">current_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">current_profit</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="o">.</span><span class="n">runmode</span><span class="o">.</span><span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'live'</span><span class="p">,</span> <span class="s1">'dry_run'</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="o">.</span><span class="n">check_delisting</span><span class="p">(</span><span class="n">pair</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"expiry"</span>
+</code></pre></div>
 </div>
 <h2 id="gateio">Gate.io<a class="headerlink" href="#gateio" title="Permanent link">&para;</a></h2>
 <div class="admonition tip">
