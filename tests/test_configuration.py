@@ -671,6 +671,26 @@ def test_validate_informative_exchanges(default_conf) -> None:
         validate_config_schema(default_conf)
 
 
+def test_load_config_informative_exchanges_lowercase(default_conf, mocker) -> None:
+    default_conf["informative_exchanges"] = {
+        "Kraken": {"trading_mode": "spot"},
+        "coinbase": {},
+    }
+    patched_configuration_load_config_file(mocker, default_conf)
+    args = Arguments(["trade"]).get_parsed_arg()
+
+    validated_conf = Configuration(args).load_config()
+    assert validated_conf["informative_exchanges"] == {
+        "kraken": {"trading_mode": "spot"},
+        "coinbase": {},
+    }
+
+    default_conf["informative_exchanges"]["kraken"] = {}
+    patched_configuration_load_config_file(mocker, default_conf)
+    with pytest.raises(ConfigurationError, match=r"contains kraken more than once"):
+        Configuration(args).load_config()
+
+
 @pytest.mark.parametrize("fiat", ["EUR", "USD", "", None])
 def test_validate_fiat_currency_options(default_conf, fiat) -> None:
     # Validate via our validator - we allow setting defaults!
