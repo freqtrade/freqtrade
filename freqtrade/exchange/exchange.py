@@ -637,7 +637,7 @@ class Exchange(LoggingMixin):
     def market_is_future(self, market: dict[str, Any]) -> bool:
         return (
             market.get(self._ft_has["ccxt_futures_name"], False) is True
-            and market.get("type", False) == "swap"
+            and market.get("type", False) == self._ft_has["ccxt_futures_name"]
             and market.get("linear", False) is True
         )
 
@@ -2118,9 +2118,9 @@ class Exchange(LoggingMixin):
             if tickers:
                 return tickers
         try:
-            # Re-map futures to swap
+            # Re-map futures to the ccxt market type (usually swap)
             market_types = {
-                TradingMode.FUTURES: "swap",
+                TradingMode.FUTURES: self._ft_has["ccxt_futures_name"],
             }
             params = {"type": market_types.get(market_type, market_type)} if market_type else {}
             tickers = self._api.fetch_tickers(symbols, params)
