@@ -358,7 +358,12 @@ def test_dca_short(default_conf_usdt, ticker_usdt, fee, mocker) -> None:
 
 
 @pytest.mark.parametrize("leverage", [1, 2])
-def test_dca_order_adjust(default_conf_usdt, ticker_usdt, leverage, fee, mocker) -> None:
+def test_dca_order_adjust(
+    default_conf_usdt, ticker_usdt, leverage, fee, mocker, time_machine
+) -> None:
+    # Start early in a candle - crossing a candle boundary mid-test expires the
+    # exit-reason cache and causes an additional exit order replacement, resulting in a flaky test.
+    time_machine.move_to("2024-05-01 00:00:05 +00:00")
     default_conf_usdt["position_adjustment_enable"] = True
     default_conf_usdt["trading_mode"] = "futures"
     default_conf_usdt["margin_mode"] = "isolated"
