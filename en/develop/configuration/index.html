@@ -3440,6 +3440,10 @@ In the below case, <code>max_open_trades</code> would be 3 after the merging - a
 <td>Prevent data-download from data.binance.vision. Leaving this as false can greatly speed up downloads, but may be problematic if the site is not available.<br><em>Defaults to <code>false</code></em><br> <strong>Datatype:</strong> Boolean</td>
 </tr>
 <tr>
+<td><code>informative_exchanges</code></td>
+<td>Optional settings for exchanges used for informative data via <code>@informative(..., exchange=...)</code>, keyed by exchange name. Supports <code>trading_mode</code>, <code>ccxt_config</code>, <code>ccxt_async_config</code>, <code>ccxt_sync_config</code>, <code>enable_ws</code> and <code>markets_refresh_interval</code>. Only needed to override defaults. <a href="../strategy-customization/#informative-data-from-other-exchanges">More information</a>.<br> <strong>Datatype:</strong> Dict</td>
+</tr>
+<tr>
 <td><code>experimental.block_bad_exchanges</code></td>
 <td>Block exchanges known to not work with freqtrade. Leave on default unless you want to test if that exchange works now. <br><em>Defaults to <code>true</code>.</em> <br> <strong>Datatype:</strong> Boolean</td>
 </tr>

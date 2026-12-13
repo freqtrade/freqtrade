@@ -812,6 +812,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Informative pairs decorator (@informative())">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#informative-data-from-other-exchanges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Informative data from other exchanges
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2801,6 +2818,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Informative pairs decorator (@informative())">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#informative-data-from-other-exchanges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Informative data from other exchanges
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3693,6 +3727,7 @@ and do not have access to data from other informative pairs. However, all inform
     <span class="n">candle_type</span><span class="p">:</span> <span class="n">CandleType</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">ffill</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">exchange</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">PopulateIndicators</span><span class="p">],</span> <span class="n">PopulateIndicators</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    A decorator for populate_indicators_Nn(self, dataframe, metadata), allowing these functions to</span>
@@ -3721,6 +3756,7 @@ and do not have access to data from other informative pairs. However, all inform
 <span class="sd">    * {asset} - full name of the asset, for example 'BTC/USDT'.</span>
 <span class="sd">    * {column} - name of dataframe column.</span>
 <span class="sd">    * {timeframe} - timeframe of informative dataframe.</span>
+<span class="sd">    * {exchange} - name of the informative exchange (empty when using the trading exchange).</span>
 <span class="sd">    :param ffill: ffill dataframe after merging informative pair.</span>
 <span class="sd">    :param candle_type: Candle type to use (spot, futures, funding_rate, ...)</span>
 <span class="sd">        None or '' (the default) resolves to the trading mode's candle type.</span>
@@ -3733,6 +3769,9 @@ and do not have access to data from other informative pairs. However, all inform
 <span class="sd">                remains unchanged. Entries expire after two effective informative timeframes</span>
 <span class="sd">                without an update. Disable for methods that use external state, have side effects,</span>
 <span class="sd">                or otherwise need to run for every base pair. Defaults to True.</span>
+<span class="sd">    :param exchange: Exchange to load the informative data from, for example 'binance'.</span>
+<span class="sd">                Defaults to the trading exchange. Data from other exchanges is read-only.</span>
+<span class="sd">                When specified, the default column format is prefixed with '{exchange}_'.</span>
 <span class="sd">    """</span>
 </code></pre></div>
 </details>
@@ -3816,6 +3855,42 @@ be returned by informative callbacks or column formatters, or exist in the base 
 <div class="admonition warning">
 <p class="admonition-title">Duplicate method names</p>
 <p>Methods tagged with the <code>@informative()</code> decorator must always have unique names! Reusing the same name (for example when copy-pasting already defined informative methods) will overwrite previously defined methods and not produce any errors due to limitations of Python programming language. In such cases you will find that indicators created in methods higher up in the strategy file are not available in the dataframe. Carefully review method names and make sure they are unique!</p>
+</div>
+<h4 id="informative-data-from-other-exchanges">Informative data from other exchanges<a class="headerlink" href="#informative-data-from-other-exchanges" title="Permanent link">&para;</a></h4>
+<p>The <code>@informative</code> decorator can load candle data from an exchange other than the one you're trading on.</p>
+<p>This exchange is only used to read candle data, and can be specified via the <code>exchange</code> parameter in the <code>@informative</code> decorator.</p>
+<div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">AwesomeStrategy</span><span class="p">(</span><span class="n">IStrategy</span><span class="p">):</span>
+
+    <span class="c1"># Available as 'coinbase_btc_usd_close_1h' in populate_indicators.</span>
+    <span class="nd">@informative</span><span class="p">(</span><span class="s1">'1h'</span><span class="p">,</span> <span class="s1">'BTC/USD'</span><span class="p">,</span> <span class="n">exchange</span><span class="o">=</span><span class="s1">'coinbase'</span><span class="p">,</span> <span class="n">candle_type</span><span class="o">=</span><span class="s1">'spot'</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">populate_indicators_btc_coinbase_1h</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataframe</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">dataframe</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">populate_indicators</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataframe</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
+        <span class="c1"># Coinbase premium</span>
+        <span class="n">dataframe</span><span class="p">[</span><span class="s1">'cb_premium'</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataframe</span><span class="p">[</span><span class="s1">'coinbase_btc_usd_close_1h'</span><span class="p">]</span> <span class="o">/</span> <span class="n">dataframe</span><span class="p">[</span><span class="s1">'close'</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">dataframe</span>
+</code></pre></div>
+<p>When <code>exchange</code> is specified, the default column format is prefixed with the exchange name (<code>{exchange}_{base}_{quote}_{column}_{timeframe}</code> or <code>{exchange}_{column}_{timeframe}</code>).
+Custom formats can use the <code>{exchange}</code> variable.</p>
+<p>Informative exchanges use the bot's trading mode by default.
+Settings can be overridden in the configuration, keyed by exchange name - which is optional, and only necessary if the defaults don't work for your setup for whatever reason:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">"informative_exchanges"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"coinbase"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"trading_mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spot"</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">"ccxt_config"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Pair availability</p>
+<p>Pairs must be available on the informative exchange. This is especially relevant when using the current pair (no <code>asset</code>) or <code>{base}</code> pair formats, as pairs on your trading exchange may not exist (or use a different name) on the informative exchange.
+Candles of different exchanges may also close at slightly different times - so the latest informative candle may not be available yet at the start of a new candle.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Backtesting</p>
+<p>For backtesting, data for the informative exchange must be downloaded separately (e.g. <code>freqtrade download-data --exchange coinbase --trading-mode spot --pairs BTC/USD --timeframes 1h</code>).
+It's loaded from the exchange's directory next to the trading exchange's data directory (e.g. <code>user_data/data/coinbase</code>).</p>
 </div>
 <h3 id="merge_informative_pair"><em>merge_informative_pair()</em><a class="headerlink" href="#merge_informative_pair" title="Permanent link">&para;</a></h3>
 <p>This method helps you merge an informative pair to the regular main dataframe safely and consistently, without lookahead bias.</p>
