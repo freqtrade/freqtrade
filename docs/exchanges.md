@@ -301,6 +301,42 @@ Using the wrong exchange will result in the error "OKX Error 50119: API key does
     Freqtrade supports both modes (we recommend to use Buy/Sell mode) - but changing the mode mid-trading is not supported and will lead to exceptions and failures to place trades.
     OKX also only provides MARK candles for the past ~3 months. Backtesting futures prior to that date will therefore lead to slight deviations, as funding-fees cannot be calculated correctly without this data.
 
+### MyOKX (OKX EEA) futures
+
+In the EEA, OKX offers futures only as "X-Perps" - linear futures with a 5 year expiry (e.g. `BTC/USD:USD-310404`), which pay funding like perpetual swaps.
+X-Perps settle in USD, which the account holds in its "USD-M settlement currency" (e.g. USDC).
+
+``` jsonc
+{
+    // ...
+    "trading_mode": "futures",
+    "margin_mode": "isolated",
+    "stake_currency": "USD",
+    // ...
+}
+```
+
+Freqtrade reads the USD-M settlement currency from your account, and uses it as balance currency.
+In dry-run, this defaults to `USDC` - you can change it with `"proxy_coin": "USDG"`.
+
+Your account will have to be in "Futures mode" (single-currency margin), and you'll have to complete OKX's appropriateness assessment to unlock X-Perps.
+Freqtrade will check the account mode on startup, but won't attempt to change it.
+
+Your API Key will also need the trade - expiry permissions enabled to be able to trade X-Perps.
+
+!!! Tip "Pairlist configuration"
+    X-Perp pair names contain their expiry date, which changes once OKX lists a new contract series.
+    Use regular expressions in the pairlist to always select the currently available contract, instead of hardcoding the full pair name.
+
+    ``` json
+    "pair_whitelist": [
+        "BTC/USD:.*",
+        "ETH/USD:.*"
+    ]
+    ```
+
+    Only X-Perps are considered futures markets on MyOKX - so `BTC/USD:.*` will not match OKX's regular (quarterly) futures.
+
 ## Gate.io
 
 !!! Tip "Stoploss on Exchange"

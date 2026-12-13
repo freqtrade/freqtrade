@@ -19,5 +19,8 @@
 | [Kraken](exchanges.md#kraken-futures) | futures | isolated | market, limit |
 | [OKX](exchanges.md#okx) | spot | | market, limit |
 | [OKX](exchanges.md#okx) | futures | isolated | market, limit |
+| [MyOKX](exchanges.md#okx) | spot | | market, limit |
+| [MyOKX](exchanges.md#myokx-okx-eea-futures) | futures | isolated | market, limit |
+| [OkxUS](exchanges.md#okx) | spot | | market, limit |
 | [Bitvavo](exchanges.md#bitvavo) | spot | | ❌ (not available) |
 | [Kucoin](exchanges.md#kucoin) | spot | | market, limit |
