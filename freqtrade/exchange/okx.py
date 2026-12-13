@@ -1,11 +1,11 @@
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import ccxt
 
 from freqtrade.constants import BuySell, Config, ExchangeConfig
-from freqtrade.enums import CandleType, MarginMode, PriceType, TradingMode
+from freqtrade.enums import OPTIMIZE_MODES, CandleType, MarginMode, PriceType, TradingMode
 from freqtrade.exceptions import (
     ConfigurationError,
     DDosProtection,
@@ -16,7 +16,7 @@ from freqtrade.exceptions import (
 from freqtrade.exchange import Exchange
 from freqtrade.exchange.common import API_RETRY_COUNT, retrier
 from freqtrade.exchange.exchange_types import CcxtOrder, FtHas
-from freqtrade.util import dt_now, dt_ts
+from freqtrade.util import dt_from_ts, dt_now, dt_ts
 
 
 logger = logging.getLogger(__name__)
@@ -340,6 +340,7 @@ class Myokx(Okx):
     _ft_has_futures: FtHas = {
         **Okx._ft_has_futures,
         "ccxt_futures_name": "future",
+        "has_delisting": True,
     }
 
     _ccxt_params: dict = {
@@ -370,6 +371,21 @@ class Myokx(Okx):
         return (
             super().market_is_future(market) and market.get("info", {}).get("ruleType") == "xperp"
         )
+
+    def check_delisting_time(self, pair: str) -> datetime | None:
+        """
+        X-Perps are cash-settled at expiry - report the expiry as delisting time
+        once it's less than 14 days away.
+        :param pair: Market symbol
+        :return: Expiry datetime if the pair expires within 14 days, None otherwise
+        """
+        if self._config["runmode"] in OPTIMIZE_MODES:
+            # Would be compared against the current time - not the backtest time.
+            return None
+        expiry = self.markets.get(pair, {}).get("expiry")
+        if expiry and expiry < dt_ts(dt_now() + timedelta(days=14)):
+            return dt_from_ts(expiry)
+        return None
 
     def validate_config(self, config: Config) -> None:
         super().validate_config(config)

@@ -337,6 +337,18 @@ Your API Key will also need the trade - expiry permissions enabled to be able to
 
     Only X-Perps are considered futures markets on MyOKX - so `BTC/USD:.*` will not match OKX's regular (quarterly) futures.
 
+!!! Warning "X-Perp expiry"
+    X-Perps are cash-settled by OKX at expiry - which closes the position outside of freqtrade.
+    Freqtrade reports the expiry as delisting time once it's less than 14 days away, so the [`DelistFilter`](plugins.md#delistfilter) can remove the pair from the whitelist.
+    Freqtrade will however not exit open trades on its own - your strategy is responsible to exit before expiry, using [`check_delisting()`](strategy-customization.md#check_delistingpair).
+
+    ``` python
+    def custom_exit(self, pair: str, trade: Trade, current_time: datetime, current_rate: float, current_profit: float, **kwargs):
+        if self.dp.runmode.value in ('live', 'dry_run'):
+            if self.dp.check_delisting(pair) is not None:
+                return "expiry"
+    ```
+
 ## Gate.io
 
 !!! Tip "Stoploss on Exchange"

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, PropertyMock
 import ccxt
 import pytest
 
-from freqtrade.enums import CandleType, MarginMode, TradingMode
+from freqtrade.enums import CandleType, MarginMode, RunMode, TradingMode
 from freqtrade.exceptions import (
     ConfigurationError,
     OperationalException,
@@ -961,3 +961,27 @@ def test_additional_exchange_init_myokx(default_conf, mocker):
         get_patched_exchange(
             mocker, default_conf, exchange="myokx", api_mock=api_mock, mock_supported_modes=False
         )
+
+
+def test_check_delisting_time_myokx(default_conf, mocker, time_machine):
+    default_conf["trading_mode"] = TradingMode.FUTURES
+    default_conf["margin_mode"] = MarginMode.ISOLATED
+    default_conf["stake_currency"] = "USD"
+    # expiry as reported by ccxt for the real market
+    markets = {"BTC/USD:USD-310404": {"symbol": "BTC/USD:USD-310404", "expiry": 1933056000000}}
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False, mock_markets=markets
+    )
+    assert exchange._ft_has["has_delisting"] is True
+    expiry = datetime(2031, 4, 4, 8, tzinfo=UTC)
+
+    time_machine.move_to(expiry - timedelta(days=15))
+    assert exchange.check_delisting_time("BTC/USD:USD-310404") is None
+
+    time_machine.move_to(expiry - timedelta(days=13))
+    assert exchange.check_delisting_time("BTC/USD:USD-310404") == expiry
+    # Unknown pair
+    assert exchange.check_delisting_time("ETH/USD:USD-310404") is None
+
+    exchange._config["runmode"] = RunMode.BACKTEST
+    assert exchange.check_delisting_time("BTC/USD:USD-310404") is None
