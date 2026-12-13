@@ -21,7 +21,7 @@ from freqtrade.enums import (
     RunMode,
     TradingMode,
 )
-from freqtrade.exceptions import OperationalException
+from freqtrade.exceptions import ConfigurationError, OperationalException
 from freqtrade.loggers import setup_logging
 from freqtrade.misc import deep_merge_dicts, parse_db_uri_for_logging, safe_value_fallback
 
@@ -105,6 +105,8 @@ class Configuration:
         self._process_analyze_options(config)
 
         self._process_freqai_options(config)
+
+        self._process_informative_exchanges(config)
 
         # Import check_exchange here to avoid import cycle problems
         from freqtrade.exchange.check_exchange import check_exchange
@@ -473,6 +475,25 @@ class Configuration:
             logger.info(f"Runmode set to {self.runmode.value}.")
 
         config.update({"runmode": self.runmode})
+
+    def _process_informative_exchanges(self, config: Config) -> None:
+        """
+        Lowercase the exchange names in `informative_exchanges`,
+        matching the lowercased names used by the `@informative` decorator.
+        """
+        informative_exchanges = config.get("informative_exchanges")
+        if not informative_exchanges:
+            return
+        normalized: dict[str, Any] = {}
+        for name, settings in informative_exchanges.items():
+            key = name.lower()
+            if key in normalized:
+                raise ConfigurationError(
+                    f"`informative_exchanges` contains {key} more than once (keys are "
+                    "case-insensitive)."
+                )
+            normalized[key] = settings
+        config["informative_exchanges"] = normalized
 
     def _process_freqai_options(self, config: Config) -> None:
         self._args_to_config(

@@ -1711,19 +1711,23 @@ class RPC:
                 strategy.dp = DataProvider(
                     config, exchange=exchange, pairlists=None, download_history=live
                 )
-                strategy.ft_bot_start()
+                try:
+                    strategy.ft_bot_start()
 
-                df_analyzed = strategy.analyze_ticker(data, {"pair": pair})
-                prev_len = len(df_analyzed)
-                df_analyzed = trim_dataframe(
-                    df_analyzed, timerange_parsed, startup_candles=startup_candles
-                )
-                if prev_len > 0 and len(df_analyzed) == 0:
-                    raise RPCException(
-                        f"After trimming by startup_candle_count, no data for "
-                        f"{pair}, {timeframe} in {config.get('timerange')} left."
+                    df_analyzed = strategy.analyze_ticker(data, {"pair": pair})
+                    prev_len = len(df_analyzed)
+                    df_analyzed = trim_dataframe(
+                        df_analyzed, timerange_parsed, startup_candles=startup_candles
                     )
-                annotations = strategy.ft_plot_annotations(pair=pair, dataframe=df_analyzed)
+                    if prev_len > 0 and len(df_analyzed) == 0:
+                        raise RPCException(
+                            f"After trimming by startup_candle_count, no data for "
+                            f"{pair}, {timeframe} in {config.get('timerange')} left."
+                        )
+                    annotations = strategy.ft_plot_annotations(pair=pair, dataframe=df_analyzed)
+                finally:
+                    # Informative exchanges are created per request - close them.
+                    strategy.dp.close()
 
             else:
                 df_analyzed = data

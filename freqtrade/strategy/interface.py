@@ -5,13 +5,14 @@ This module defines the interface to apply for strategies
 
 import logging
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from math import isinf, isnan
 
 from pandas import DataFrame
 from pydantic import ValidationError
 
-from freqtrade.configuration import TimeRange
+from freqtrade.configuration import TimeRange, get_informative_candle_type_def
 from freqtrade.constants import CUSTOM_TAG_MAX_LENGTH, Config, IntOrInf, ListPairsWithTimeframes
 from freqtrade.data.converter import populate_dataframe_with_trades
 from freqtrade.data.converter.converter import reduce_dataframe_footprint
@@ -174,8 +175,20 @@ class IStrategy(ABC, HyperStrategyMixin):
                     raise OperationalException(
                         "Informative timeframe must be equal or higher than strategy timeframe!"
                     )
+                if informative_data.exchange == config.get("exchange", {}).get("name", "").lower():
+                    # Same as the trading exchange - no separate exchange instance needed.
+                    informative_data = replace(informative_data, exchange=None)
                 if not informative_data.candle_type:
-                    informative_data.candle_type = config["candle_type_def"]
+                    # Default to the candle type of the exchange the data is loaded from.
+                    # Use replace() to avoid modifying the decorator's (class-level) data.
+                    informative_data = replace(
+                        informative_data,
+                        candle_type=(
+                            get_informative_candle_type_def(config, informative_data.exchange)
+                            if informative_data.exchange
+                            else config["candle_type_def"]
+                        ),
+                    )
                 self._ft_informative.append((informative_data, cls_method))
 
         if config.get("runmode") in (RunMode.DRY_RUN, RunMode.LIVE) and any(
@@ -1082,7 +1095,32 @@ class IStrategy(ABC, HyperStrategyMixin):
             )
             for p in informative_pairs
         ]
+        informative_pairs.extend(self.__gather_decorator_pairs(None))
+        informative_pairs.extend(self.__informative_pairs_freqai())
+        return list(set(informative_pairs))
+
+    def gather_informative_pairs_by_exchange(self) -> dict[str | None, ListPairsWithTimeframes]:
+        """
+        Internal method which gathers all informative pairs, grouped by exchange.
+        None is the trading exchange.
+        """
+        pairs: dict[str | None, ListPairsWithTimeframes] = {None: self.gather_informative_pairs()}
         for inf_data, _ in self._ft_informative:
+            if inf_data.exchange and inf_data.exchange not in pairs:
+                pairs[inf_data.exchange] = list(
+                    set(self.__gather_decorator_pairs(inf_data.exchange))
+                )
+        return pairs
+
+    def __gather_decorator_pairs(self, exchange: str | None) -> ListPairsWithTimeframes:
+        """
+        Gather pairs from @informative-decorated methods for one exchange.
+        :param exchange: Informative exchange name - None for the trading exchange.
+        """
+        informative_pairs: ListPairsWithTimeframes = []
+        for inf_data, _ in self._ft_informative:
+            if inf_data.exchange != exchange:
+                continue
             # Get default candle type if not provided explicitly.
             candle_type = (
                 inf_data.candle_type
@@ -1109,8 +1147,7 @@ class IStrategy(ABC, HyperStrategyMixin):
             else:
                 for pair in self.dp.current_whitelist():
                     informative_pairs.append((pair, inf_data.timeframe, candle_type))
-        informative_pairs.extend(self.__informative_pairs_freqai())
-        return list(set(informative_pairs))
+        return informative_pairs
 
     def get_strategy_name(self) -> str:
         """Returns strategy class name"""

@@ -18,6 +18,7 @@ from freqtrade.optimize.hyperopt_tools import HyperoptTools
 from freqtrade.optimize.optimize_reports import generate_strategy_stats
 from freqtrade.optimize.space import SKDecimal, ft_IntDistribution
 from freqtrade.strategy import IntParameter
+from freqtrade.strategy.informative_decorator import InformativeData
 from freqtrade.util import dt_utc
 from tests.conftest import (
     CURRENT_TEST_STRATEGY,
@@ -1233,6 +1234,41 @@ def test_in_strategy_auto_hyperopt_per_epoch(mocker, hyperopt_conf, tmp_path, fe
     hyperopt.start()
     # backtesting should be called 3 times (once per epoch)
     assert go.call_count == 3
+
+
+def test_prepare_hyperopt_cleans_informative_exchanges(mocker, hyperopt_conf, tmp_path) -> None:
+    patch_exchange(mocker)
+    (tmp_path / "hyperopt_results").mkdir(parents=True)
+    hyperopt_conf.update(
+        {
+            "strategy": "HyperoptableStrategy",
+            "user_data_dir": tmp_path,
+            "spaces": ["all"],
+            "analyze_per_epoch": True,
+        }
+    )
+    hyperopt = Hyperopt(hyperopt_conf)
+    opt = hyperopt.hyperopter
+    mocker.patch.object(opt, "prepare_hyperopt_data")
+    strategy = opt.backtesting.strategy
+    strategy._ft_informative = [
+        (InformativeData("BTC/USD", "1h", None, True, None, exchange="kraken"), MagicMock()),
+        (InformativeData("ETH/USD", "1h", None, True, None), MagicMock()),
+    ]
+    kraken = MagicMock()
+    init_mock = mocker.patch.object(
+        opt.backtesting.dataprovider, "_init_informative_exchange", return_value=kraken
+    )
+
+    opt.prepare_hyperopt()
+
+    # Created before the first (analyze-per-epoch) epoch would, and cleaned for pickling.
+    init_mock.assert_called_once_with("kraken")
+    assert opt.backtesting.dataprovider._informative_exchanges == {"kraken": kraken}
+    kraken.close.assert_called_once()
+    assert kraken._api is None
+    assert kraken._api_async is None
+    assert kraken.loop is None
 
 
 def test_SKDecimal():

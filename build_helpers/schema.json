@@ -634,6 +634,40 @@
       "description": "Exchange configuration.",
       "$ref": "#/definitions/exchange"
     },
+    "informative_exchanges": {
+      "description": "Optional settings for exchanges used via `@informative(..., exchange=...)`, keyed by exchange name. Informative exchanges are read-only and never use credentials. Only needed to override defaults.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "trading_mode": {
+            "description": "Trading mode for this exchange. Defaults to the bot's trading mode.",
+            "type": "string",
+            "enum": [
+              "spot",
+              "margin",
+              "futures"
+            ]
+          },
+          "ccxt_config": {
+            "$ref": "#/definitions/exchange/properties/ccxt_config"
+          },
+          "ccxt_async_config": {
+            "$ref": "#/definitions/exchange/properties/ccxt_async_config"
+          },
+          "ccxt_sync_config": {
+            "$ref": "#/definitions/exchange/properties/ccxt_sync_config"
+          },
+          "enable_ws": {
+            "$ref": "#/definitions/exchange/properties/enable_ws"
+          },
+          "markets_refresh_interval": {
+            "$ref": "#/definitions/exchange/properties/markets_refresh_interval"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "log_config": {
       "description": "Logging configuration.",
       "$ref": "#/definitions/logging"

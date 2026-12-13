@@ -1,4 +1,5 @@
 from collections import Counter
+from unittest.mock import MagicMock
 
 import numpy as np
 import pandas as pd
@@ -6,6 +7,7 @@ import pytest
 
 from freqtrade.data.dataprovider import DataProvider
 from freqtrade.enums import CandleType, RunMode
+from freqtrade.exceptions import OperationalException
 from freqtrade.resolvers.strategy_resolver import StrategyResolver
 from freqtrade.strategy import merge_informative_pair, stoploss_from_absolute, stoploss_from_open
 from freqtrade.strategy.informative_decorator import (
@@ -414,14 +416,14 @@ def test_informative_decorator(mocker, default_conf_usdt, trading_mode):
     for inf_pair in informative_pairs:
         assert inf_pair in strategy.gather_informative_pairs()
 
-    def test_historic_ohlcv(pair, timeframe, candle_type):
+    def test_historic_ohlcv(pair, timeframe, candle_type, exchange_name=None):
         return data.get(
             (pair, timeframe or strategy.timeframe, CandleType.from_string(candle_type)),
             pd.DataFrame(),
         ).copy()
 
     mocker.patch(
-        "freqtrade.data.dataprovider.DataProvider.historic_ohlcv", side_effect=test_historic_ohlcv
+        "freqtrade.data.dataprovider.DataProvider._historic_ohlcv", side_effect=test_historic_ohlcv
     )
 
     analyzed = strategy.advise_all_indicators(
@@ -614,14 +616,14 @@ def test_informative_decorator_cache(mocker, default_conf_usdt, runmode, expecte
 
     assert len(strategy._ft_informative) == 7  # Equal to number of decorators used
 
-    def test_historic_ohlcv(pair, timeframe, candle_type):
+    def test_historic_ohlcv(pair, timeframe, candle_type, exchange_name=None):
         return data.get(
             (pair, timeframe or strategy.timeframe, CandleType.from_string(candle_type)),
             pd.DataFrame(),
         ).copy()
 
     mocker.patch(
-        "freqtrade.data.dataprovider.DataProvider.historic_ohlcv", side_effect=test_historic_ohlcv
+        "freqtrade.data.dataprovider.DataProvider._historic_ohlcv", side_effect=test_historic_ohlcv
     )
 
     _ = strategy.advise_all_indicators(
@@ -663,3 +665,93 @@ def test_informative_decorator_cache(mocker, default_conf_usdt, runmode, expecte
     assert strategy.informative_counter["ETH/USDT:USDT", "1h"] == expected[9]
     # A permanently NaN column must not turn every cache lookup into a miss
     assert strategy.informative_counter["ADA/USDT:USDT", "1h"] == expected[11]
+
+
+def test_informative_decorator_exchange(mocker, default_conf_usdt):
+    default_conf_usdt["candle_type_def"] = CandleType.SPOT
+    default_conf_usdt["strategy"] = "InformativeDecoratorExchangeTest"
+    strategy = StrategyResolver.load_strategy(default_conf_usdt)
+    exchange = get_patched_exchange(mocker, default_conf_usdt)
+    kraken = get_patched_exchange(mocker, default_conf_usdt, exchange="kraken")
+    strategy.dp = DataProvider({}, exchange, None)
+    strategy.dp._informative_exchanges["kraken"] = kraken
+    mocker.patch.object(strategy.dp, "current_whitelist", return_value=["XRP/USDT", "LTC/USDT"])
+
+    assert sorted(strategy.gather_informative_pairs()) == [("ETH/USDT", "1h", CandleType.SPOT)]
+    exchange_pairs = strategy.gather_informative_pairs_by_exchange()
+    assert list(exchange_pairs) == [None, "kraken"]
+    assert sorted(exchange_pairs[None]) == sorted(strategy.gather_informative_pairs())
+    assert sorted(exchange_pairs["kraken"]) == [
+        ("BTC/USDT", "1h", CandleType.SPOT),
+        ("LTC/USDT", "1h", CandleType.SPOT),
+        ("XRP/USDT", "1h", CandleType.SPOT),
+    ]
+
+    test_data_5m = generate_test_data("5m", 40)
+    test_data_1h = generate_test_data("1h", 40)
+    kraken_data_1h = test_data_1h.assign(close=test_data_1h["close"] * 2)
+    data = {
+        (None, "XRP/USDT", "1h"): test_data_1h,
+        (None, "ETH/USDT", "1h"): test_data_1h,
+        ("kraken", "XRP/USDT", "1h"): kraken_data_1h,
+        ("kraken", "LTC/USDT", "1h"): kraken_data_1h,
+        ("kraken", "BTC/USDT", "1h"): kraken_data_1h,
+    }
+
+    def test_historic_ohlcv(pair, timeframe, candle_type, exchange_name=None):
+        return data.get((exchange_name, pair, timeframe), pd.DataFrame()).copy()
+
+    mocker.patch(
+        "freqtrade.data.dataprovider.DataProvider._historic_ohlcv", side_effect=test_historic_ohlcv
+    )
+    analyzed = strategy.advise_all_indicators({"XRP/USDT": test_data_5m})
+    df = analyzed["XRP/USDT"]
+    for col in ("kraken_btc_usdt_rsi_1h", "kraken_rsi_1h", "eth_usdt_rsi_1h"):
+        assert col in df.columns
+    # Data must come from the informative exchange
+    merged = df.dropna(subset=["kraken_rsi_1h", "eth_usdt_rsi_1h"])
+    assert len(merged) > 0
+    assert (merged["kraken_rsi_1h"] == merged["eth_usdt_rsi_1h"] * 2).all()
+
+    # Market must exist on the informative exchange
+    strategy.dp._informative_exchanges["kraken"] = MagicMock(markets={"ETH/USDT": {}})
+    with pytest.raises(OperationalException, match=r"Market \S+ is not available on kraken"):
+        strategy.advise_all_indicators({"XRP/USDT": test_data_5m})
+
+    # Markets failed to load on the informative exchange
+    strategy.dp._informative_exchanges["kraken"] = MagicMock(markets={})
+    with pytest.raises(OperationalException, match=r"Could not load markets on kraken"):
+        strategy.advise_all_indicators({"XRP/USDT": test_data_5m})
+
+
+@pytest.mark.parametrize(
+    "informative_exchanges,kraken_candle_type",
+    [
+        # Defaults to the trading mode of the trading exchange
+        ({}, CandleType.FUTURES),
+        ({"kraken": {"trading_mode": "spot"}}, CandleType.SPOT),
+    ],
+)
+def test_informative_decorator_exchange_candle_type(
+    default_conf_usdt, informative_exchanges, kraken_candle_type
+):
+    default_conf_usdt["trading_mode"] = "futures"
+    default_conf_usdt["candle_type_def"] = CandleType.FUTURES
+    default_conf_usdt["informative_exchanges"] = informative_exchanges
+    default_conf_usdt["strategy"] = "InformativeDecoratorExchangeTest"
+    strategy = StrategyResolver.load_strategy(default_conf_usdt)
+
+    candle_types = {
+        (inf_data.exchange, inf_data.asset): inf_data.candle_type
+        for inf_data, _ in strategy._ft_informative
+    }
+    assert candle_types == {
+        ("kraken", "BTC/{stake}"): kraken_candle_type,
+        # Explicit candle type is kept
+        ("kraken", ""): CandleType.SPOT,
+        # Trading exchange uses the trading candle type
+        (None, "ETH/{stake}"): CandleType.FUTURES,
+    }
+    # Decorator data on the class must not be modified
+    cls_method = type(strategy).populate_indicators_kraken_btc_1h
+    assert cls_method._ft_informative[0].candle_type is None

@@ -126,9 +126,12 @@ def test_bot_cleanup(mocker, default_conf_usdt, caplog) -> None:
     mock_cleanup = mocker.patch("freqtrade.freqtradebot.Trade.commit")
     coo_mock = mocker.patch("freqtrade.freqtradebot.FreqtradeBot.cancel_all_open_orders")
     freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    informative_exchange = MagicMock()
+    freqtrade.dataprovider._informative_exchanges["kraken"] = informative_exchange
     freqtrade.cleanup()
     assert log_has("Cleaning up modules ...", caplog)
     assert mock_cleanup.call_count == 1
+    informative_exchange.close.assert_called_once()
     assert coo_mock.call_count == 0
 
     freqtrade.config["cancel_open_orders_on_exit"] = True
@@ -235,6 +238,37 @@ def test_validate_informative_candle_types(default_conf_usdt, mocker) -> None:
     mocker.patch(f"{EXMS}.check_candle_type_support", return_value=False)
     with pytest.raises(
         OperationalException, match=r"type funding_rate, open_interest, which .* does not provide"
+    ):
+        freqtrade.validate_informative_candle_types()
+
+
+def test_validate_informative_candle_types_informative_exchange(default_conf_usdt, mocker) -> None:
+    patch_RPCManager(mocker)
+    patch_exchange(mocker)
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    mocker.patch(f"{EXMS}.check_candle_type_support", return_value=True)
+    mocker.patch.object(
+        freqtrade.strategy,
+        "gather_informative_pairs_by_exchange",
+        return_value={
+            None: [("XRP/USDT", "1h", CandleType.SPOT)],
+            "kraken": [("XBT/USD", "1h", CandleType.FUNDING_RATE)],
+        },
+    )
+    kraken = MagicMock()
+    kraken.name = "Kraken"
+    kraken.check_candle_type_support.return_value = True
+    get_exchange_mock = mocker.patch.object(
+        freqtrade.dataprovider, "_get_exchange", side_effect=lambda n: kraken if n else MagicMock()
+    )
+    freqtrade.validate_informative_candle_types()
+    # Informative exchanges are initialized on startup
+    assert get_exchange_mock.call_args_list[-1].args == ("kraken",)
+    kraken.check_candle_type_support.assert_called_once_with(CandleType.FUNDING_RATE)
+
+    kraken.check_candle_type_support.return_value = False
+    with pytest.raises(
+        OperationalException, match=r"type funding_rate, which Kraken does not provide"
     ):
         freqtrade.validate_informative_candle_types()
 
