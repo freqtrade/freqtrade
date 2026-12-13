@@ -97,7 +97,7 @@ class Okx(Exchange):
                 accounts = self._api.fetch_accounts()
                 self._log_exchange_response("fetch_accounts", accounts)
                 if len(accounts) > 0:
-                    self.net_only = accounts[0].get("info", {}).get("posMode") == "net_mode"
+                    self._check_account_config(accounts[0].get("info", {}))
         except ccxt.DDoSProtection as e:
             raise DDosProtection(e) from e
         except (ccxt.OperationFailed, ccxt.ExchangeError) as e:
@@ -106,6 +106,13 @@ class Okx(Exchange):
             ) from e
         except ccxt.BaseError as e:
             raise OperationalException(e) from e
+
+    def _check_account_config(self, account_config: dict) -> None:
+        """
+        Apply / validate the account configuration (GET /api/v5/account/config).
+        :param account_config: Raw account configuration
+        """
+        self.net_only = account_config.get("posMode") == "net_mode"
 
     def _get_posSide(self, side: BuySell, reduceOnly: bool):
         if self.net_only:
