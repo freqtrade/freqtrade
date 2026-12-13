@@ -1,11 +1,13 @@
 import logging
 from datetime import timedelta
+from typing import Any
 
 import ccxt
 
-from freqtrade.constants import BuySell
+from freqtrade.constants import BuySell, Config, ExchangeConfig
 from freqtrade.enums import CandleType, MarginMode, PriceType, TradingMode
 from freqtrade.exceptions import (
+    ConfigurationError,
     DDosProtection,
     OperationalException,
     RetryableOrderError,
@@ -329,12 +331,70 @@ class Okx(Exchange):
 
 class Myokx(Okx):
     """MyOkx exchange class.
-    Minimal adjustment to disable futures trading for the EU subsidiary of Okx
+    EU (EEA) subsidiary of Okx.
+    Futures are only available as "X-Perps" - linear futures with a 5 year expiry, which pay
+    funding like perpetuals. They settle in "USD", which the account holds in its
+    "USD-M settlement currency" (e.g. USDC) - used as proxy coin.
     """
+
+    _ft_has_futures: FtHas = {
+        **Okx._ft_has_futures,
+        "ccxt_futures_name": "future",
+    }
+
+    _ccxt_params: dict = {
+        "options": {
+            **Okx._ccxt_params["options"],
+            # X-Perps are "FUTURES" instruments. Regular swaps are not available in the EEA.
+            "fetchMarkets": {"types": ["spot", "future"]},
+        }
+    }
 
     _supported_trading_mode_margin_pairs: list[tuple[TradingMode, MarginMode]] = [
         (TradingMode.SPOT, MarginMode.NONE),
+        (TradingMode.FUTURES, MarginMode.ISOLATED),
     ]
+
+    def build_ft_has(self, exchange_conf: ExchangeConfig) -> None:
+        super().build_ft_has(exchange_conf)
+        if self.trading_mode == TradingMode.FUTURES:
+            # Replaced by the account's USD-M settlement currency in live mode.
+            self._ft_has["proxy_coin_mapping"] = {"USD": self._config.get("proxy_coin", "USDC")}
+
+    def get_proxy_coin(self) -> str:
+        if self.trading_mode == TradingMode.FUTURES:
+            return self._ft_has["proxy_coin_mapping"]["USD"]
+        return super().get_proxy_coin()
+
+    def market_is_future(self, market: dict[str, Any]) -> bool:
+        return (
+            super().market_is_future(market) and market.get("info", {}).get("ruleType") == "xperp"
+        )
+
+    def validate_config(self, config: Config) -> None:
+        super().validate_config(config)
+        if self.trading_mode == TradingMode.FUTURES and config["stake_currency"] != "USD":
+            raise ConfigurationError(
+                f"{self.name} futures (X-Perps) settle in USD. Please use `USD` as stake_currency."
+            )
+
+    def _check_account_config(self, account_config: dict) -> None:
+        super()._check_account_config(account_config)
+        if account_config.get("acctLv") != "2":
+            raise OperationalException(
+                f"{self.name} futures require the account mode 'Futures mode' (acctLv 2), "
+                f"but the account is set to acctLv {account_config.get('acctLv')}. "
+                "Please change the account mode on the exchange."
+            )
+        if settle_ccy := account_config.get("settleCcy"):
+            # Set proxy coin to the account's settlement currency if not explicitly configured.
+            proxy_coin = self._config.get("proxy_coin")
+            if proxy_coin and proxy_coin != settle_ccy:
+                raise OperationalException(
+                    f"proxy_coin {proxy_coin} does not match the account's "
+                    f"USD-M settlement currency {settle_ccy}."
+                )
+            self._ft_has["proxy_coin_mapping"] = {"USD": settle_ccy}
 
 
 class Okxus(Okx):
