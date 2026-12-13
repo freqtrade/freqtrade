@@ -131,6 +131,11 @@ class HyperOptimizer:
 
         self.prepare_hyperopt_data()
 
+        # Create all informative exchanges at startup, so they're cleaned below.
+        for inf_data, _ in self.backtesting.strategy._ft_informative:
+            if inf_data.exchange:
+                self.backtesting.dataprovider._get_exchange(inf_data.exchange)
+
         # We don't need exchange instances anymore while running hyperopt.
         for exchange in (
             self.backtesting.exchange,
