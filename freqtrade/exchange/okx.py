@@ -1,11 +1,13 @@
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 import ccxt
 
-from freqtrade.constants import BuySell
-from freqtrade.enums import CandleType, MarginMode, PriceType, TradingMode
+from freqtrade.constants import BuySell, Config, ExchangeConfig
+from freqtrade.enums import OPTIMIZE_MODES, CandleType, MarginMode, PriceType, TradingMode
 from freqtrade.exceptions import (
+    ConfigurationError,
     DDosProtection,
     OperationalException,
     RetryableOrderError,
@@ -14,7 +16,7 @@ from freqtrade.exceptions import (
 from freqtrade.exchange import Exchange
 from freqtrade.exchange.common import API_RETRY_COUNT, retrier
 from freqtrade.exchange.exchange_types import CcxtOrder, FtHas
-from freqtrade.util import dt_now, dt_ts
+from freqtrade.util import dt_from_ts, dt_now, dt_ts
 
 
 logger = logging.getLogger(__name__)
@@ -97,7 +99,7 @@ class Okx(Exchange):
                 accounts = self._api.fetch_accounts()
                 self._log_exchange_response("fetch_accounts", accounts)
                 if len(accounts) > 0:
-                    self.net_only = accounts[0].get("info", {}).get("posMode") == "net_mode"
+                    self._check_account_config(accounts[0].get("info", {}))
         except ccxt.DDoSProtection as e:
             raise DDosProtection(e) from e
         except (ccxt.OperationFailed, ccxt.ExchangeError) as e:
@@ -106,6 +108,13 @@ class Okx(Exchange):
             ) from e
         except ccxt.BaseError as e:
             raise OperationalException(e) from e
+
+    def _check_account_config(self, account_config: dict) -> None:
+        """
+        Apply / validate the account configuration (GET /api/v5/account/config).
+        :param account_config: Raw account configuration
+        """
+        self.net_only = account_config.get("posMode") == "net_mode"
 
     def _get_posSide(self, side: BuySell, reduceOnly: bool):
         if self.net_only:
@@ -322,12 +331,86 @@ class Okx(Exchange):
 
 class Myokx(Okx):
     """MyOkx exchange class.
-    Minimal adjustment to disable futures trading for the EU subsidiary of Okx
+    EU (EEA) subsidiary of Okx.
+    Futures are only available as "X-Perps" - linear futures with a 5 year expiry, which pay
+    funding like perpetuals. They settle in "USD", which the account holds in its
+    "USD-M settlement currency" (e.g. USDC) - used as proxy coin.
     """
+
+    _ft_has_futures: FtHas = {
+        **Okx._ft_has_futures,
+        "ccxt_futures_name": "future",
+        "has_delisting": True,
+    }
+
+    _ccxt_params: dict = {
+        "options": {
+            **Okx._ccxt_params["options"],
+            # X-Perps are "FUTURES" instruments. Regular swaps are not available in the EEA.
+            "fetchMarkets": {"types": ["spot", "future"]},
+        }
+    }
 
     _supported_trading_mode_margin_pairs: list[tuple[TradingMode, MarginMode]] = [
         (TradingMode.SPOT, MarginMode.NONE),
+        (TradingMode.FUTURES, MarginMode.ISOLATED),
     ]
+
+    def build_ft_has(self, exchange_conf: ExchangeConfig) -> None:
+        super().build_ft_has(exchange_conf)
+        if self.trading_mode == TradingMode.FUTURES:
+            # Replaced by the account's USD-M settlement currency in live mode.
+            self._ft_has["proxy_coin_mapping"] = {"USD": self._config.get("proxy_coin", "USDC")}
+
+    def get_proxy_coin(self) -> str:
+        if self.trading_mode == TradingMode.FUTURES:
+            return self._ft_has["proxy_coin_mapping"]["USD"]
+        return super().get_proxy_coin()
+
+    def market_is_future(self, market: dict[str, Any]) -> bool:
+        return (
+            super().market_is_future(market) and market.get("info", {}).get("ruleType") == "xperp"
+        )
+
+    def check_delisting_time(self, pair: str) -> datetime | None:
+        """
+        X-Perps are cash-settled at expiry - report the expiry as delisting time
+        once it's less than 14 days away.
+        :param pair: Market symbol
+        :return: Expiry datetime if the pair expires within 14 days, None otherwise
+        """
+        if self._config["runmode"] in OPTIMIZE_MODES:
+            # Would be compared against the current time - not the backtest time.
+            return None
+        expiry = self.markets.get(pair, {}).get("expiry")
+        if expiry and expiry < dt_ts(dt_now() + timedelta(days=14)):
+            return dt_from_ts(expiry)
+        return None
+
+    def validate_config(self, config: Config) -> None:
+        super().validate_config(config)
+        if self.trading_mode == TradingMode.FUTURES and config["stake_currency"] != "USD":
+            raise ConfigurationError(
+                f"{self.name} futures (X-Perps) settle in USD. Please use `USD` as stake_currency."
+            )
+
+    def _check_account_config(self, account_config: dict) -> None:
+        super()._check_account_config(account_config)
+        if account_config.get("acctLv") != "2":
+            raise OperationalException(
+                f"{self.name} futures require the account mode 'Futures mode' (acctLv 2), "
+                f"but the account is set to acctLv {account_config.get('acctLv')}. "
+                "Please change the account mode on the exchange."
+            )
+        if settle_ccy := account_config.get("settleCcy"):
+            # Set proxy coin to the account's settlement currency if not explicitly configured.
+            proxy_coin = self._config.get("proxy_coin")
+            if proxy_coin and proxy_coin != settle_ccy:
+                raise OperationalException(
+                    f"proxy_coin {proxy_coin} does not match the account's "
+                    f"USD-M settlement currency {settle_ccy}."
+                )
+            self._ft_has["proxy_coin_mapping"] = {"USD": settle_ccy}
 
 
 class Okxus(Okx):
