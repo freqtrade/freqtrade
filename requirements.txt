@@ -6,7 +6,7 @@ numexpr==2.14.2; python_version < '3.15'
 scipy==1.18.1
 # Indicator libraries
 ft-pandas-ta==0.3.16
-ta-lib==0.8.3.post1
+ta-lib==0.8.4
 technical==1.8.0
 
 ccxt==4.5.97
