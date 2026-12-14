@@ -824,10 +824,15 @@ class RPC:
         is_futures = self._config.get("trading_mode", TradingMode.SPOT) == TradingMode.FUTURES
         if coin == self._freqtrade.exchange.get_proxy_coin():
             est_stake = balance.total
-            if is_futures:
-                # in Futures, "total" includes the locked stake, and therefore all positions
-                est_stake = balance.free
             est_bot_stake = amount
+            if is_futures:
+                # in Futures, "total" includes the locked stake, and therefore all positions.
+                # Margin held by open orders is neither in "free" nor in the positions.
+                positions = self._freqtrade.wallets.get_all_positions().values()
+                collateral = sum(pos.collateral for pos in positions)
+                held_by_orders = max(balance.used - collateral, 0.0)
+                est_stake = balance.free + held_by_orders
+                est_bot_stake = amount + held_by_orders
         else:
             try:
                 rate: float | None = self._freqtrade.exchange.get_conversion_rate(
