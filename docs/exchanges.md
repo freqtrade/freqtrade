@@ -525,6 +525,8 @@ Your balance and trades will now be used from your vault - and no longer from yo
 
 The Hyperliquid API does not provide historic data beyond the single call to fetch current data, so downloading data is not possible, as the downloaded data would not constitute proper historic data.
 
+For longer backtests beyond Hyperliquid's 5,000-candle API cap, historical data can be sourced from external archives — such as [Hyperliquid's requester-pays S3 buckets](https://hyperliquid.gitbook.io/hyperliquid-docs/historical-data) or community Parquet archives like [Hydromancer Reservoir](https://hydromancer.xyz/hyperliquid-historical-data) — and converted into Freqtrade's feather/JSON format.
+
 ### HIP-3 DEXes
 
 Hyperliquid supports HIP-3 decentralized exchanges (DEXes), which are independent exchanges built on top of the Hyperliquid infrastructure.
