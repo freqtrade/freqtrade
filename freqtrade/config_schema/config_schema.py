@@ -959,7 +959,7 @@ class FtConfig(_ConfigModel):
         default=MISSING, description=f"Ignore buying after candle expiration time. {_IN_STRATEGY}"
     )
     trading_mode: Annotated[str, Choices(TRADING_MODES)] | MISSING = Field(
-        default=MISSING, description="Mode of trading (e.g., spot, margin)."
+        default=MISSING, description="Mode of trading (e.g., spot, futures)."
     )
     margin_mode: Annotated[str, Choices(MARGIN_MODES)] | MISSING = Field(
         default=MISSING, description="Margin mode for trading."
