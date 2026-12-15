@@ -42,7 +42,6 @@
           "description": "WebSocket token for API server."
         },
         "jwt_secret_key": {
-          "default": "somethingRandomSomethingRandom123",
           "description": "Secret key for JWT authentication.",
           "minLength": 32,
           "type": "string"
@@ -68,7 +67,8 @@
         "listen_ip_address",
         "listen_port",
         "username",
-        "password"
+        "password",
+        "jwt_secret_key"
       ],
       "type": "object"
     },
@@ -545,7 +545,6 @@
           "type": "boolean"
         },
         "identifier": {
-          "default": "example",
           "description": "A unique ID for the current model. Must be changed when modifying features.",
           "type": "string"
         },
@@ -646,6 +645,7 @@
         }
       },
       "required": [
+        "identifier",
         "feature_parameters",
         "data_split_parameters"
       ],

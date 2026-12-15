@@ -498,7 +498,6 @@ class FreqaiRLConfig(_ConfigModel):
 class FreqaiConfig(_ConfigModel):
     enabled: bool = Field(default=False, description="Whether freqAI is enabled.")
     identifier: str = Field(
-        default="example",
         description="A unique ID for the current model. Must be changed when modifying features.",
     )
     write_metrics_to_disk: bool = Field(default=False, description="Write metrics to disk?")
@@ -802,7 +801,6 @@ class ApiServerConfig(_ConfigModel):
         default=MISSING, description="WebSocket token for API server."
     )
     jwt_secret_key: str = Field(
-        default="somethingRandomSomethingRandom123",
         min_length=32,
         description="Secret key for JWT authentication.",
     )
