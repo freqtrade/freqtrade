@@ -1,19 +1,10 @@
 import logging
 from collections import Counter
-from copy import deepcopy
 from typing import Any
 
-from jsonschema import Draft4Validator, validators
-from jsonschema.exceptions import ValidationError, best_match
+from pydantic import MISSING, BaseModel, ValidationError
 
-from freqtrade.config_schema.config_schema import (
-    CONF_SCHEMA,
-    SCHEMA_BACKTEST_REQUIRED,
-    SCHEMA_BACKTEST_REQUIRED_FINAL,
-    SCHEMA_MINIMAL_REQUIRED,
-    SCHEMA_MINIMAL_WEBSERVER,
-    SCHEMA_TRADE_REQUIRED,
-)
+from freqtrade.config_schema.config_schema import FtConfig
 from freqtrade.configuration.deprecated_settings import process_deprecated_setting
 from freqtrade.constants import UNLIMITED_STAKE_AMOUNT
 from freqtrade.enums import RunMode, TradingMode
@@ -23,51 +14,75 @@ from freqtrade.exceptions import ConfigurationError
 logger = logging.getLogger(__name__)
 
 
-def _extend_validator(validator_class):
-    """
-    Extended validator for the Freqtrade configuration JSON Schema.
-    Currently it only handles defaults for subschemas.
-    """
-    validate_properties = validator_class.VALIDATORS["properties"]
-
-    def set_defaults(validator, properties, instance, schema):
-        for prop, subschema in properties.items():
-            if "default" in subschema:
-                instance.setdefault(prop, subschema["default"])
-
-        yield from validate_properties(validator, properties, instance, schema)
-
-    return validators.extend(validator_class, {"properties": set_defaults})
-
-
-FreqtradeValidator = _extend_validator(Draft4Validator)
-
-
 def validate_config_schema(conf: dict[str, Any], preliminary: bool = False) -> dict[str, Any]:
     """
-    Validate the configuration follow the Config Schema
+    Validate the configuration against the configuration model.
+    Missing settings that have a default value are added to the configuration (in place).
     :param conf: Config in JSON format
+    :param preliminary: Validation before the strategy is loaded -
+        settings the strategy can provide are not required yet.
     :return: Returns the config if valid, otherwise throw an exception
     """
-    conf_schema = deepcopy(CONF_SCHEMA)
-    if conf.get("runmode", RunMode.OTHER) in (RunMode.DRY_RUN, RunMode.LIVE):
-        conf_schema["required"] = SCHEMA_TRADE_REQUIRED
-    elif conf.get("runmode", RunMode.OTHER) in (RunMode.BACKTEST, RunMode.HYPEROPT):
-        if preliminary:
-            conf_schema["required"] = SCHEMA_BACKTEST_REQUIRED
-        else:
-            conf_schema["required"] = SCHEMA_BACKTEST_REQUIRED_FINAL
-    elif conf.get("runmode", RunMode.OTHER) == RunMode.WEBSERVER:
-        conf_schema["required"] = SCHEMA_MINIMAL_WEBSERVER
-    else:
-        conf_schema["required"] = SCHEMA_MINIMAL_REQUIRED
     try:
-        FreqtradeValidator(conf_schema).validate(conf)
-        return conf
+        validated = FtConfig.model_validate(conf, context={"preliminary": preliminary})
     except ValidationError as e:
-        logger.critical(f"Invalid configuration. Reason: {e}")
-        result = best_match(FreqtradeValidator(conf_schema).iter_errors(conf))
-        raise ConfigurationError(result.message)
+        reason = _format_validation_error(e, conf)
+        logger.critical(f"Invalid configuration. Reason: {reason}")
+        raise ConfigurationError(reason) from None
+    _apply_defaults(conf, validated)
+    return conf
+
+
+def _apply_defaults(target: Any, validated: Any) -> None:
+    """
+    Add defaults from the validated model to the configuration.
+    Values present in the configuration are left untouched.
+    """
+    if isinstance(validated, BaseModel) and isinstance(target, dict):
+        for name in type(validated).model_fields:
+            value = getattr(validated, name)
+            if value is MISSING:
+                continue
+            if name in target:
+                _apply_defaults(target[name], value)
+            else:
+                target[name] = value.model_dump() if isinstance(value, BaseModel) else value
+    elif isinstance(validated, list) and isinstance(target, list):
+        for target_item, validated_item in zip(target, validated, strict=False):
+            _apply_defaults(target_item, validated_item)
+    elif isinstance(validated, dict) and isinstance(target, dict):
+        for key, value in validated.items():
+            if key in target:
+                _apply_defaults(target[key], value)
+
+
+def _format_validation_error(error: ValidationError, conf: dict[str, Any]) -> str:
+    """
+    Format validation errors as "path: message", one line per failing setting.
+    Locations from pydantic also contain union members (e.g. "float") - only the parts
+    that exist in the configuration are kept, so the path matches the configuration.
+    """
+    messages: dict[str, list[str]] = {}
+    for err in error.errors():
+        node: Any = conf
+        path = ""
+        for loc in err["loc"]:
+            if isinstance(node, dict) and loc in node:
+                path += f".{loc}" if path else str(loc)
+            elif isinstance(node, list) and isinstance(loc, int) and loc < len(node):
+                path += f"[{loc}]"
+            elif err["type"] == "missing" and loc == err["loc"][-1]:
+                # Missing keys are not part of the configuration
+                path += f".{loc}" if path else str(loc)
+                continue
+            else:
+                continue
+            node = node[loc]
+        messages.setdefault(path, []).append(err["msg"])
+    return "\n".join(
+        f"{path}: {' or '.join(msgs)}" if path else " or ".join(msgs)
+        for path, msgs in messages.items()
+    )
 
 
 def validate_config_consistency(conf: dict[str, Any], *, preliminary: bool = False) -> None:
