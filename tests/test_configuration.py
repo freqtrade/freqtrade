@@ -1022,6 +1022,7 @@ def test__validate_freqai_include_timeframes(default_conf, caplog) -> None:
         {
             "freqai": {
                 "enabled": True,
+                "identifier": "test-identifier",
                 "feature_parameters": {
                     "include_timeframes": ["1m", "5m"],
                     "include_corr_pairlist": [],
