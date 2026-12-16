@@ -1,8 +1,7 @@
 """Script to extract the configuration json schema from config_schema.py file."""
 
+import json
 from pathlib import Path
-
-import rapidjson
 
 
 def extract_config_json_schema():
@@ -23,7 +22,7 @@ def extract_config_json_schema():
 
     schema_filename = Path(__file__).parent / "schema.json"
     with schema_filename.open("w") as f:
-        rapidjson.dump(get_config_json_schema(), f, indent=2)
+        json.dump(get_config_json_schema(), f, indent=2)
 
 
 if __name__ == "__main__":
