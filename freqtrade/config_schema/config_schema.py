@@ -71,6 +71,12 @@ class Choices:
 
 
 def _unique_items(value: list[Any]) -> list[Any]:
+    try:
+        if len(set(value)) == len(value):
+            return value
+    except TypeError:
+        # Unhashable items - fall through to the pairwise check
+        pass
     for idx, item in enumerate(value):
         if item in value[idx + 1 :]:
             raise ValueError(f"{item!r} is not unique - items must be unique.")
