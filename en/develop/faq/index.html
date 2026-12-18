@@ -1925,6 +1925,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#does-freqtrade-support-token-splits-redenominations-or-contract-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does freqtrade support token splits, redenominations or contract changes?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#i-want-to-reset-the-bots-database" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2461,6 +2472,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#does-freqtrade-support-token-splits-redenominations-or-contract-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does freqtrade support token splits, redenominations or contract changes?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#i-want-to-reset-the-bots-database" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2748,6 +2770,13 @@ On low volume pairs, this is a rather common occurrence.</p>
 <p>This message is a warning that the candles had a price jump of &gt; 30%.
 This might be a sign that the pair stopped trading, and some token exchange took place (e.g. COCOS in 2021 - where price jumped from 0.0000154 to 0.01621).
 This message is often accompanied by <a href="#im-getting-missing-data-fillup-messages-in-the-log">"Missing data fillup"</a> - as trading on such pairs is often stopped for some time.</p>
+<h3 id="does-freqtrade-support-token-splits-redenominations-or-contract-changes">Does freqtrade support token splits, redenominations or contract changes?<a class="headerlink" href="#does-freqtrade-support-token-splits-redenominations-or-contract-changes" title="Permanent link">&para;</a></h3>
+<p>No. Freqtrade does not detect or handle splits, reverse splits, token swaps/redenominations or contract unit changes performed by the exchange.
+If such an event happens while a trade is open, the trade keeps its original pair, amount and open rate - while the exchange (and its prices) now use the new units.
+This may lead to wrong profit calculations - and in live mode, to exit orders with the wrong amount (or failing exit orders).</p>
+<p>In dry-run mode, the bot also does not know that the market was suspended - so simulated orders may fill during the period where the exchange did not allow trading.</p>
+<p>Exchanges usually announce such events in advance. We recommend to close affected trades before the event (e.g. using <code>/forceexit &lt;tradeid&gt;</code>), and to exclude the pair from trading until the event has completed (e.g. via blacklist).
+If a trade was already affected, you'll have to correct it manually - for example by deleting the trade (<code>/delete &lt;tradeid&gt;</code> or via FreqUI) and handling the position on the exchange directly.</p>
 <h3 id="i-want-to-reset-the-bots-database">I want to reset the bot's database<a class="headerlink" href="#i-want-to-reset-the-bots-database" title="Permanent link">&para;</a></h3>
 <p>To reset the bot's database, you can either delete the database (by default <code>tradesv3.sqlite</code> or <code>tradesv3.dryrun.sqlite</code>), or use a different database url via <code>--db-url</code> (e.g. <code>sqlite:///mynewdatabase.sqlite</code>).</p>
 <h3 id="im-getting-outdated-history-for-pair-xxx-in-the-log">I'm getting "Outdated history for pair xxx" in the log<a class="headerlink" href="#im-getting-outdated-history-for-pair-xxx-in-the-log" title="Permanent link">&para;</a></h3>
