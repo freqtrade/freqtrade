@@ -3086,9 +3086,9 @@ class Exchange(LoggingMixin):
 
         # Get candles from cache
         candles = {
-            c: self._expiring_candle_cache[(c[1], lookback_period)].get(c, None)
+            c: v
             for c in pairs
-            if c in self._expiring_candle_cache[(c[1], lookback_period)]
+            if (v := self._expiring_candle_cache[(c[1], lookback_period)].get(c)) is not None
         }
         pairs_to_download = [p for p in pairs if p not in candles]
         for timeframe in timeframes:
