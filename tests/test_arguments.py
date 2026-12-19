@@ -53,6 +53,11 @@ def test_arguments_match_available_cli_options(monkeypatch):
     assert parsed_options == set(AVAILABLE_CLI_OPTIONS)
 
 
+@pytest.fixture(autouse=True)
+def hide_local_config() -> None:
+    """Disable the global fixture - these tests cover the default config lookup itself."""
+
+
 # Parse common command-line-arguments. Used for all tools
 def test_parse_args_none() -> None:
     arguments = Arguments(["trade"])

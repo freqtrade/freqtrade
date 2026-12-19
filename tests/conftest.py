@@ -529,6 +529,15 @@ def user_dir(mocker, tmp_path) -> Path:
     return user_dir
 
 
+@pytest.fixture(autouse=True)
+def hide_local_config(mocker) -> None:
+    """
+    Hide a local user_data/config.json or ./config.json from the default config lookup.
+    Otherwise, an existing user config leaks into tests.
+    """
+    mocker.patch("freqtrade.commands.arguments.Arguments._find_default_config", return_value=None)
+
+
 @pytest.fixture()
 def keep_log_config_loggers(mocker):
     # Mock the _handle_existing_loggers function to prevent it from disabling all loggers.

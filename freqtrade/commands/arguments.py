@@ -323,6 +323,21 @@ class Arguments:
 
         return vars(self._parsed_arg)
 
+    @staticmethod
+    def _find_default_config(user_dir: str) -> str | None:
+        """
+        Locate the default configuration file.
+        Prefers "<user_dir>/config.json" over "./config.json".
+        :param user_dir: user data directory to search first
+        :return: Path of the first existing config file, or None if neither exists
+        """
+        cfgfile = Path(user_dir) / DEFAULT_CONFIG
+        if cfgfile.is_file():
+            return str(cfgfile)
+        if (Path.cwd() / DEFAULT_CONFIG).is_file():
+            return DEFAULT_CONFIG
+        return None
+
     def _parse_args(self) -> Namespace:
         """Parses given arguments and returns an argparse Namespace instance."""
         parsed_arg = self.parser.parse_args(self.args)
@@ -336,17 +351,12 @@ class Arguments:
             else:
                 # Default case
                 user_dir = "user_data"
-                # Try loading from "user_data/config.json"
-            cfgfile = Path(user_dir) / DEFAULT_CONFIG
-            if cfgfile.is_file():
-                parsed_arg.config = [str(cfgfile)]
-            else:
-                # Else use "config.json".
-                cfgfile = Path.cwd() / DEFAULT_CONFIG
-                conf_optional = "command" in parsed_arg and parsed_arg.command in NO_CONF_REQUIRED
-                if cfgfile.is_file() or not conf_optional:
-                    # Only inject config if the file exists, or if the config is required
-                    parsed_arg.config = [DEFAULT_CONFIG]
+            conf_optional = "command" in parsed_arg and parsed_arg.command in NO_CONF_REQUIRED
+            if cfgfile := self._find_default_config(user_dir):
+                parsed_arg.config = [cfgfile]
+            elif not conf_optional:
+                # Inject the default config if it's required, even if it does not exist.
+                parsed_arg.config = [DEFAULT_CONFIG]
 
         return parsed_arg
 
