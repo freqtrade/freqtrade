@@ -2152,6 +2152,41 @@ def test_range_volatility_filter_lookback_timeframe(
     assert all(p[1] == "1h" for p in refresh_mock.call_args_list[0][0][0])
 
 
+@pytest.mark.parametrize(
+    "pairlistconfig",
+    [
+        {"method": "RangeStabilityFilter", "lookback_days": 2, "min_rate_of_change": 0},
+        {"method": "VolatilityFilter", "lookback_days": 2, "min_volatility": 0},
+    ],
+)
+def test_range_volatility_filter_cache_expires_during_download(
+    mocker, markets, default_conf, tickers, ohlcv_history, pairlistconfig
+):
+    default_conf["pairlists"] = [{"method": "StaticPairList"}, pairlistconfig]
+    mocker.patch.multiple(
+        EXMS,
+        markets=PropertyMock(return_value=markets),
+        exchange_has=MagicMock(return_value=True),
+        get_tickers=tickers,
+    )
+    freqtrade = get_patched_freqtradebot(mocker, default_conf)
+    pairlist_handler = freqtrade.pairlists._pairlist_handlers[1]
+    pairs = ["ETH/BTC", "LTC/BTC", "XRP/BTC"]
+
+    def refresh(needed_pairs, *, lookback_period):
+        # Cached entries expire while the candles for the remaining pairs are downloaded
+        pairlist_handler._pair_cache.clear()
+        return {p: ohlcv_history for p in needed_pairs}
+
+    refresh_mock = mocker.patch.object(
+        freqtrade.exchange, "refresh_ohlcv_with_cache", side_effect=refresh
+    )
+    assert pairlist_handler.filter_pairlist(pairs[:2], {}) == pairs[:2]
+
+    assert pairlist_handler.filter_pairlist(pairs, {}) == pairs
+    assert [p[0] for p in refresh_mock.call_args_list[-1][0][0]] == ["XRP/BTC"]
+
+
 def test_spreadfilter_invalid_data(mocker, default_conf, markets, tickers, caplog):
     default_conf["pairlists"] = [
         {"method": "VolumePairList", "number_assets": 10},
