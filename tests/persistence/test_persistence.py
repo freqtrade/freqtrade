@@ -1905,6 +1905,48 @@ def test_get_total_closed_profit(fee, use_db, is_short, result):
 
 
 @pytest.mark.usefixtures("init_persistence")
+def test_get_total_closed_profit_backtest(fee):
+    Trade.use_db = False
+    try:
+        Trade.reset_trades()
+        assert Trade.get_total_closed_profit() == 0
+
+        # Trades closed during the backtest
+        for i, profit in enumerate([0.1, -0.3, 0.2, 1.7, -0.05], start=1):
+            trade = LocalTrade(
+                id=i,
+                pair="ETH/BTC",
+                stake_amount=0.001,
+                amount=1,
+                open_date=dt_now() - timedelta(hours=1),
+                fee_open=fee.return_value,
+                fee_close=fee.return_value,
+                exchange="binance",
+                open_rate=1,
+                is_open=True,
+            )
+            LocalTrade.add_bt_trade(trade)
+            trade.close_profit_abs = profit
+            trade.is_open = False
+            LocalTrade.close_bt_trade(trade)
+            expected = sum(t.close_profit_abs for t in Trade.bt_trades)
+            assert pytest.approx(Trade.get_total_closed_profit()) == expected
+        assert pytest.approx(Trade.get_total_closed_profit()) == 1.65
+
+        # Closed trades added directly
+        create_mock_trades(fee, use_db=False)
+        expected = sum(t.close_profit_abs for t in Trade.bt_trades)
+        assert pytest.approx(Trade.get_total_closed_profit()) == expected
+        assert pytest.approx(expected) != 1.65
+
+        # A new backtest starts from 0
+        Trade.reset_trades()
+        assert Trade.get_total_closed_profit() == 0
+    finally:
+        Trade.use_db = True
+
+
+@pytest.mark.usefixtures("init_persistence")
 @pytest.mark.parametrize("is_short", [True, False])
 @pytest.mark.parametrize("use_db", [True, False])
 def test_get_trades_proxy(fee, use_db, is_short):
