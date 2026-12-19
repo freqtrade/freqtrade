@@ -87,10 +87,10 @@ class VolatilityFilter(IPairList):
         :param tickers: Tickers (from exchange.get_tickers). May be cached.
         :return: new allowlist
         """
+        # Read the cache once - entries may expire while candles are downloaded.
+        cached = {p: v for p in pairlist if (v := self._pair_cache.get(p)) is not None}
         needed_pairs: ListPairsWithTimeframes = [
-            (p, self._lookback_timeframe, self._def_candletype)
-            for p in pairlist
-            if p not in self._pair_cache
+            (p, self._lookback_timeframe, self._def_candletype) for p in pairlist if p not in cached
         ]
 
         candles = self._exchange.refresh_ohlcv_with_cache(
@@ -100,9 +100,10 @@ class VolatilityFilter(IPairList):
         resulting_pairlist: list[str] = []
         volatilitys: dict[str, float] = {}
         for p in pairlist:
-            pair_candles = candles.get((p, self._lookback_timeframe, self._def_candletype), None)
-
-            volatility_avg = self._calculate_volatility(p, pair_candles)
+            volatility_avg = cached.get(p)
+            if volatility_avg is None:
+                pair_candles = candles.get((p, self._lookback_timeframe, self._def_candletype))
+                volatility_avg = self._calculate_volatility(p, pair_candles)
 
             if volatility_avg is not None:
                 if self._validate_pair_loc(p, volatility_avg):
@@ -122,10 +123,6 @@ class VolatilityFilter(IPairList):
         return resulting_pairlist
 
     def _calculate_volatility(self, pair: str, pair_candles: DataFrame) -> float | None:
-        # Check symbol in cache
-        if (volatility_avg := self._pair_cache.get(pair, None)) is not None:
-            return volatility_avg
-
         if pair_candles is not None and not pair_candles.empty:
             returns = np.log(pair_candles["close"].shift(1) / pair_candles["close"])
             returns = returns.fillna(0)
