@@ -2338,12 +2338,12 @@ def test_pairlistmanager_no_pairlist(mocker, whitelist_conf):
 
     whitelist_conf["pairlists"] = []
 
-    with pytest.raises(OperationalException, match=r"\[\] should be non-empty"):
+    with pytest.raises(OperationalException, match=r"pairlists: List should have at least 1 item"):
         get_patched_freqtradebot(mocker, whitelist_conf)
 
     del whitelist_conf["pairlists"]
 
-    with pytest.raises(OperationalException, match=r"'pairlists' is a required property"):
+    with pytest.raises(OperationalException, match=r"Missing required setting\(s\): pairlists"):
         get_patched_freqtradebot(mocker, whitelist_conf)
 
 

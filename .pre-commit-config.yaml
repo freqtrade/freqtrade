@@ -11,7 +11,7 @@ repos:
         entry: "python build_helpers/extract_config_json_schema.py"
         language: python
         pass_filenames: false
-        additional_dependencies: ["python-rapidjson", "jsonschema"]
+        additional_dependencies: ["pydantic"]
 
 
   - repo: https://github.com/pre-commit/mirrors-mypy

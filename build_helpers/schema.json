@@ -1,624 +1,85 @@
 {
-  "type": "object",
-  "properties": {
-    "max_open_trades": {
-      "description": "Maximum number of open trades. -1 for unlimited.",
-      "type": [
-        "integer",
-        "number"
-      ],
-      "minimum": -1
-    },
-    "timeframe": {
-      "description": "The timeframe to use (e.g `1m`, `5m`, `15m`, `30m`, `1h` ...). \nUsually specified in the strategy and missing in the configuration.",
-      "type": "string"
-    },
-    "proxy_coin": {
-      "description": "Proxy coin - must be used for specific futures modes (e.g. BNFCR)",
-      "type": "string"
-    },
-    "stake_currency": {
-      "description": "Currency used for staking.",
-      "type": "string"
-    },
-    "stake_amount": {
-      "description": "Amount to stake per trade.",
-      "type": [
-        "number",
-        "string"
-      ],
-      "minimum": 0.0001,
-      "pattern": "unlimited"
-    },
-    "tradable_balance_ratio": {
-      "description": "Ratio of balance that is tradable.",
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 1,
-      "default": 0.99
-    },
-    "available_capital": {
-      "description": "Total capital available for trading.",
-      "type": "number",
-      "minimum": 0
-    },
-    "amend_last_stake_amount": {
-      "description": "Whether to amend the last stake amount.",
-      "type": "boolean",
-      "default": false
-    },
-    "last_stake_amount_min_ratio": {
-      "description": "Minimum ratio for the last stake amount.",
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 1.0,
-      "default": 0.5
-    },
-    "fiat_display_currency": {
-      "description": "Fiat currency for display purposes.",
-      "type": "string",
-      "enum": [
-        "AUD",
-        "BRL",
-        "CAD",
-        "CHF",
-        "CLP",
-        "CNY",
-        "CZK",
-        "DKK",
-        "EUR",
-        "GBP",
-        "HKD",
-        "HUF",
-        "IDR",
-        "ILS",
-        "INR",
-        "JPY",
-        "KRW",
-        "MXN",
-        "MYR",
-        "NOK",
-        "NZD",
-        "PHP",
-        "PKR",
-        "PLN",
-        "RUB",
-        "UAH",
-        "SEK",
-        "SGD",
-        "THB",
-        "TRY",
-        "TWD",
-        "ZAR",
-        "USD",
-        "BTC",
-        "ETH",
-        "XRP",
-        "LTC",
-        "BCH",
-        "BNB",
-        ""
-      ]
-    },
-    "dry_run": {
-      "description": "Enable or disable dry run mode.",
-      "type": "boolean"
-    },
-    "dry_run_wallet": {
-      "description": "Initial wallet balance for dry run mode.",
-      "type": [
-        "number",
-        "object"
-      ],
-      "default": 1000,
-      "patternProperties": {
-        "^[a-zA-Z0-9]+$": {
-          "type": "number"
-        }
-      },
-      "additionalProperties": false
-    },
-    "cancel_open_orders_on_exit": {
-      "description": "Cancel open orders when exiting.",
-      "type": "boolean",
-      "default": false
-    },
-    "process_only_new_candles": {
-      "description": "Process only new candles.",
-      "type": "boolean"
-    },
-    "minimal_roi": {
-      "description": "Minimum return on investment. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "object",
-      "patternProperties": {
-        "^[0-9.]+$": {
-          "type": "number"
-        }
-      }
-    },
-    "amount_reserve_percent": {
-      "description": "Percentage of amount to reserve.",
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 0.5
-    },
-    "stoploss": {
-      "description": "Value (as ratio) to use as Stoploss value. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "number",
-      "maximum": 0,
-      "exclusiveMaximum": true
-    },
-    "trailing_stop": {
-      "description": "Enable or disable trailing stop. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "boolean"
-    },
-    "trailing_stop_positive": {
-      "description": "Positive offset for trailing stop. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
-    "trailing_stop_positive_offset": {
-      "description": "Offset for trailing stop to activate. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
-    "trailing_only_offset_is_reached": {
-      "description": "Use trailing stop only when offset is reached. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "boolean"
-    },
-    "use_exit_signal": {
-      "description": "Use exit signal for trades. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "boolean"
-    },
-    "exit_profit_only": {
-      "description": "Exit only when in profit. Exit signals are ignored as long as profit is < exit_profit_offset. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "boolean"
-    },
-    "exit_profit_offset": {
-      "description": "Offset for profit exit. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "number"
-    },
-    "recursive_strategy_search": {
-      "description": "Enable recursive strategy search.",
-      "type": "boolean"
-    },
-    "strategy": {
-      "description": "Strategy class name (must be available in the user directory under strategies). Additional search paths can be added via strategy_path.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "strategy_path": {
-      "description": "Additional lookup path for strategy classes.",
-      "type": "string"
-    },
-    "user_data_dir": {
-      "description": "Path to the user data directory."
-    },
-    "datadir": {
-      "description": "Path to the data directory."
-    },
-    "fee": {
-      "description": "Trading fee percentage. Can help to simulate slippage in backtesting",
-      "type": "number",
-      "minimum": 0,
-      "maximum": 0.1
-    },
-    "ignore_roi_if_entry_signal": {
-      "description": "Ignore ROI if entry signal is present. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "boolean"
-    },
-    "ignore_buying_expired_candle_after": {
-      "description": "Ignore buying after candle expiration time. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "number"
-    },
-    "trading_mode": {
-      "description": "Mode of trading (e.g., spot, margin).",
-      "type": "string",
-      "enum": [
-        "spot",
-        "margin",
-        "futures"
-      ]
-    },
-    "margin_mode": {
-      "description": "Margin mode for trading.",
-      "type": "string",
-      "enum": [
-        "cross",
-        "isolated",
-        ""
-      ]
-    },
-    "reduce_df_footprint": {
-      "description": "Reduce DataFrame footprint by casting columns to float32/int32.",
-      "type": "boolean",
-      "default": false
-    },
-    "minimum_trade_amount": {
-      "description": "Minimum amount for a trade - only used for lookahead-analysis",
-      "type": "number",
-      "default": 10
-    },
-    "targeted_trade_amount": {
-      "description": "Targeted trade amount for lookahead analysis.",
-      "type": "number",
-      "default": 20
-    },
-    "lookahead_analysis_exportfilename": {
-      "description": "csv Filename for lookahead analysis export.",
-      "type": "string"
-    },
-    "startup_candle": {
-      "description": "Startup candle configuration.",
-      "type": "array",
-      "uniqueItems": true,
-      "default": [
-        199,
-        399,
-        499,
-        999,
-        1999
-      ]
-    },
-    "liquidation_buffer": {
-      "description": "Buffer ratio for liquidation.",
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 0.99,
-      "default": 0.05
-    },
-    "liquidation_warn_ratio": {
-      "description": "Notify when the distance to a position's liquidation stop falls below this fraction of the price move that would use up its margin - with the default of 0.2, once the stop is less than 2% away at 10x leverage. Set to 0 to disable.",
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 0.99,
-      "default": 0.2
-    },
-    "backtest_breakdown": {
-      "description": "Breakdown configuration for backtesting.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "enum": [
-          "day",
-          "week",
-          "month",
-          "year",
-          "weekday"
-        ]
-      }
-    },
-    "backtest_cache": {
-      "description": "Load a cached backtest result no older than specified age.",
-      "type": "string",
-      "enum": [
-        "none",
-        "day",
-        "week",
-        "month"
-      ]
-    },
-    "skip_wallet_history_migration": {
-      "description": "Disable wallet history migration.",
-      "type": "boolean"
-    },
-    "hyperopt_path": {
-      "description": "Specify additional lookup path for Hyperopt Loss functions.",
-      "type": "string"
-    },
-    "epochs": {
-      "description": "Number of training epochs for Hyperopt.",
-      "type": "integer",
-      "minimum": 1
-    },
-    "early_stop": {
-      "description": "Early stop hyperopt if no improvement after <epochs>. Set to 0 to disable.",
-      "type": "integer",
-      "minimum": 0
-    },
-    "spaces": {
-      "description": "Hyperopt parameter spaces to optimize. Default is the default set andincludes all spaces except for 'trailing', 'protection', and 'trades'.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "default": [
-        "default"
-      ]
-    },
-    "analyze_per_epoch": {
-      "description": "Perform analysis after each epoch in Hyperopt.",
-      "type": "boolean"
-    },
-    "print_all": {
-      "description": "Print all hyperopt trials, not just the best ones.",
-      "type": "boolean",
-      "default": false
-    },
-    "hyperopt_jobs": {
-      "description": "The number of concurrently running jobs for hyperoptimization (hyperopt worker processes). If -1 (default), all CPUs are used, for -2, all CPUs but one are used, etc. If 1 is given, no parallel computing is used.",
-      "type": "integer",
-      "default": -1
-    },
-    "hyperopt_random_state": {
-      "description": "Random state for hyperopt trials.",
-      "type": "integer",
-      "minimum": 0
-    },
-    "hyperopt_min_trades": {
-      "description": "Minimum number of trades per epoch for hyperopt.",
-      "type": "integer",
-      "minimum": 0
-    },
-    "hyperopt_loss": {
-      "description": "The class name of the hyperopt loss function class (IHyperOptLoss). Different functions can generate completely different results, since the target for optimization is different. Built-in Hyperopt-loss-functions are: ShortTradeDurHyperOptLoss, OnlyProfitHyperOptLoss, SharpeHyperOptLoss, SharpeHyperOptLossDaily, SortinoHyperOptLoss, SortinoHyperOptLossDaily, CalmarHyperOptLoss, MaxDrawDownHyperOptLoss, MaxDrawDownRelativeHyperOptLoss, MaxDrawDownPerPairHyperOptLoss, ProfitDrawDownHyperOptLoss, MultiMetricHyperOptLoss",
-      "type": "string"
-    },
-    "bot_name": {
-      "description": "Name of the trading bot. Passed via API to a client.",
-      "type": "string"
-    },
-    "unfilledtimeout": {
-      "description": "Timeout configuration for unfilled orders. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "object",
+  "$defs": {
+    "ApiServerConfig": {
+      "additionalProperties": true,
+      "description": "API server settings.",
       "properties": {
-        "entry": {
-          "description": "Timeout for entry orders in unit.",
-          "type": "number",
-          "minimum": 1
-        },
-        "exit": {
-          "description": "Timeout for exit orders in unit.",
-          "type": "number",
-          "minimum": 1
-        },
-        "exit_timeout_count": {
-          "description": "Number of times to retry exit orders before giving up.",
-          "type": "number",
-          "minimum": 0,
-          "default": 0
-        },
-        "unit": {
-          "description": "Unit of time for the timeout (e.g., seconds, minutes).",
-          "type": "string",
-          "enum": [
-            "minutes",
-            "seconds"
-          ],
-          "default": "minutes"
-        }
-      }
-    },
-    "entry_pricing": {
-      "description": "Configuration for entry pricing.",
-      "type": "object",
-      "properties": {
-        "price_last_balance": {
-          "description": "Balance ratio for the last price.",
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "exclusiveMaximum": false
-        },
-        "price_side": {
-          "description": "Side of the price to use (e.g., bid, ask, same).",
-          "type": "string",
-          "enum": [
-            "ask",
-            "bid",
-            "same",
-            "other"
-          ],
-          "default": "same"
-        },
-        "use_order_book": {
-          "description": "Whether to use the order book for pricing.",
+        "enabled": {
+          "description": "Whether the API server is enabled.",
           "type": "boolean"
         },
-        "order_book_top": {
-          "description": "Top N levels of the order book to consider.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 50
+        "listen_ip_address": {
+          "description": "IP address the API server listens on.",
+          "format": "ipv4",
+          "type": "string"
         },
-        "check_depth_of_market": {
-          "description": "Configuration for checking the depth of the market.",
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "description": "Enable or disable depth of market check.",
-              "type": "boolean"
+        "listen_port": {
+          "description": "Port the API server listens on.",
+          "maximum": 65535,
+          "minimum": 1024,
+          "type": "integer"
+        },
+        "username": {
+          "description": "Username for API server authentication.",
+          "type": "string"
+        },
+        "password": {
+          "description": "Password for API server authentication.",
+          "type": "string"
+        },
+        "ws_token": {
+          "anyOf": [
+            {
+              "type": "string"
             },
-            "bids_to_ask_delta": {
-              "description": "Delta between bids and asks to consider.",
-              "type": "number",
-              "minimum": 0
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
-          }
-        }
-      },
-      "required": [
-        "price_side"
-      ]
-    },
-    "exit_pricing": {
-      "description": "Configuration for exit pricing.",
-      "type": "object",
-      "properties": {
-        "price_side": {
-          "description": "Side of the price to use (e.g., bid, ask, same).",
-          "type": "string",
-          "enum": [
-            "ask",
-            "bid",
-            "same",
-            "other"
           ],
-          "default": "same"
+          "description": "WebSocket token for API server."
         },
-        "price_last_balance": {
-          "description": "Balance ratio for the last price.",
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "exclusiveMaximum": false
+        "jwt_secret_key": {
+          "description": "Secret key for JWT authentication.",
+          "minLength": 32,
+          "type": "string"
         },
-        "use_order_book": {
-          "description": "Whether to use the order book for pricing.",
-          "type": "boolean"
+        "CORS_origins": {
+          "description": "List of allowed CORS origins.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
-        "order_book_top": {
-          "description": "Top N levels of the order book to consider.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 50
-        }
-      },
-      "required": [
-        "price_side"
-      ]
-    },
-    "custom_price_max_distance_ratio": {
-      "description": "Maximum distance ratio between current and custom entry or exit price.",
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 1,
-      "default": 0.02
-    },
-    "order_types": {
-      "description": "Configuration of order types. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "object",
-      "properties": {
-        "entry": {
-          "description": "Order type for entry (e.g., limit, market).",
-          "type": "string",
+        "verbosity": {
+          "description": "Logging verbosity level.",
           "enum": [
-            "limit",
-            "market"
-          ]
-        },
-        "exit": {
-          "description": "Order type for exit (e.g., limit, market).",
-          "type": "string",
-          "enum": [
-            "limit",
-            "market"
-          ]
-        },
-        "force_exit": {
-          "description": "Order type for forced exit (e.g., limit, market).",
-          "type": "string",
-          "enum": [
-            "limit",
-            "market"
-          ]
-        },
-        "force_entry": {
-          "description": "Order type for forced entry (e.g., limit, market).",
-          "type": "string",
-          "enum": [
-            "limit",
-            "market"
-          ]
-        },
-        "emergency_exit": {
-          "description": "Order type for emergency exit (e.g., limit, market).",
-          "type": "string",
-          "enum": [
-            "limit",
-            "market"
+            "error",
+            "info"
           ],
-          "default": "market"
-        },
-        "stoploss": {
-          "description": "Order type for stop loss (e.g., limit, market).",
-          "type": "string",
-          "enum": [
-            "limit",
-            "market"
-          ]
-        },
-        "stoploss_on_exchange": {
-          "description": "Whether to place stop loss on the exchange.",
-          "type": "boolean"
-        },
-        "stoploss_price_type": {
-          "description": "Price type for stop loss (e.g., last, mark, index).",
-          "type": "string",
-          "enum": [
-            "last",
-            "mark",
-            "index"
-          ]
-        },
-        "stoploss_on_exchange_interval": {
-          "description": "Interval for stop loss on exchange in seconds.",
-          "type": "number"
-        },
-        "stoploss_on_exchange_limit_ratio": {
-          "description": "Limit ratio for stop loss on exchange.",
-          "type": "number",
-          "minimum": 0.0,
-          "maximum": 1.0
+          "type": "string"
         }
       },
       "required": [
-        "entry",
-        "exit",
-        "stoploss",
-        "stoploss_on_exchange"
-      ]
+        "enabled",
+        "listen_ip_address",
+        "listen_port",
+        "username",
+        "password",
+        "jwt_secret_key"
+      ],
+      "type": "object"
     },
-    "order_time_in_force": {
-      "description": "Time in force configuration for orders. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "object",
-      "properties": {
-        "entry": {
-          "description": "Time in force for entry orders.",
-          "type": "string",
-          "enum": [
-            "GTC",
-            "FOK",
-            "IOC",
-            "PO",
-            "gtc",
-            "fok",
-            "ioc",
-            "po"
-          ]
-        },
-        "exit": {
-          "description": "Time in force for exit orders.",
-          "type": "string",
-          "enum": [
-            "GTC",
-            "FOK",
-            "IOC",
-            "PO",
-            "gtc",
-            "fok",
-            "ioc",
-            "po"
-          ]
-        }
-      },
-      "required": [
-        "entry",
-        "exit"
-      ]
-    },
-    "coingecko": {
+    "CoingeckoConfig": {
+      "additionalProperties": true,
       "description": "Configuration for CoinGecko API.",
-      "type": "object",
       "properties": {
         "is_demo": {
+          "default": true,
           "description": "Whether to use CoinGecko in demo mode.",
-          "type": "boolean",
-          "default": true
+          "type": "boolean"
         },
         "api_key": {
           "description": "API key for accessing CoinGecko.",
@@ -626,387 +87,29 @@
         }
       },
       "required": [
-        "is_demo",
         "api_key"
-      ]
+      ],
+      "type": "object"
     },
-    "exchange": {
-      "description": "Exchange configuration.",
-      "$ref": "#/definitions/exchange"
-    },
-    "informative_exchanges": {
-      "description": "Optional settings for exchanges used via `@informative(..., exchange=...)`, keyed by exchange name. Informative exchanges are read-only and never use credentials. Only needed to override defaults.",
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "trading_mode": {
-            "description": "Trading mode for this exchange. Defaults to the bot's trading mode.",
-            "type": "string",
-            "enum": [
-              "spot",
-              "margin",
-              "futures"
-            ]
-          },
-          "ccxt_config": {
-            "$ref": "#/definitions/exchange/properties/ccxt_config"
-          },
-          "ccxt_async_config": {
-            "$ref": "#/definitions/exchange/properties/ccxt_async_config"
-          },
-          "ccxt_sync_config": {
-            "$ref": "#/definitions/exchange/properties/ccxt_sync_config"
-          },
-          "enable_ws": {
-            "$ref": "#/definitions/exchange/properties/enable_ws"
-          },
-          "markets_refresh_interval": {
-            "$ref": "#/definitions/exchange/properties/markets_refresh_interval"
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    "log_config": {
-      "description": "Logging configuration.",
-      "$ref": "#/definitions/logging"
-    },
-    "freqaimodel": {
-      "description": "FreqAI model class name (must be available in the user directory under freqaimodels). Additional search paths can be added via freqaimodel_path.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "freqaimodel_path": {
-      "description": "Additional lookup path for FreqAI model classes.",
-      "type": "string"
-    },
-    "freqai": {
-      "description": "FreqAI configuration.",
-      "$ref": "#/definitions/freqai"
-    },
-    "external_message_consumer": {
-      "description": "Configuration for external message consumer.",
-      "$ref": "#/definitions/external_message_consumer"
-    },
-    "experimental": {
-      "description": "Experimental configuration.",
-      "type": "object",
-      "properties": {
-        "block_bad_exchanges": {
-          "type": "boolean"
-        }
-      }
-    },
-    "pairlists": {
-      "description": "Configuration for pairlists.",
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "object",
-        "properties": {
-          "method": {
-            "description": "Method used for generating the pairlist.",
-            "type": "string",
-            "enum": [
-              "StaticPairList",
-              "VolumePairList",
-              "PercentChangePairList",
-              "ProducerPairList",
-              "RemotePairList",
-              "MarketCapPairList",
-              "CrossMarketPairList",
-              "AgeFilter",
-              "DelistFilter",
-              "FullTradesFilter",
-              "OffsetFilter",
-              "PairInformationFilter",
-              "PerformanceFilter",
-              "PrecisionFilter",
-              "PriceFilter",
-              "RangeStabilityFilter",
-              "ShuffleFilter",
-              "SpreadFilter",
-              "VolatilityFilter"
-            ]
-          }
-        },
-        "required": [
-          "method"
-        ]
-      }
-    },
-    "telegram": {
-      "description": "Telegram settings.",
-      "type": "object",
+    "DepthOfMarketConfig": {
+      "additionalProperties": true,
+      "description": "Configuration for checking the depth of the market.",
       "properties": {
         "enabled": {
-          "description": "Enable Telegram notifications.",
+          "description": "Enable or disable depth of market check.",
           "type": "boolean"
         },
-        "token": {
-          "description": "Telegram bot token.",
-          "type": "string"
-        },
-        "chat_id": {
-          "description": "Telegram chat or group ID. Recommended to be set via environment variable FREQTRADE__TELEGRAM__CHAT_ID",
-          "type": "string"
-        },
-        "topic_id": {
-          "description": "Telegram topic ID - only applicable for group chats. Recommended to be set via environment variable FREQTRADE__TELEGRAM__TOPIC_ID",
-          "type": "string"
-        },
-        "authorized_users": {
-          "description": "Authorized users for the bot.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "allow_custom_messages": {
-          "description": "Allow sending custom messages from the Strategy.",
-          "type": "boolean",
-          "default": true
-        },
-        "balance_dust_level": {
-          "description": "Minimum balance level to consider as dust.",
-          "type": "number",
-          "minimum": 0.0
-        },
-        "notification_settings": {
-          "description": "Settings for different types of notifications.",
-          "type": "object",
-          "default": {},
-          "properties": {
-            "status": {
-              "description": "Telegram setting for status updates.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ]
-            },
-            "warning": {
-              "description": "Telegram setting for warnings.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ]
-            },
-            "startup": {
-              "description": "Telegram setting for startup messages.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ]
-            },
-            "entry": {
-              "description": "Telegram setting for entry signals.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ]
-            },
-            "entry_fill": {
-              "description": "Telegram setting for entry fill signals.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ],
-              "default": "off"
-            },
-            "entry_cancel": {
-              "description": "Telegram setting for entry cancel signals.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ]
-            },
-            "exit": {
-              "description": "Telegram setting for exit signals.",
-              "type": [
-                "string",
-                "object"
-              ],
-              "additionalProperties": {
-                "type": "string",
-                "enum": [
-                  "on",
-                  "off",
-                  "silent"
-                ]
-              }
-            },
-            "exit_fill": {
-              "description": "Telegram setting for exit fill signals.",
-              "type": [
-                "string",
-                "object"
-              ],
-              "additionalProperties": {
-                "type": "string",
-                "enum": [
-                  "on",
-                  "off",
-                  "silent"
-                ]
-              },
-              "default": "on"
-            },
-            "exit_cancel": {
-              "description": "Telegram setting for exit cancel signals.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ]
-            },
-            "protection_trigger": {
-              "description": "Telegram setting for protection triggers.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ],
-              "default": "on"
-            },
-            "protection_trigger_global": {
-              "description": "Telegram setting for global protection triggers.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ],
-              "default": "on"
-            },
-            "liquidation_warning": {
-              "description": "Telegram setting for liquidation warnings.",
-              "type": "string",
-              "enum": [
-                "on",
-                "off",
-                "silent"
-              ],
-              "default": "on"
-            }
-          }
-        },
-        "reload": {
-          "description": "Add Reload button to certain messages.",
-          "type": "boolean"
+        "bids_to_ask_delta": {
+          "description": "Delta between bids and asks to consider.",
+          "minimum": 0,
+          "type": "number"
         }
       },
-      "required": [
-        "enabled",
-        "token",
-        "chat_id"
-      ]
+      "type": "object"
     },
-    "webhook": {
-      "description": "Webhook settings.",
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "description": "Enable webhook notifications.",
-          "type": "boolean"
-        },
-        "url": {
-          "description": "Webhook URL. Recommended to be set via environment variable FREQTRADE__WEBHOOK__URL",
-          "type": "string"
-        },
-        "format": {
-          "type": "string",
-          "enum": [
-            "form",
-            "json",
-            "raw"
-          ],
-          "default": "form"
-        },
-        "retries": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "retry_delay": {
-          "type": "number",
-          "minimum": 0
-        },
-        "status": {
-          "type": "object"
-        },
-        "warning": {
-          "type": "object"
-        },
-        "exception": {
-          "type": "object"
-        },
-        "startup": {
-          "type": "object"
-        },
-        "entry": {
-          "type": "object"
-        },
-        "entry_fill": {
-          "type": "object"
-        },
-        "entry_cancel": {
-          "type": "object"
-        },
-        "exit": {
-          "type": "object"
-        },
-        "exit_fill": {
-          "type": "object"
-        },
-        "exit_cancel": {
-          "type": "object"
-        },
-        "protection_trigger": {
-          "type": "object"
-        },
-        "protection_trigger_global": {
-          "type": "object"
-        },
-        "liquidation_warning": {
-          "type": "object"
-        },
-        "strategy_msg": {
-          "type": "object"
-        },
-        "whitelist": {
-          "type": "object"
-        },
-        "analyzed_df": {
-          "type": "object"
-        },
-        "full_analyzed_df": {
-          "type": "object"
-        },
-        "new_candle": {
-          "type": "object"
-        }
-      }
-    },
-    "discord": {
+    "DiscordConfig": {
+      "additionalProperties": true,
       "description": "Discord settings.",
-      "type": "object",
       "properties": {
         "enabled": {
           "type": "boolean"
@@ -1016,10 +119,6 @@
           "type": "string"
         },
         "exit_fill": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          },
           "default": [
             {
               "Trade ID": "{trade_id}"
@@ -1066,13 +165,14 @@
             {
               "Timeframe": "{timeframe}"
             }
-          ]
-        },
-        "entry_fill": {
-          "type": "array",
+          ],
           "items": {
+            "additionalProperties": true,
             "type": "object"
           },
+          "type": "array"
+        },
+        "entry_fill": {
           "default": [
             {
               "Trade ID": "{trade_id}"
@@ -1101,116 +201,696 @@
             {
               "Strategy": "{strategy} {timeframe}"
             }
-          ]
-        }
-      }
-    },
-    "api_server": {
-      "description": "API server settings.",
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "description": "Whether the API server is enabled.",
-          "type": "boolean"
-        },
-        "listen_ip_address": {
-          "description": "IP address the API server listens on.",
-          "format": "ipv4"
-        },
-        "listen_port": {
-          "description": "Port the API server listens on.",
-          "type": "integer",
-          "minimum": 1024,
-          "maximum": 65535
-        },
-        "username": {
-          "description": "Username for API server authentication.",
-          "type": "string"
-        },
-        "password": {
-          "description": "Password for API server authentication.",
-          "type": "string"
-        },
-        "ws_token": {
-          "description": "WebSocket token for API server.",
-          "type": [
-            "string",
-            "array"
           ],
           "items": {
-            "type": "string"
-          }
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "EntryPricingConfig": {
+      "additionalProperties": true,
+      "description": "Configuration for entry pricing.",
+      "properties": {
+        "price_last_balance": {
+          "description": "Balance ratio for the last price.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
         },
-        "jwt_secret_key": {
-          "description": "Secret key for JWT authentication.",
-          "type": "string",
-          "default": "somethingRandomSomethingRandom123",
-          "minLength": 32
+        "price_side": {
+          "default": "same",
+          "description": "Side of the price to use (e.g., bid, ask, same).",
+          "enum": [
+            "ask",
+            "bid",
+            "same",
+            "other"
+          ],
+          "type": "string"
         },
-        "CORS_origins": {
-          "description": "List of allowed CORS origins.",
-          "type": "array",
+        "use_order_book": {
+          "description": "Whether to use the order book for pricing.",
+          "type": "boolean"
+        },
+        "order_book_top": {
+          "description": "Top N levels of the order book to consider.",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "check_depth_of_market": {
+          "$ref": "#/$defs/DepthOfMarketConfig"
+        }
+      },
+      "type": "object"
+    },
+    "ExchangeConfig": {
+      "additionalProperties": true,
+      "description": "Exchange configuration settings.",
+      "properties": {
+        "name": {
+          "description": "Name of the exchange.",
+          "type": "string"
+        },
+        "api_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "API key for the exchange. Recommended to be set via environment variable FREQTRADE__EXCHANGE__API_KEY"
+        },
+        "key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "API key for the exchange. Recommended to be set via environment variable FREQTRADE__EXCHANGE__KEY Deprecated, use api_key instead."
+        },
+        "secret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "API secret for the exchange. Recommended to be set via environment variable FREQTRADE__EXCHANGE__SECRET"
+        },
+        "password": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Password for the exchange, if required. Recommended to be set via environment variable FREQTRADE__EXCHANGE__PASSWORD"
+        },
+        "uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "User ID for the exchange, if required. Recommended to be set via environment variable FREQTRADE__EXCHANGE__UID"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Account ID for the exchange, if required. Recommended to be set via environment variable FREQTRADE__EXCHANGE__ACCOUNT_ID"
+        },
+        "wallet_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Wallet address for the exchange, if required. Usually used by DEX exchanges. Recommended to be set via environment variable FREQTRADE__EXCHANGE__WALLET_ADDRESS"
+        },
+        "private_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Private key for the exchange, if required. Usually used by DEX exchanges. Recommended to be set via environment variable FREQTRADE__EXCHANGE__PRIVATE_KEY"
+        },
+        "pair_whitelist": {
+          "description": "List of whitelisted trading pairs.",
           "items": {
             "type": "string"
-          }
+          },
+          "type": "array",
+          "uniqueItems": true
         },
-        "verbosity": {
-          "description": "Logging verbosity level.",
-          "type": "string",
-          "enum": [
-            "error",
-            "info"
-          ]
+        "pair_blacklist": {
+          "description": "List of blacklisted trading pairs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "log_responses": {
+          "default": false,
+          "description": "Log responses from the exchange. Useful/required to debug issues with order processing.",
+          "type": "boolean"
+        },
+        "enable_ws": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/ExchangeWsConfig"
+            }
+          ],
+          "default": true,
+          "description": "Enable WebSocket connections to the exchange. Either a boolean to enable/disable all streams, or an object for per-stream control (e.g. {\"ohlcv\": true, \"orderbook\": false})."
+        },
+        "unknown_fee_rate": {
+          "description": "Fee rate for unknown markets.",
+          "type": "number"
+        },
+        "outdated_offset": {
+          "description": "Offset for outdated data in minutes.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "markets_refresh_interval": {
+          "default": 60,
+          "description": "Interval for refreshing market data in minutes.",
+          "type": "integer"
+        },
+        "skip_open_order_update": {
+          "default": false,
+          "description": "Skip open order updates on startup should the exchange cause problems. Only relevant in live conditions.",
+          "type": "boolean"
+        },
+        "use_public_trades": {
+          "default": false,
+          "description": "Download public trades from the exchange to build orderflow data. Requires the `orderflow` configuration section.",
+          "type": "boolean"
+        },
+        "ccxt_config": {
+          "additionalProperties": true,
+          "description": "CCXT configuration settings - applicable to both synchronous and asynchronous usage.",
+          "type": "object"
+        },
+        "ccxt_async_config": {
+          "additionalProperties": true,
+          "description": "CCXT asynchronous configuration settings. Usually ccxt_config should be used instead.",
+          "type": "object"
+        },
+        "ccxt_sync_config": {
+          "additionalProperties": true,
+          "description": "CCXT synchronous configuration settings. Usually ccxt_config should be used instead.",
+          "type": "object"
         }
       },
       "required": [
-        "enabled",
-        "listen_ip_address",
-        "listen_port",
-        "username",
-        "password",
-        "jwt_secret_key"
-      ]
-    },
-    "db_url": {
-      "description": "Database connection URL.",
-      "type": "string"
-    },
-    "export": {
-      "description": "Type of data to export.",
-      "type": "string",
-      "enum": [
-        "none",
-        "trades",
-        "signals"
+        "name"
       ],
-      "default": "trades"
+      "type": "object"
     },
-    "disableparamexport": {
-      "description": "Disable parameter export.",
-      "type": "boolean"
+    "ExchangeWsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "ohlcv": {
+          "type": "boolean"
+        },
+        "orderbook": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
-    "initial_state": {
-      "description": "Initial state of the system.",
-      "type": "string",
-      "enum": [
-        "running",
-        "paused",
-        "stopped"
-      ]
+    "ExitPricingConfig": {
+      "additionalProperties": true,
+      "description": "Configuration for exit pricing.",
+      "properties": {
+        "price_side": {
+          "default": "same",
+          "description": "Side of the price to use (e.g., bid, ask, same).",
+          "enum": [
+            "ask",
+            "bid",
+            "same",
+            "other"
+          ],
+          "type": "string"
+        },
+        "price_last_balance": {
+          "description": "Balance ratio for the last price.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "use_order_book": {
+          "description": "Whether to use the order book for pricing.",
+          "type": "boolean"
+        },
+        "order_book_top": {
+          "description": "Top N levels of the order book to consider.",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
     },
-    "force_entry_enable": {
-      "description": "Force enable entry.",
-      "type": "boolean"
+    "ExperimentalConfig": {
+      "additionalProperties": true,
+      "description": "Experimental configuration.",
+      "properties": {
+        "block_bad_exchanges": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
-    "disable_dataframe_checks": {
-      "description": "Disable checks on dataframes.",
-      "type": "boolean"
+    "ExternalMessageConsumerConfig": {
+      "additionalProperties": true,
+      "description": "Configuration for external message consumer.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Whether the external message consumer is enabled.",
+          "type": "boolean"
+        },
+        "producers": {
+          "description": "List of producers for the external message consumer.",
+          "items": {
+            "$ref": "#/$defs/ProducerConfig"
+          },
+          "type": "array"
+        },
+        "wait_timeout": {
+          "description": "Wait timeout in seconds.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sleep_time": {
+          "description": "Sleep time in seconds before retrying to connect.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ping_timeout": {
+          "description": "Ping timeout in seconds.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "remove_entry_exit_signals": {
+          "default": false,
+          "description": "Remove signal columns from the dataframe (set them to 0)",
+          "type": "boolean"
+        },
+        "initial_candle_limit": {
+          "default": 1500,
+          "description": "Initial candle limit.",
+          "maximum": 1500,
+          "minimum": 100,
+          "type": "integer"
+        },
+        "message_size_limit": {
+          "default": 8,
+          "description": "Message size limit in megabytes.",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "producers"
+      ],
+      "type": "object"
     },
-    "internals": {
+    "FreqaiConfig": {
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Whether freqAI is enabled.",
+          "type": "boolean"
+        },
+        "identifier": {
+          "description": "A unique ID for the current model. Must be changed when modifying features.",
+          "type": "string"
+        },
+        "write_metrics_to_disk": {
+          "default": false,
+          "description": "Write metrics to disk?",
+          "type": "boolean"
+        },
+        "purge_old_models": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 2,
+          "description": "Number of models to keep on disk."
+        },
+        "conv_width": {
+          "default": 1,
+          "description": "The width of a neural network input tensor.",
+          "type": "integer"
+        },
+        "train_period_days": {
+          "default": 0,
+          "description": "Number of days to use for the training data (width of the sliding window)",
+          "type": "integer"
+        },
+        "backtest_period_days": {
+          "default": 7,
+          "description": "Number of days to inference from the trained model before sliding the `train_period_days` window ",
+          "type": "number"
+        },
+        "live_retrain_hours": {
+          "default": 0,
+          "description": "Frequency of retraining during dry/live runs.",
+          "type": "number"
+        },
+        "expiration_hours": {
+          "default": 0,
+          "description": "Avoid making predictions if a model is more than `expiration_hours` old. Defaults to 0 (no expiration).",
+          "type": "number"
+        },
+        "save_backtest_models": {
+          "default": false,
+          "description": "Save models to disk when running backtesting.",
+          "type": "boolean"
+        },
+        "fit_live_predictions_candles": {
+          "description": "Number of historical candles to use for computing target (label) statistics from prediction data, instead of from the training dataset.",
+          "type": "integer"
+        },
+        "data_kitchen_thread_count": {
+          "description": "Designate the number of threads you want to use for data processing (outlier methods, normalization, etc.).",
+          "type": "integer"
+        },
+        "activate_tensorboard": {
+          "default": true,
+          "description": "Indicate whether or not to activate tensorboard",
+          "type": "boolean"
+        },
+        "wait_for_training_iteration_on_reload": {
+          "default": true,
+          "description": "Wait for the next training iteration to complete after /reload or ctrl+c.",
+          "type": "boolean"
+        },
+        "continual_learning": {
+          "default": false,
+          "description": "Use the final state of the most recently trained model as starting point for the new model, allowing for incremental learning.",
+          "type": "boolean"
+        },
+        "keras": {
+          "default": false,
+          "description": "Use Keras for model training.",
+          "type": "boolean"
+        },
+        "override_exchange_check": {
+          "default": false,
+          "description": "Override the exchange check to force FreqAI to use exchanges that may not have enough historic data. Turn this to True if you know your FreqAI model and strategy do not require historical data.",
+          "type": "boolean"
+        },
+        "feature_parameters": {
+          "$ref": "#/$defs/FreqaiFeatureParameters"
+        },
+        "data_split_parameters": {
+          "$ref": "#/$defs/FreqaiDataSplitParameters",
+          "description": "Additional parameters for scikit-learn's test_train_split() function."
+        },
+        "model_training_parameters": {
+          "additionalProperties": true,
+          "description": "Flexible dictionary that includes all parameters available by the selected model library. ",
+          "type": "object"
+        },
+        "rl_config": {
+          "$ref": "#/$defs/FreqaiRLConfig"
+        }
+      },
+      "required": [
+        "identifier",
+        "feature_parameters",
+        "data_split_parameters"
+      ],
+      "type": "object"
+    },
+    "FreqaiDataSplitParameters": {
+      "additionalProperties": true,
+      "properties": {
+        "test_size": {
+          "type": "number"
+        },
+        "random_state": {
+          "type": "integer"
+        },
+        "shuffle": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "FreqaiFeatureParameters": {
+      "additionalProperties": true,
+      "description": "The parameters used to engineer the feature set",
+      "properties": {
+        "include_corr_pairlist": {
+          "description": "List of correlated pairs to include in the features.",
+          "items": {},
+          "type": "array"
+        },
+        "include_timeframes": {
+          "description": "A list of timeframes that all indicators in `feature_engineering_expand_*()` will be created for.",
+          "items": {},
+          "type": "array"
+        },
+        "label_period_candles": {
+          "description": "Number of candles into the future to use for labeling the period. This can be used in `set_freqai_targets()`.",
+          "type": "integer"
+        },
+        "include_shifted_candles": {
+          "default": 0,
+          "description": "Add features from previous candles to subsequent candles with the intent of adding historical information.",
+          "type": "integer"
+        },
+        "DI_threshold": {
+          "default": 0,
+          "description": "Activates the use of the Dissimilarity Index for outlier detection when set to > 0.",
+          "type": "number"
+        },
+        "weight_factor": {
+          "default": 0,
+          "description": "Weight training data points according to their recency.",
+          "type": "number"
+        },
+        "principal_component_analysis": {
+          "default": false,
+          "description": "Automatically reduce the dimensionality of the data set using Principal Component Analysis",
+          "type": "boolean"
+        },
+        "indicator_periods_candles": {
+          "description": "Time periods to calculate indicators for. The indicators are added to the base indicator dataset.",
+          "items": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "use_SVM_to_remove_outliers": {
+          "default": false,
+          "description": "Use SVM to remove outliers from the features.",
+          "type": "boolean"
+        },
+        "plot_feature_importances": {
+          "default": 0,
+          "description": "Create feature importance plots for each model.",
+          "type": "integer"
+        },
+        "svm_params": {
+          "$ref": "#/$defs/FreqaiSvmParams"
+        },
+        "shuffle_after_split": {
+          "default": false,
+          "description": "Split the data into train and test sets, and then shuffle both sets individually.",
+          "type": "boolean"
+        },
+        "buffer_train_data_candles": {
+          "default": 0,
+          "description": "Cut `buffer_train_data_candles` off the beginning and end of the training data *after* the indicators were populated.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "include_corr_pairlist",
+        "include_timeframes"
+      ],
+      "type": "object"
+    },
+    "FreqaiRLConfig": {
+      "additionalProperties": true,
+      "properties": {
+        "drop_ohlc_from_features": {
+          "default": false,
+          "description": "Do not include the normalized ohlc data in the feature set.",
+          "type": "boolean"
+        },
+        "train_cycles": {
+          "description": "Number of training cycles to perform.",
+          "type": "integer"
+        },
+        "max_trade_duration_candles": {
+          "description": "Guides the agent training to keep trades below desired length.",
+          "type": "integer"
+        },
+        "add_state_info": {
+          "default": false,
+          "description": "Include state information in the feature set for training and inference.",
+          "type": "boolean"
+        },
+        "max_training_drawdown_pct": {
+          "default": 0.02,
+          "description": "Maximum allowed drawdown percentage during training.",
+          "type": "number"
+        },
+        "cpu_count": {
+          "default": 1,
+          "description": "Number of threads/CPU's to use for training.",
+          "type": "integer"
+        },
+        "model_type": {
+          "default": "PPO",
+          "description": "Model string from stable_baselines3 or SBcontrib.",
+          "type": "string"
+        },
+        "policy_type": {
+          "default": "MlpPolicy",
+          "description": "One of the available policy types from stable_baselines3.",
+          "type": "string"
+        },
+        "net_arch": {
+          "default": [
+            128,
+            128
+          ],
+          "description": "Architecture of the neural network.",
+          "items": {},
+          "type": "array"
+        },
+        "randomize_starting_position": {
+          "default": false,
+          "description": "Randomize the starting point of each episode to avoid overfitting.",
+          "type": "boolean"
+        },
+        "progress_bar": {
+          "default": true,
+          "description": "Display a progress bar with the current progress.",
+          "type": "boolean"
+        },
+        "model_reward_parameters": {
+          "$ref": "#/$defs/FreqaiRewardParameters"
+        }
+      },
+      "type": "object"
+    },
+    "FreqaiRewardParameters": {
+      "additionalProperties": true,
+      "description": "Parameters for configuring the reward model.",
+      "properties": {
+        "rr": {
+          "default": 1,
+          "description": "Reward ratio parameter.",
+          "type": "number"
+        },
+        "profit_aim": {
+          "default": 0.025,
+          "description": "Profit aim parameter.",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "FreqaiSvmParams": {
+      "additionalProperties": true,
+      "description": "All parameters available in Sklearn's `SGDOneClassSVM()`.",
+      "properties": {
+        "shuffle": {
+          "default": false,
+          "description": "Whether to shuffle data before applying SVM.",
+          "type": "boolean"
+        },
+        "nu": {
+          "default": 0.1,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "InformativeExchangeConfig": {
+      "additionalProperties": false,
+      "description": "Settings for an informative exchange. Read-only - credentials are not allowed.",
+      "properties": {
+        "trading_mode": {
+          "description": "Trading mode for this exchange. Defaults to the bot's trading mode.",
+          "enum": [
+            "spot",
+            "margin",
+            "futures"
+          ],
+          "type": "string"
+        },
+        "ccxt_config": {
+          "additionalProperties": true,
+          "description": "CCXT configuration settings - applicable to both synchronous and asynchronous usage.",
+          "type": "object"
+        },
+        "ccxt_async_config": {
+          "additionalProperties": true,
+          "description": "CCXT asynchronous configuration settings. Usually ccxt_config should be used instead.",
+          "type": "object"
+        },
+        "ccxt_sync_config": {
+          "additionalProperties": true,
+          "description": "CCXT synchronous configuration settings. Usually ccxt_config should be used instead.",
+          "type": "object"
+        },
+        "enable_ws": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/ExchangeWsConfig"
+            }
+          ],
+          "description": "Enable WebSocket connections to the exchange. Either a boolean to enable/disable all streams, or an object for per-stream control (e.g. {\"ohlcv\": true, \"orderbook\": false})."
+        },
+        "markets_refresh_interval": {
+          "description": "Interval for refreshing market data in minutes.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "InternalsConfig": {
+      "additionalProperties": true,
       "description": "Internal settings.",
-      "type": "object",
-      "default": {},
       "properties": {
         "process_throttle_secs": {
           "description": "Minimum loop duration for one bot iteration in seconds.",
@@ -1224,268 +904,27 @@
           "description": "Enable systemd notify.",
           "type": "boolean"
         }
-      }
-    },
-    "dataformat_ohlcv": {
-      "description": "Data format for OHLCV data.",
-      "type": "string",
-      "enum": [
-        "json",
-        "jsongz",
-        "feather",
-        "parquet"
-      ],
-      "default": "feather"
-    },
-    "dataformat_trades": {
-      "description": "Data format for trade data.",
-      "type": "string",
-      "enum": [
-        "json",
-        "jsongz",
-        "feather",
-        "parquet"
-      ],
-      "default": "feather"
-    },
-    "position_adjustment_enable": {
-      "description": "Enable position adjustment. \nUsually specified in the strategy and missing in the configuration.",
-      "type": "boolean"
-    },
-    "new_pairs_days": {
-      "description": "Download data of new pairs for given number of days",
-      "type": "integer",
-      "default": 30
-    },
-    "download_trades": {
-      "description": "Download trades data by default (instead of ohlcv data).",
-      "type": "boolean"
-    },
-    "max_entry_position_adjustment": {
-      "description": "Maximum entry position adjustment allowed. \nUsually specified in the strategy and missing in the configuration.",
-      "type": [
-        "integer",
-        "number"
-      ],
-      "minimum": -1
-    },
-    "add_config_files": {
-      "description": "Additional configuration files to load.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "orderflow": {
-      "description": "Settings related to order flow.",
-      "type": "object",
-      "properties": {
-        "cache_size": {
-          "description": "Size of the cache for order flow data.",
-          "type": "number",
-          "minimum": 1,
-          "default": 1500
-        },
-        "max_candles": {
-          "description": "Maximum number of candles to consider.",
-          "type": "number",
-          "minimum": 1,
-          "default": 1500
-        },
-        "scale": {
-          "description": "Scale factor for order flow data.",
-          "type": "number",
-          "minimum": 0.0
-        },
-        "stacked_imbalance_range": {
-          "description": "Range for stacked imbalance.",
-          "type": "number",
-          "minimum": 0
-        },
-        "imbalance_volume": {
-          "description": "Volume threshold for imbalance.",
-          "type": "number",
-          "minimum": 0
-        },
-        "imbalance_ratio": {
-          "description": "Ratio threshold for imbalance.",
-          "type": "number",
-          "minimum": 0.0
-        }
       },
-      "required": [
-        "max_candles",
-        "scale",
-        "stacked_imbalance_range",
-        "imbalance_volume",
-        "imbalance_ratio"
-      ]
-    }
-  },
-  "definitions": {
-    "exchange": {
-      "description": "Exchange configuration settings.",
-      "type": "object",
-      "properties": {
-        "name": {
-          "description": "Name of the exchange.",
-          "type": "string"
-        },
-        "api_key": {
-          "description": "API key for the exchange. Recommended to be set via environment variable FREQTRADE__EXCHANGE__API_KEY",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "API key for the exchange. Recommended to be set via environment variable FREQTRADE__EXCHANGE__KEY Deprecated, use api_key instead.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "secret": {
-          "description": "API secret for the exchange. Recommended to be set via environment variable FREQTRADE__EXCHANGE__SECRET",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        },
-        "password": {
-          "description": "Password for the exchange, if required. Recommended to be set via environment variable FREQTRADE__EXCHANGE__PASSWORD",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        },
-        "uid": {
-          "description": "User ID for the exchange, if required. Recommended to be set via environment variable FREQTRADE__EXCHANGE__UID",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "account_id": {
-          "description": "Account ID for the exchange, if required. Recommended to be set via environment variable FREQTRADE__EXCHANGE__ACCOUNT_ID",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "wallet_address": {
-          "description": "Wallet address for the exchange, if required. Usually used by DEX exchanges. Recommended to be set via environment variable FREQTRADE__EXCHANGE__WALLET_ADDRESS",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "private_key": {
-          "description": "Private key for the exchange, if required. Usually used by DEX exchanges. Recommended to be set via environment variable FREQTRADE__EXCHANGE__PRIVATE_KEY",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "pair_whitelist": {
-          "description": "List of whitelisted trading pairs.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "pair_blacklist": {
-          "description": "List of blacklisted trading pairs.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "log_responses": {
-          "description": "Log responses from the exchange.Useful/required to debug issues with order processing.",
-          "type": "boolean",
-          "default": false
-        },
-        "enable_ws": {
-          "description": "Enable WebSocket connections to the exchange. Either a boolean to enable/disable all streams, or an object for per-stream control (e.g. {\"ohlcv\": true, \"orderbook\": false}).",
-          "oneOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "ohlcv": {
-                  "type": "boolean"
-                },
-                "orderbook": {
-                  "type": "boolean"
-                }
-              },
-              "additionalProperties": false
-            }
-          ],
-          "default": true
-        },
-        "unknown_fee_rate": {
-          "description": "Fee rate for unknown markets.",
-          "type": "number"
-        },
-        "outdated_offset": {
-          "description": "Offset for outdated data in minutes.",
-          "type": "integer",
-          "minimum": 1
-        },
-        "markets_refresh_interval": {
-          "description": "Interval for refreshing market data in minutes.",
-          "type": "integer",
-          "default": 60
-        },
-        "skip_open_order_update": {
-          "description": "Skip open order updates on startup should the exchange cause problems. Only relevant in live conditions.",
-          "type": "boolean",
-          "default": false
-        },
-        "use_public_trades": {
-          "description": "Download public trades from the exchange to build orderflow data. Requires the `orderflow` configuration section.",
-          "type": "boolean",
-          "default": false
-        },
-        "ccxt_config": {
-          "description": "CCXT configuration settings - applicable to both synchronous and asynchronous usage.",
-          "type": "object"
-        },
-        "ccxt_async_config": {
-          "description": "CCXT asynchronous configuration settings. Usually ccxt_config should be used instead.",
-          "type": "object"
-        },
-        "ccxt_sync_config": {
-          "description": "CCXT synchronous configuration settings. Usually ccxt_config should be used instead.",
-          "type": "object"
-        }
-      },
-      "required": [
-        "name"
-      ]
+      "type": "object"
     },
-    "logging": {
-      "type": "object",
+    "LogConfig": {
+      "additionalProperties": true,
+      "description": "Logging configuration, following the `logging.config.dictConfig` format.",
       "properties": {
         "version": {
-          "type": "number",
-          "const": 1
+          "const": 1,
+          "type": "integer"
         },
         "formatters": {
+          "additionalProperties": true,
           "type": "object"
         },
         "handlers": {
+          "additionalProperties": true,
           "type": "object"
         },
         "root": {
+          "additionalProperties": true,
           "type": "object"
         }
       },
@@ -1494,379 +933,1132 @@
         "formatters",
         "handlers",
         "root"
-      ]
+      ],
+      "type": "object"
     },
-    "external_message_consumer": {
-      "description": "Configuration for external message consumer.",
-      "type": "object",
+    "OrderTimeInForceConfig": {
+      "additionalProperties": true,
+      "description": "Time in force configuration for orders.",
       "properties": {
-        "enabled": {
-          "description": "Whether the external message consumer is enabled.",
-          "type": "boolean",
-          "default": false
+        "entry": {
+          "description": "Time in force for entry orders.",
+          "enum": [
+            "GTC",
+            "FOK",
+            "IOC",
+            "PO",
+            "gtc",
+            "fok",
+            "ioc",
+            "po"
+          ],
+          "type": "string"
         },
-        "producers": {
-          "description": "List of producers for the external message consumer.",
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "description": "Name of the producer.",
-                "type": "string"
-              },
-              "host": {
-                "description": "Host of the producer.",
-                "type": "string"
-              },
-              "port": {
-                "description": "Port of the producer.",
-                "type": "integer",
-                "default": 8080,
-                "minimum": 0,
-                "maximum": 65535
-              },
-              "secure": {
-                "description": "Whether to use SSL to connect to the producer.",
-                "type": "boolean",
-                "default": false
-              },
-              "ws_token": {
-                "description": "WebSocket token for the producer.",
-                "type": "string"
-              },
-              "request_full_dataframe": {
-                "description": "Receive the full analyzed dataframe from this producer on every update instead of only the latest candle.",
-                "type": "boolean",
-                "default": false
-              }
-            },
-            "required": [
-              "name",
-              "host",
-              "ws_token"
-            ]
-          }
-        },
-        "wait_timeout": {
-          "description": "Wait timeout in seconds.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "sleep_time": {
-          "description": "Sleep time in seconds before retrying to connect.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "ping_timeout": {
-          "description": "Ping timeout in seconds.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "remove_entry_exit_signals": {
-          "description": "Remove signal columns from the dataframe (set them to 0)",
-          "type": "boolean",
-          "default": false
-        },
-        "initial_candle_limit": {
-          "description": "Initial candle limit.",
-          "type": "integer",
-          "minimum": 100,
-          "maximum": 1500,
-          "default": 1500
-        },
-        "message_size_limit": {
-          "description": "Message size limit in megabytes.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 20,
-          "default": 8
+        "exit": {
+          "description": "Time in force for exit orders.",
+          "enum": [
+            "GTC",
+            "FOK",
+            "IOC",
+            "PO",
+            "gtc",
+            "fok",
+            "ioc",
+            "po"
+          ],
+          "type": "string"
         }
       },
       "required": [
-        "producers"
-      ]
+        "entry",
+        "exit"
+      ],
+      "type": "object"
     },
-    "freqai": {
-      "type": "object",
+    "OrderTypesConfig": {
+      "additionalProperties": true,
+      "description": "Configuration of order types.",
+      "properties": {
+        "entry": {
+          "description": "Order type for entry (e.g., limit, market).",
+          "enum": [
+            "limit",
+            "market"
+          ],
+          "type": "string"
+        },
+        "exit": {
+          "description": "Order type for exit (e.g., limit, market).",
+          "enum": [
+            "limit",
+            "market"
+          ],
+          "type": "string"
+        },
+        "force_exit": {
+          "description": "Order type for forced exit (e.g., limit, market).",
+          "enum": [
+            "limit",
+            "market"
+          ],
+          "type": "string"
+        },
+        "force_entry": {
+          "description": "Order type for forced entry (e.g., limit, market).",
+          "enum": [
+            "limit",
+            "market"
+          ],
+          "type": "string"
+        },
+        "emergency_exit": {
+          "default": "market",
+          "description": "Order type for emergency exit (e.g., limit, market).",
+          "enum": [
+            "limit",
+            "market"
+          ],
+          "type": "string"
+        },
+        "stoploss": {
+          "description": "Order type for stop loss (e.g., limit, market).",
+          "enum": [
+            "limit",
+            "market"
+          ],
+          "type": "string"
+        },
+        "stoploss_on_exchange": {
+          "description": "Whether to place stop loss on the exchange.",
+          "type": "boolean"
+        },
+        "stoploss_price_type": {
+          "description": "Price type for stop loss (e.g., last, mark, index).",
+          "enum": [
+            "last",
+            "mark",
+            "index"
+          ],
+          "type": "string"
+        },
+        "stoploss_on_exchange_interval": {
+          "description": "Interval for stop loss on exchange in seconds.",
+          "type": "number"
+        },
+        "stoploss_on_exchange_limit_ratio": {
+          "description": "Limit ratio for stop loss on exchange.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "entry",
+        "exit",
+        "stoploss",
+        "stoploss_on_exchange"
+      ],
+      "type": "object"
+    },
+    "OrderflowConfig": {
+      "additionalProperties": true,
+      "description": "Settings related to order flow.",
+      "properties": {
+        "cache_size": {
+          "default": 1500,
+          "description": "Size of the cache for order flow data.",
+          "minimum": 1,
+          "type": "number"
+        },
+        "max_candles": {
+          "default": 1500,
+          "description": "Maximum number of candles to consider.",
+          "minimum": 1,
+          "type": "number"
+        },
+        "scale": {
+          "description": "Scale factor for order flow data.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "stacked_imbalance_range": {
+          "description": "Range for stacked imbalance.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "imbalance_volume": {
+          "description": "Volume threshold for imbalance.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "imbalance_ratio": {
+          "description": "Ratio threshold for imbalance.",
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "scale",
+        "stacked_imbalance_range",
+        "imbalance_volume",
+        "imbalance_ratio"
+      ],
+      "type": "object"
+    },
+    "PairlistConfig": {
+      "additionalProperties": true,
+      "properties": {
+        "method": {
+          "description": "Method used for generating the pairlist.",
+          "enum": [
+            "StaticPairList",
+            "VolumePairList",
+            "PercentChangePairList",
+            "ProducerPairList",
+            "RemotePairList",
+            "MarketCapPairList",
+            "CrossMarketPairList",
+            "AgeFilter",
+            "DelistFilter",
+            "FullTradesFilter",
+            "OffsetFilter",
+            "PairInformationFilter",
+            "PerformanceFilter",
+            "PrecisionFilter",
+            "PriceFilter",
+            "RangeStabilityFilter",
+            "ShuffleFilter",
+            "SpreadFilter",
+            "VolatilityFilter"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    "ProducerConfig": {
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "description": "Name of the producer.",
+          "type": "string"
+        },
+        "host": {
+          "description": "Host of the producer.",
+          "type": "string"
+        },
+        "port": {
+          "default": 8080,
+          "description": "Port of the producer.",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "secure": {
+          "default": false,
+          "description": "Whether to use SSL to connect to the producer.",
+          "type": "boolean"
+        },
+        "ws_token": {
+          "description": "WebSocket token for the producer.",
+          "type": "string"
+        },
+        "request_full_dataframe": {
+          "default": false,
+          "description": "Receive the full analyzed dataframe from this producer on every update instead of only the latest candle.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "host",
+        "ws_token"
+      ],
+      "type": "object"
+    },
+    "TelegramConfig": {
+      "additionalProperties": true,
+      "description": "Telegram settings.",
       "properties": {
         "enabled": {
-          "description": "Whether freqAI is enabled.",
-          "type": "boolean",
-          "default": false
+          "description": "Enable Telegram notifications.",
+          "type": "boolean"
         },
-        "identifier": {
-          "description": "A unique ID for the current model. Must be changed when modifying features.",
-          "type": "string",
-          "default": "example"
+        "token": {
+          "description": "Telegram bot token.",
+          "type": "string"
         },
-        "write_metrics_to_disk": {
-          "description": "Write metrics to disk?",
-          "type": "boolean",
-          "default": false
+        "chat_id": {
+          "description": "Telegram chat or group ID. Recommended to be set via environment variable FREQTRADE__TELEGRAM__CHAT_ID",
+          "type": "string"
         },
-        "purge_old_models": {
-          "description": "Number of models to keep on disk.",
-          "type": [
-            "boolean",
-            "number"
-          ],
-          "default": 2
+        "topic_id": {
+          "description": "Telegram topic ID - only applicable for group chats. Recommended to be set via environment variable FREQTRADE__TELEGRAM__TOPIC_ID",
+          "type": "string"
         },
-        "conv_width": {
-          "description": "The width of a neural network input tensor.",
-          "type": "integer",
-          "default": 1
-        },
-        "train_period_days": {
-          "description": "Number of days to use for the training data (width of the sliding window)",
-          "type": "integer",
-          "default": 0
-        },
-        "backtest_period_days": {
-          "description": "Number of days to inference from the trained model before sliding the `train_period_days` window ",
-          "type": "number",
-          "default": 7
-        },
-        "live_retrain_hours": {
-          "description": "Frequency of retraining during dry/live runs.",
-          "type": "number",
-          "default": 0
-        },
-        "expiration_hours": {
-          "description": "Avoid making predictions if a model is more than `expiration_hours` old. Defaults to 0 (no expiration).",
-          "type": "number",
-          "default": 0
-        },
-        "save_backtest_models": {
-          "description": "Save models to disk when running backtesting.",
-          "type": "boolean",
-          "default": false
-        },
-        "fit_live_predictions_candles": {
-          "description": "Number of historical candles to use for computing target (label) statistics from prediction data, instead of from the training dataset.",
-          "type": "integer"
-        },
-        "data_kitchen_thread_count": {
-          "description": "Designate the number of threads you want to use for data processing (outlier methods, normalization, etc.).",
-          "type": "integer"
-        },
-        "activate_tensorboard": {
-          "description": "Indicate whether or not to activate tensorboard",
-          "type": "boolean",
-          "default": true
-        },
-        "wait_for_training_iteration_on_reload": {
-          "description": "Wait for the next training iteration to complete after /reload or ctrl+c.",
-          "type": "boolean",
-          "default": true
-        },
-        "continual_learning": {
-          "description": "Use the final state of the most recently trained model as starting point for the new model, allowing for incremental learning.",
-          "type": "boolean",
-          "default": false
-        },
-        "keras": {
-          "description": "Use Keras for model training.",
-          "type": "boolean",
-          "default": false
-        },
-        "override_exchange_check": {
-          "description": "Override the exchange check to force FreqAI to use exchanges that may not have enough historic data. Turn this to True if you know your FreqAI model and strategy do not require historical data.",
-          "type": "boolean",
-          "default": false
-        },
-        "feature_parameters": {
-          "description": "The parameters used to engineer the feature set",
-          "type": "object",
-          "properties": {
-            "include_corr_pairlist": {
-              "description": "List of correlated pairs to include in the features.",
-              "type": "array"
-            },
-            "include_timeframes": {
-              "description": "A list of timeframes that all indicators in `feature_engineering_expand_*()` will be created for.",
-              "type": "array"
-            },
-            "label_period_candles": {
-              "description": "Number of candles into the future to use for labeling the period.This can be used in `set_freqai_targets()`.",
-              "type": "integer"
-            },
-            "include_shifted_candles": {
-              "description": "Add features from previous candles to subsequent candles with the intent of adding historical information.",
-              "type": "integer",
-              "default": 0
-            },
-            "DI_threshold": {
-              "description": "Activates the use of the Dissimilarity Index for outlier detection when set to > 0.",
-              "type": "number",
-              "default": 0
-            },
-            "weight_factor": {
-              "description": "Weight training data points according to their recency.",
-              "type": "number",
-              "default": 0
-            },
-            "principal_component_analysis": {
-              "description": "Automatically reduce the dimensionality of the data set using Principal Component Analysis",
-              "type": "boolean",
-              "default": false
-            },
-            "indicator_periods_candles": {
-              "description": "Time periods to calculate indicators for. The indicators are added to the base indicator dataset.",
-              "type": "array",
-              "items": {
-                "type": "number",
-                "minimum": 1
-              }
-            },
-            "use_SVM_to_remove_outliers": {
-              "description": "Use SVM to remove outliers from the features.",
-              "type": "boolean",
-              "default": false
-            },
-            "plot_feature_importances": {
-              "description": "Create feature importance plots for each model.",
-              "type": "integer",
-              "default": 0
-            },
-            "svm_params": {
-              "description": "All parameters available in Sklearn's `SGDOneClassSVM()`.",
-              "type": "object",
-              "properties": {
-                "shuffle": {
-                  "description": "Whether to shuffle data before applying SVM.",
-                  "type": "boolean",
-                  "default": false
-                },
-                "nu": {
-                  "type": "number",
-                  "default": 0.1
-                }
-              }
-            },
-            "shuffle_after_split": {
-              "description": "Split the data into train and test sets, and then shuffle both sets individually.",
-              "type": "boolean",
-              "default": false
-            },
-            "buffer_train_data_candles": {
-              "description": "Cut `buffer_train_data_candles` off the beginning and end of the training data *after* the indicators were populated.",
-              "type": "integer",
-              "default": 0
-            }
+        "authorized_users": {
+          "description": "Authorized users for the bot.",
+          "items": {
+            "type": "string"
           },
-          "required": [
-            "include_timeframes",
-            "include_corr_pairlist"
-          ]
+          "type": "array",
+          "uniqueItems": true
         },
-        "data_split_parameters": {
-          "descriptions": "Additional parameters for scikit-learn's test_train_split() function.",
-          "type": "object",
-          "properties": {
-            "test_size": {
-              "type": "number"
-            },
-            "random_state": {
-              "type": "integer"
-            },
-            "shuffle": {
-              "type": "boolean",
-              "default": false
-            }
-          }
+        "allow_custom_messages": {
+          "default": true,
+          "description": "Allow sending custom messages from the Strategy.",
+          "type": "boolean"
         },
-        "model_training_parameters": {
-          "description": "Flexible dictionary that includes all parameters available by the selected model library. ",
-          "type": "object"
+        "balance_dust_level": {
+          "description": "Minimum balance level to consider as dust.",
+          "minimum": 0.0,
+          "type": "number"
         },
-        "rl_config": {
-          "type": "object",
-          "properties": {
-            "drop_ohlc_from_features": {
-              "description": "Do not include the normalized ohlc data in the feature set.",
-              "type": "boolean",
-              "default": false
-            },
-            "train_cycles": {
-              "description": "Number of training cycles to perform.",
-              "type": "integer"
-            },
-            "max_trade_duration_candles": {
-              "description": "Guides the agent training to keep trades below desired length.",
-              "type": "integer"
-            },
-            "add_state_info": {
-              "description": "Include state information in the feature set for training and inference.",
-              "type": "boolean",
-              "default": false
-            },
-            "max_training_drawdown_pct": {
-              "description": "Maximum allowed drawdown percentage during training.",
-              "type": "number",
-              "default": 0.02
-            },
-            "cpu_count": {
-              "description": "Number of threads/CPU's to use for training.",
-              "type": "integer",
-              "default": 1
-            },
-            "model_type": {
-              "description": "Model string from stable_baselines3 or SBcontrib.",
-              "type": "string",
-              "default": "PPO"
-            },
-            "policy_type": {
-              "description": "One of the available policy types from stable_baselines3.",
-              "type": "string",
-              "default": "MlpPolicy"
-            },
-            "net_arch": {
-              "description": "Architecture of the neural network.",
-              "type": "array",
-              "default": [
-                128,
-                128
-              ]
-            },
-            "randomize_starting_position": {
-              "description": "Randomize the starting point of each episode to avoid overfitting.",
-              "type": "boolean",
-              "default": false
-            },
-            "progress_bar": {
-              "description": "Display a progress bar with the current progress.",
-              "type": "boolean",
-              "default": true
-            },
-            "model_reward_parameters": {
-              "description": "Parameters for configuring the reward model.",
-              "type": "object",
-              "properties": {
-                "rr": {
-                  "type": "number",
-                  "default": 1,
-                  "description": "Reward ratio parameter."
-                },
-                "profit_aim": {
-                  "type": "number",
-                  "default": 0.025,
-                  "description": "Profit aim parameter."
-                }
-              }
-            }
-          }
+        "notification_settings": {
+          "$ref": "#/$defs/TelegramNotificationSettings",
+          "default": {}
+        },
+        "reload": {
+          "description": "Add Reload button to certain messages.",
+          "type": "boolean"
         }
       },
       "required": [
         "enabled",
-        "train_period_days",
-        "backtest_period_days",
-        "identifier",
-        "feature_parameters",
-        "data_split_parameters"
-      ]
+        "token",
+        "chat_id"
+      ],
+      "type": "object"
+    },
+    "TelegramNotificationSettings": {
+      "additionalProperties": true,
+      "description": "Settings for different types of notifications.",
+      "properties": {
+        "status": {
+          "description": "Telegram setting for status updates.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "warning": {
+          "description": "Telegram setting for warnings.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "startup": {
+          "description": "Telegram setting for startup messages.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "entry": {
+          "description": "Telegram setting for entry signals.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "entry_fill": {
+          "default": "off",
+          "description": "Telegram setting for entry fill signals.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "entry_cancel": {
+          "description": "Telegram setting for entry cancel signals.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "exit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": {
+                "enum": [
+                  "on",
+                  "off",
+                  "silent"
+                ],
+                "type": "string"
+              },
+              "type": "object"
+            }
+          ],
+          "description": "Telegram setting for exit signals."
+        },
+        "exit_fill": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": {
+                "enum": [
+                  "on",
+                  "off",
+                  "silent"
+                ],
+                "type": "string"
+              },
+              "type": "object"
+            }
+          ],
+          "default": "on",
+          "description": "Telegram setting for exit fill signals."
+        },
+        "exit_cancel": {
+          "description": "Telegram setting for exit cancel signals.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "protection_trigger": {
+          "default": "on",
+          "description": "Telegram setting for protection triggers.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "protection_trigger_global": {
+          "default": "on",
+          "description": "Telegram setting for global protection triggers.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        },
+        "liquidation_warning": {
+          "default": "on",
+          "description": "Telegram setting for liquidation warnings.",
+          "enum": [
+            "on",
+            "off",
+            "silent"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "UnfilledTimeoutConfig": {
+      "additionalProperties": true,
+      "description": "Timeout configuration for unfilled orders.",
+      "properties": {
+        "entry": {
+          "description": "Timeout for entry orders in unit.",
+          "minimum": 1,
+          "type": "number"
+        },
+        "exit": {
+          "description": "Timeout for exit orders in unit.",
+          "minimum": 1,
+          "type": "number"
+        },
+        "exit_timeout_count": {
+          "default": 0,
+          "description": "Number of times to retry exit orders before giving up.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "unit": {
+          "default": "minutes",
+          "description": "Unit of time for the timeout (e.g., seconds, minutes).",
+          "enum": [
+            "minutes",
+            "seconds"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WebhookConfig": {
+      "additionalProperties": true,
+      "description": "Webhook settings.",
+      "properties": {
+        "enabled": {
+          "description": "Enable webhook notifications.",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "Webhook URL. Recommended to be set via environment variable FREQTRADE__WEBHOOK__URL",
+          "type": "string"
+        },
+        "format": {
+          "default": "form",
+          "enum": [
+            "form",
+            "json",
+            "raw"
+          ],
+          "type": "string"
+        },
+        "retries": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "retry_delay": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "status": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "warning": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "exception": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "startup": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "entry": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "entry_fill": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "entry_cancel": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "exit": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "exit_fill": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "exit_cancel": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "protection_trigger": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "protection_trigger_global": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "liquidation_warning": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "strategy_msg": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "whitelist": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "analyzed_df": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "full_analyzed_df": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "new_candle": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "type": "object"
     }
-  }
+  },
+  "additionalProperties": true,
+  "description": "The freqtrade configuration.",
+  "properties": {
+    "max_open_trades": {
+      "description": "Maximum number of open trades. -1 for unlimited.",
+      "minimum": -1,
+      "type": "number"
+    },
+    "timeframe": {
+      "description": "The timeframe to use (e.g `1m`, `5m`, `15m`, `30m`, `1h` ...). \nUsually specified in the strategy and missing in the configuration.",
+      "type": "string"
+    },
+    "proxy_coin": {
+      "description": "Proxy coin - must be used for specific futures modes (e.g. BNFCR)",
+      "type": "string"
+    },
+    "stake_currency": {
+      "description": "Currency used for staking.",
+      "type": "string"
+    },
+    "stake_amount": {
+      "anyOf": [
+        {
+          "minimum": 0.0001,
+          "type": "number"
+        },
+        {
+          "const": "unlimited",
+          "type": "string"
+        }
+      ],
+      "description": "Amount to stake per trade."
+    },
+    "tradable_balance_ratio": {
+      "default": 0.99,
+      "description": "Ratio of balance that is tradable.",
+      "maximum": 1,
+      "minimum": 0.0,
+      "type": "number"
+    },
+    "available_capital": {
+      "description": "Total capital available for trading.",
+      "minimum": 0,
+      "type": "number"
+    },
+    "amend_last_stake_amount": {
+      "default": false,
+      "description": "Whether to amend the last stake amount.",
+      "type": "boolean"
+    },
+    "last_stake_amount_min_ratio": {
+      "default": 0.5,
+      "description": "Minimum ratio for the last stake amount.",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "type": "number"
+    },
+    "fiat_display_currency": {
+      "description": "Fiat currency for display purposes.",
+      "enum": [
+        "AUD",
+        "BRL",
+        "CAD",
+        "CHF",
+        "CLP",
+        "CNY",
+        "CZK",
+        "DKK",
+        "EUR",
+        "GBP",
+        "HKD",
+        "HUF",
+        "IDR",
+        "ILS",
+        "INR",
+        "JPY",
+        "KRW",
+        "MXN",
+        "MYR",
+        "NOK",
+        "NZD",
+        "PHP",
+        "PKR",
+        "PLN",
+        "RUB",
+        "UAH",
+        "SEK",
+        "SGD",
+        "THB",
+        "TRY",
+        "TWD",
+        "ZAR",
+        "USD",
+        "BTC",
+        "ETH",
+        "XRP",
+        "LTC",
+        "BCH",
+        "BNB",
+        ""
+      ],
+      "type": "string"
+    },
+    "dry_run": {
+      "description": "Enable or disable dry run mode.",
+      "type": "boolean"
+    },
+    "dry_run_wallet": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "patternProperties": {
+            "^[a-zA-Z0-9]+$": {
+              "type": "number"
+            }
+          },
+          "type": "object"
+        }
+      ],
+      "default": 1000,
+      "description": "Initial wallet balance for dry run mode."
+    },
+    "cancel_open_orders_on_exit": {
+      "default": false,
+      "description": "Cancel open orders when exiting.",
+      "type": "boolean"
+    },
+    "process_only_new_candles": {
+      "description": "Process only new candles.",
+      "type": "boolean"
+    },
+    "minimal_roi": {
+      "description": "Minimum return on investment. \nUsually specified in the strategy and missing in the configuration.",
+      "patternProperties": {
+        "^[0-9.]+$": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "amount_reserve_percent": {
+      "description": "Percentage of amount to reserve.",
+      "maximum": 0.5,
+      "minimum": 0.0,
+      "type": "number"
+    },
+    "stoploss": {
+      "description": "Value (as ratio) to use as Stoploss value. \nUsually specified in the strategy and missing in the configuration.",
+      "exclusiveMaximum": 0,
+      "type": "number"
+    },
+    "trailing_stop": {
+      "description": "Enable or disable trailing stop. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "boolean"
+    },
+    "trailing_stop_positive": {
+      "description": "Positive offset for trailing stop. \nUsually specified in the strategy and missing in the configuration.",
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+    },
+    "trailing_stop_positive_offset": {
+      "description": "Offset for trailing stop to activate. \nUsually specified in the strategy and missing in the configuration.",
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+    },
+    "trailing_only_offset_is_reached": {
+      "description": "Use trailing stop only when offset is reached. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "boolean"
+    },
+    "use_exit_signal": {
+      "description": "Use exit signal for trades. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "boolean"
+    },
+    "exit_profit_only": {
+      "description": "Exit only when in profit. Exit signals are ignored as long as profit is < exit_profit_offset. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "boolean"
+    },
+    "exit_profit_offset": {
+      "description": "Offset for profit exit. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "number"
+    },
+    "recursive_strategy_search": {
+      "description": "Enable recursive strategy search.",
+      "type": "boolean"
+    },
+    "strategy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Strategy class name (must be available in the user directory under strategies). Additional search paths can be added via strategy_path."
+    },
+    "strategy_path": {
+      "description": "Additional lookup path for strategy classes.",
+      "type": "string"
+    },
+    "user_data_dir": {
+      "description": "Path to the user data directory."
+    },
+    "datadir": {
+      "description": "Path to the data directory."
+    },
+    "fee": {
+      "description": "Trading fee percentage. Can help to simulate slippage in backtesting",
+      "maximum": 0.1,
+      "minimum": 0,
+      "type": "number"
+    },
+    "ignore_roi_if_entry_signal": {
+      "description": "Ignore ROI if entry signal is present. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "boolean"
+    },
+    "ignore_buying_expired_candle_after": {
+      "description": "Ignore buying after candle expiration time. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "number"
+    },
+    "trading_mode": {
+      "description": "Mode of trading (e.g., spot, futures).",
+      "enum": [
+        "spot",
+        "margin",
+        "futures"
+      ],
+      "type": "string"
+    },
+    "margin_mode": {
+      "description": "Margin mode for trading.",
+      "enum": [
+        "cross",
+        "isolated",
+        ""
+      ],
+      "type": "string"
+    },
+    "reduce_df_footprint": {
+      "default": false,
+      "description": "Reduce DataFrame footprint by casting columns to float32/int32.",
+      "type": "boolean"
+    },
+    "minimum_trade_amount": {
+      "default": 10,
+      "description": "Minimum amount for a trade - only used for lookahead-analysis",
+      "type": "number"
+    },
+    "targeted_trade_amount": {
+      "default": 20,
+      "description": "Targeted trade amount for lookahead analysis.",
+      "type": "number"
+    },
+    "lookahead_analysis_exportfilename": {
+      "description": "csv Filename for lookahead analysis export.",
+      "type": "string"
+    },
+    "startup_candle": {
+      "default": [
+        199,
+        399,
+        499,
+        999,
+        1999
+      ],
+      "description": "Startup candle configuration.",
+      "items": {},
+      "type": "array",
+      "uniqueItems": true
+    },
+    "liquidation_buffer": {
+      "default": 0.05,
+      "description": "Buffer ratio for liquidation.",
+      "maximum": 0.99,
+      "minimum": 0.0,
+      "type": "number"
+    },
+    "liquidation_warn_ratio": {
+      "default": 0.2,
+      "description": "Notify when the distance to a position's liquidation stop falls below this fraction of the price move that would use up its margin - with the default of 0.2, once the stop is less than 2% away at 10x leverage. Set to 0 to disable.",
+      "maximum": 0.99,
+      "minimum": 0.0,
+      "type": "number"
+    },
+    "backtest_breakdown": {
+      "description": "Breakdown configuration for backtesting.",
+      "items": {
+        "enum": [
+          "day",
+          "week",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "backtest_cache": {
+      "description": "Load a cached backtest result no older than specified age.",
+      "enum": [
+        "none",
+        "day",
+        "week",
+        "month"
+      ],
+      "type": "string"
+    },
+    "skip_wallet_history_migration": {
+      "description": "Disable wallet history migration.",
+      "type": "boolean"
+    },
+    "hyperopt_path": {
+      "description": "Specify additional lookup path for Hyperopt Loss functions.",
+      "type": "string"
+    },
+    "epochs": {
+      "description": "Number of training epochs for Hyperopt.",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "early_stop": {
+      "description": "Early stop hyperopt if no improvement after <epochs>. Set to 0 to disable.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "spaces": {
+      "default": [
+        "default"
+      ],
+      "description": "Hyperopt parameter spaces to optimize. Default is the default set and includes all spaces except for 'trailing', 'protection', and 'trades'.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "analyze_per_epoch": {
+      "description": "Perform analysis after each epoch in Hyperopt.",
+      "type": "boolean"
+    },
+    "print_all": {
+      "default": false,
+      "description": "Print all hyperopt trials, not just the best ones.",
+      "type": "boolean"
+    },
+    "hyperopt_jobs": {
+      "default": -1,
+      "description": "The number of concurrently running jobs for hyperoptimization (hyperopt worker processes). If -1 (default), all CPUs are used, for -2, all CPUs but one are used, etc. If 1 is given, no parallel computing is used.",
+      "type": "integer"
+    },
+    "hyperopt_random_state": {
+      "description": "Random state for hyperopt trials.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hyperopt_min_trades": {
+      "description": "Minimum number of trades per epoch for hyperopt.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hyperopt_loss": {
+      "description": "The class name of the hyperopt loss function class (IHyperOptLoss). Different functions can generate completely different results, since the target for optimization is different. Built-in Hyperopt-loss-functions are: ShortTradeDurHyperOptLoss, OnlyProfitHyperOptLoss, SharpeHyperOptLoss, SharpeHyperOptLossDaily, SortinoHyperOptLoss, SortinoHyperOptLossDaily, CalmarHyperOptLoss, MaxDrawDownHyperOptLoss, MaxDrawDownRelativeHyperOptLoss, MaxDrawDownPerPairHyperOptLoss, ProfitDrawDownHyperOptLoss, MultiMetricHyperOptLoss",
+      "type": "string"
+    },
+    "bot_name": {
+      "description": "Name of the trading bot. Passed via API to a client.",
+      "type": "string"
+    },
+    "unfilledtimeout": {
+      "$ref": "#/$defs/UnfilledTimeoutConfig",
+      "description": "Timeout configuration for unfilled orders. \nUsually specified in the strategy and missing in the configuration."
+    },
+    "entry_pricing": {
+      "$ref": "#/$defs/EntryPricingConfig"
+    },
+    "exit_pricing": {
+      "$ref": "#/$defs/ExitPricingConfig"
+    },
+    "custom_price_max_distance_ratio": {
+      "default": 0.02,
+      "description": "Maximum distance ratio between current and custom entry or exit price.",
+      "maximum": 1,
+      "minimum": 0.0,
+      "type": "number"
+    },
+    "order_types": {
+      "$ref": "#/$defs/OrderTypesConfig",
+      "description": "Configuration of order types. \nUsually specified in the strategy and missing in the configuration."
+    },
+    "order_time_in_force": {
+      "$ref": "#/$defs/OrderTimeInForceConfig",
+      "description": "Time in force configuration for orders. \nUsually specified in the strategy and missing in the configuration."
+    },
+    "coingecko": {
+      "$ref": "#/$defs/CoingeckoConfig"
+    },
+    "exchange": {
+      "$ref": "#/$defs/ExchangeConfig",
+      "description": "Exchange configuration."
+    },
+    "informative_exchanges": {
+      "additionalProperties": {
+        "$ref": "#/$defs/InformativeExchangeConfig"
+      },
+      "description": "Optional settings for exchanges used via `@informative(..., exchange=...)`, keyed by exchange name. Informative exchanges are read-only and never use credentials. Only needed to override defaults.",
+      "type": "object"
+    },
+    "log_config": {
+      "$ref": "#/$defs/LogConfig",
+      "description": "Logging configuration."
+    },
+    "freqaimodel": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "FreqAI model class name (must be available in the user directory under freqaimodels). Additional search paths can be added via freqaimodel_path."
+    },
+    "freqaimodel_path": {
+      "description": "Additional lookup path for FreqAI model classes.",
+      "type": "string"
+    },
+    "freqai": {
+      "$ref": "#/$defs/FreqaiConfig",
+      "description": "FreqAI configuration."
+    },
+    "external_message_consumer": {
+      "$ref": "#/$defs/ExternalMessageConsumerConfig"
+    },
+    "experimental": {
+      "$ref": "#/$defs/ExperimentalConfig"
+    },
+    "pairlists": {
+      "description": "Configuration for pairlists.",
+      "items": {
+        "$ref": "#/$defs/PairlistConfig"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "telegram": {
+      "$ref": "#/$defs/TelegramConfig"
+    },
+    "webhook": {
+      "$ref": "#/$defs/WebhookConfig"
+    },
+    "discord": {
+      "$ref": "#/$defs/DiscordConfig"
+    },
+    "api_server": {
+      "$ref": "#/$defs/ApiServerConfig"
+    },
+    "db_url": {
+      "description": "Database connection URL.",
+      "type": "string"
+    },
+    "export": {
+      "default": "trades",
+      "description": "Type of data to export.",
+      "enum": [
+        "none",
+        "trades",
+        "signals"
+      ],
+      "type": "string"
+    },
+    "disableparamexport": {
+      "description": "Disable parameter export.",
+      "type": "boolean"
+    },
+    "initial_state": {
+      "description": "Initial state of the system.",
+      "enum": [
+        "running",
+        "paused",
+        "stopped"
+      ],
+      "type": "string"
+    },
+    "force_entry_enable": {
+      "description": "Force enable entry.",
+      "type": "boolean"
+    },
+    "disable_dataframe_checks": {
+      "description": "Disable checks on dataframes.",
+      "type": "boolean"
+    },
+    "internals": {
+      "$ref": "#/$defs/InternalsConfig",
+      "default": {}
+    },
+    "dataformat_ohlcv": {
+      "default": "feather",
+      "description": "Data format for OHLCV data.",
+      "enum": [
+        "json",
+        "jsongz",
+        "feather",
+        "parquet"
+      ],
+      "type": "string"
+    },
+    "dataformat_trades": {
+      "default": "feather",
+      "description": "Data format for trade data.",
+      "enum": [
+        "json",
+        "jsongz",
+        "feather",
+        "parquet"
+      ],
+      "type": "string"
+    },
+    "position_adjustment_enable": {
+      "description": "Enable position adjustment. \nUsually specified in the strategy and missing in the configuration.",
+      "type": "boolean"
+    },
+    "new_pairs_days": {
+      "default": 30,
+      "description": "Download data of new pairs for given number of days",
+      "type": "integer"
+    },
+    "download_trades": {
+      "description": "Download trades data by default (instead of ohlcv data).",
+      "type": "boolean"
+    },
+    "max_entry_position_adjustment": {
+      "description": "Maximum entry position adjustment allowed. \nUsually specified in the strategy and missing in the configuration.",
+      "minimum": -1,
+      "type": "number"
+    },
+    "add_config_files": {
+      "description": "Additional configuration files to load.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "orderflow": {
+      "$ref": "#/$defs/OrderflowConfig"
+    }
+  },
+  "type": "object"
 }

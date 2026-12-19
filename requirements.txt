@@ -21,7 +21,6 @@ cachetools==8.0.5
 requests==2.34.2
 urllib3==2.8.0
 certifi==2026.11.20
-jsonschema==4.26.0
 tabulate==0.10.0
 pycoingecko==3.2.0
 jinja2==3.1.6

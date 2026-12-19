@@ -215,6 +215,7 @@ def test_init_apiserver_enabled(mocker, default_conf, caplog) -> None:
         "listen_port": 8080,
         "username": "TestUser",
         "password": "TestPass",
+        "jwt_secret_key": "super-secret-key-for-testing-purposes-only",
     }
     rpc_manager = RPCManager(get_patched_freqtradebot(mocker, default_conf))
 
@@ -359,6 +360,7 @@ def test_send_msg_apiserver_inline(mocker, default_conf) -> None:
         "listen_port": 8080,
         "username": "TestUser",
         "password": "TestPass",
+        "jwt_secret_key": "super-secret-key-for-testing-purposes-only",
     }
     send_mock = mocker.patch("freqtrade.rpc.api_server.ApiServer.send_msg")
     rpc_manager = RPCManager(get_patched_freqtradebot(mocker, default_conf))

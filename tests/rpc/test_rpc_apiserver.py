@@ -362,6 +362,7 @@ def test_api__init__(default_conf, mocker):
                 "listen_port": 8080,
                 "username": "TestUser",
                 "password": "testPass",
+                "jwt_secret_key": _JWT_SECRET_KEY,
             }
         }
     )
@@ -423,6 +424,7 @@ def test_api_run(default_conf, mocker, caplog):
                 "listen_port": 8080,
                 "username": "TestUser",
                 "password": "testPass",
+                "jwt_secret_key": _JWT_SECRET_KEY,
             }
         }
     )
@@ -518,6 +520,7 @@ def test_api_cleanup(default_conf, mocker, caplog):
                 "listen_port": 8080,
                 "username": "TestUser",
                 "password": "testPass",
+                "jwt_secret_key": _JWT_SECRET_KEY,
             }
         }
     )
@@ -4017,6 +4020,7 @@ def test_api_ws_send_msg(default_conf, mocker, caplog):
                     "username": _TEST_USER,
                     "password": _TEST_PASS,
                     "ws_token": _TEST_WS_TOKEN,
+                    "jwt_secret_key": _JWT_SECRET_KEY,
                 }
             }
         )
