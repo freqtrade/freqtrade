@@ -480,7 +480,10 @@ class Wallets:
             rate = self._exchange.get_conversion_rate(base, self._stake_currency)
             total_quote = None
             leverage = pos.leverage or 1.0
-            if rate:
+            if not pos.position:
+                # Entry not filled yet (dry-run) - like _rpc_balance, count the collateral
+                total_quote = pos.collateral
+            elif rate:
                 # Same formula than in rpc's _rpc_balance
                 total_quote = (
                     rate * pos.position - pos.collateral * (leverage - 1)

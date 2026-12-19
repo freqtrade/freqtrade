@@ -812,6 +812,42 @@ def test_record_wallet_state_stores_wallet_history(mocker, default_conf_usdt):
 
 
 @pytest.mark.usefixtures("init_persistence")
+@pytest.mark.parametrize("leverage", [1.0, 3.0])
+@pytest.mark.parametrize("side", ["long", "short"])
+def test_record_wallet_state_unfilled_position(mocker, default_conf_usdt, leverage, side):
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    stake_currency = default_conf_usdt["stake_currency"]
+    freqtrade.wallets._wallets = {
+        stake_currency: Wallet(stake_currency, free=130.0, used=20.0, total=150.0),
+    }
+    freqtrade.wallets._positions = {
+        "ETH/USDT:USDT": PositionWallet(
+            symbol="ETH/USDT:USDT",
+            position=0.0,
+            collateral=20.0,
+            leverage=leverage,
+            side=side,
+        )
+    }
+    mocker.patch.object(
+        freqtrade.exchange,
+        "get_conversion_rate",
+        side_effect=lambda currency, *args, **kwargs: 2500.1 if currency == "ETH" else 1.0,
+    )
+    mocker.patch(
+        "freqtrade.persistence.trade_model.Trade.get_open_trades",
+        return_value=[MagicMock(pair="ETH/USDT:USDT", safe_base_currency="ETH")],
+    )
+
+    freqtrade.wallets.record_wallet_state()
+
+    records = {e.currency: e for e in WalletHistory.session.query(WalletHistory).all()}
+    assert records[stake_currency].total_quote == 130.0
+    assert records["ETH/USDT:USDT"].total_quote == 20.0
+    assert sum(r.total_quote for r in records.values()) == 150.0
+
+
+@pytest.mark.usefixtures("init_persistence")
 def test_record_wallet_state_stores_wallet_history_error(mocker, default_conf, caplog):
     freqtrade = get_patched_freqtradebot(mocker, default_conf)
     stake_currency = default_conf["stake_currency"]
