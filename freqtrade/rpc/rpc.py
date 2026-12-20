@@ -1046,9 +1046,10 @@ class RPC:
                 # Cancel order - so it is placed anew with a fresh price.
                 self._freqtrade.handle_cancel_exit(trade, order, oo, CANCEL_REASON["FORCE_EXIT"])
 
-        if trade.nr_of_successful_entries == 0 or trade.has_open_orders:
+        if trade.nr_of_successful_entries == 0 or trade.has_open_orders or not trade.is_open:
             # Nothing filled (trade was deleted while cancelling the entry order),
-            # or order cancellation failed - so we can't exit.
+            # order cancellation failed, or the open exit order filled in the meantime
+            # - so we can't exit.
             return False
         # Get current rate and execute sell
 

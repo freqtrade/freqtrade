@@ -2015,7 +2015,8 @@ class FreqtradeBot(LoggingMixin):
         :param price: Limit price of the potential new order
         :param amount: Quantity of assets of the potential new order
         :param side: Side of the potential new order
-        :return: True if an existing similar order was found or if cancellation failed.
+        :return: True if an existing similar order was found, if cancellation failed,
+            or if the trade was closed by an order filling in the meantime.
         """
         if trade.has_open_orders:
             oo = trade.select_order(side, True)
@@ -2036,7 +2037,8 @@ class FreqtradeBot(LoggingMixin):
             # Cancellation may be refused, in which case the order
             # remains open. As such, it's safer to return has_open_orders here rather than a
             # hard False.
-            return trade.has_open_orders
+            # The open order may also have filled in the meantime, closing the trade.
+            return trade.has_open_orders or not trade.is_open
 
         return False
 
