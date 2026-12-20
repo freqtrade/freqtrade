@@ -60,7 +60,12 @@ from tests.conftest_trades import (
     mock_order_5_stoploss,
     mock_order_6_sell,
 )
-from tests.conftest_trades_usdt import mock_trade_usdt_4, mock_trade_usdt_5
+from tests.conftest_trades_usdt import (
+    mock_order_usdt_6_exit,
+    mock_trade_usdt_4,
+    mock_trade_usdt_5,
+    mock_trade_usdt_6,
+)
 
 
 def patch_RPCManager(mocker) -> MagicMock:
@@ -3088,6 +3093,46 @@ def test_handle_similar_open_order_unexitable(
     assert log_has_re(
         r"Order .* not cancelled, as .* would result in an unexitable trade\.", caplog
     )
+
+
+@pytest.mark.parametrize("is_short", [False, True])
+def test_handle_cancel_exit_filled_order(mocker, default_conf_usdt, fee, is_short) -> None:
+    """
+    An exit order that filled before it could be cancelled must be handled as a fill -
+    not as an order cancelled on exchange (which reset exit_reason and close_rate).
+    """
+    send_msg_mock = patch_RPCManager(mocker)
+    patch_exchange(mocker)
+    cancel_order_mock = mocker.patch(f"{EXMS}.cancel_order_with_result")
+    mocker.patch(f"{EXMS}.get_rate", return_value=12.0)
+    mocker.patch(f"{EXMS}.get_min_pair_stake_amount", return_value=0.2)
+    mocker.patch("freqtrade.freqtradebot.FreqtradeBot.handle_order_fee")
+    freqtrade = FreqtradeBot(default_conf_usdt)
+    trade = mock_trade_usdt_6(fee, is_short)
+    trade.exit_reason = "exit_signal"
+    Trade.session.add(trade)
+    Trade.commit()
+    order_obj = trade.open_orders[-1]
+    filled_order = {
+        **mock_order_usdt_6_exit(is_short),
+        "status": "closed",
+        "filled": 2.0,
+        "remaining": 0.0,
+    }
+    send_msg_mock.reset_mock()
+
+    assert not freqtrade.handle_cancel_exit(
+        trade, filled_order, order_obj, CANCEL_REASON["FORCE_EXIT"]
+    )
+
+    assert cancel_order_mock.call_count == 0
+    assert not trade.is_open
+    assert trade.exit_reason == "exit_signal"
+    assert trade.close_rate == 12.0
+    assert order_obj.ft_cancel_reason is None
+    assert not order_obj.ft_is_open
+    msg_types = [c[0][0]["type"] for c in send_msg_mock.call_args_list]
+    assert RPCMessageType.EXIT_CANCEL not in msg_types
 
 
 @pytest.mark.parametrize(
