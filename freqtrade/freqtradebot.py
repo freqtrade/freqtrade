@@ -2187,6 +2187,11 @@ class FreqtradeBot(LoggingMixin):
             else:
                 trade.exit_reason = exit_reason_prev
             cancelled = True
+        elif order["status"] == "closed" and not self.exchange.check_order_canceled_empty(order):
+            # Order filled before we got to cancel it - this is a regular exit fill.
+            logger.info(f"{trade.exit_side.capitalize()} order {order_id} for {trade} was filled.")
+            self.update_trade_state(trade, order["id"], order)
+            return False
         else:
             if order_obj.ft_cancel_reason is None:
                 order_obj.ft_cancel_reason = constants.CANCEL_REASON["CANCELLED_ON_EXCHANGE"]
