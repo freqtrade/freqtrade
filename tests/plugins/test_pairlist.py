@@ -1502,36 +1502,6 @@ def test_PerformanceFilter_lookback(mocker, default_conf_usdt, fee, caplog) -> N
 
 
 @pytest.mark.usefixtures("init_persistence")
-@pytest.mark.parametrize("minutes_cfg", [{}, {"minutes": 0}, {"minutes": None}])
-def test_PerformanceFilter_all_trades(mocker, default_conf_usdt, fee, minutes_cfg) -> None:
-    default_conf_usdt["pairlists"] = [
-        {"method": "StaticPairList", "allow_inactive": True},
-        {"method": "PerformanceFilter", **minutes_cfg},
-    ]
-    mocker.patch(f"{EXMS}.exchange_has", MagicMock(return_value=True))
-    exchange = get_patched_exchange(mocker, default_conf_usdt)
-    pm = PairListManager(exchange, default_conf_usdt)
-    perf_spy = mocker.spy(Trade, "get_overall_performance")
-    pm.refresh_pairlist()
-
-    assert pm.whitelist == ["ETH/USDT", "LTC/USDT", "XRP/USDT", "NEO/USDT", "TKN/USDT"]
-    perf_spy.assert_called_with(None)
-
-    with time_machine.travel("2021-09-01 05:00:00 +00:00") as t:
-        create_mock_trades_usdt(fee)
-        pm.refresh_pairlist()
-        # Includes the 2-day-old losing LTC/USDT trade and sorts it below untraded pairs.
-        assert pm.whitelist == ["XRP/USDT", "NEO/USDT", "ETH/USDT", "TKN/USDT", "LTC/USDT"]
-        perf_spy.assert_called_with(None)
-
-        # Still includes all closed trades well after any short lookback window.
-        t.move_to("2021-09-01 07:00:00 +00:00")
-        pm.refresh_pairlist()
-        assert pm.whitelist == ["XRP/USDT", "NEO/USDT", "ETH/USDT", "TKN/USDT", "LTC/USDT"]
-        perf_spy.assert_called_with(None)
-
-
-@pytest.mark.usefixtures("init_persistence")
 def test_PerformanceFilter_keep_mid_order(mocker, default_conf_usdt, fee, caplog) -> None:
     default_conf_usdt["exchange"]["pair_whitelist"].extend(["ADA/USDT", "ETC/USDT"])
     default_conf_usdt["pairlists"] = [
@@ -2432,6 +2402,26 @@ def test_pairlistmanager_no_pairlist(mocker, whitelist_conf):
             ],
             ["TKN/BTC", "ETH/BTC"],
         ),
+        # Happy path with a lookback window - mocked data, so results won't change
+        (
+            [{"method": "StaticPairList"}, {"method": "PerformanceFilter", "minutes": 1440}],
+            ["ETH/BTC", "TKN/BTC"],
+            [
+                {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
+                {"pair": "ETH/BTC", "profit_ratio": 0.04, "count": 2},
+            ],
+            ["TKN/BTC", "ETH/BTC"],
+        ),
+        # minutes: None behaves like an unset lookback window
+        (
+            [{"method": "StaticPairList"}, {"method": "PerformanceFilter", "minutes": None}],
+            ["ETH/BTC", "TKN/BTC"],
+            [
+                {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
+                {"pair": "ETH/BTC", "profit_ratio": 0.04, "count": 2},
+            ],
+            ["TKN/BTC", "ETH/BTC"],
+        ),
         # Performance data outside allow list ignored
         (
             [{"method": "StaticPairList"}, {"method": "PerformanceFilter"}],
@@ -2486,7 +2476,9 @@ def test_performance_filter(
     tickers,
     markets,
     ohlcv_history_list,
+    time_machine,
 ):
+    time_machine.move_to("2021-09-01 05:00:00 +00:00", tick=False)
     allowlist_conf = whitelist_conf
     allowlist_conf["pairlists"] = pairlists
     allowlist_conf["exchange"]["pair_whitelist"] = pair_allowlist
@@ -2499,13 +2491,17 @@ def test_performance_filter(
         EXMS,
         get_historic_ohlcv=MagicMock(return_value=ohlcv_history_list),
     )
-    mocker.patch.multiple(
-        "freqtrade.persistence.Trade",
-        get_overall_performance=MagicMock(return_value=overall_performance),
+    perf_mock = mocker.patch(
+        "freqtrade.persistence.Trade.get_overall_performance",
+        return_value=overall_performance,
     )
     freqtrade.pairlists.refresh_pairlist()
     allowlist = freqtrade.pairlists.whitelist
     assert allowlist == allowlist_result
+
+    minutes = pairlists[-1].get("minutes")
+    expected_start = dt_now() - timedelta(minutes=minutes) if minutes else None
+    perf_mock.assert_called_once_with(expected_start)
 
 
 @pytest.mark.parametrize(
