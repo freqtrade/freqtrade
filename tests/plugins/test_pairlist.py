@@ -1502,6 +1502,36 @@ def test_PerformanceFilter_lookback(mocker, default_conf_usdt, fee, caplog) -> N
 
 
 @pytest.mark.usefixtures("init_persistence")
+@pytest.mark.parametrize("minutes_cfg", [{}, {"minutes": 0}, {"minutes": None}])
+def test_PerformanceFilter_all_trades(mocker, default_conf_usdt, fee, minutes_cfg) -> None:
+    default_conf_usdt["pairlists"] = [
+        {"method": "StaticPairList", "allow_inactive": True},
+        {"method": "PerformanceFilter", **minutes_cfg},
+    ]
+    mocker.patch(f"{EXMS}.exchange_has", MagicMock(return_value=True))
+    exchange = get_patched_exchange(mocker, default_conf_usdt)
+    pm = PairListManager(exchange, default_conf_usdt)
+    perf_spy = mocker.spy(Trade, "get_overall_performance")
+    pm.refresh_pairlist()
+
+    assert pm.whitelist == ["ETH/USDT", "LTC/USDT", "XRP/USDT", "NEO/USDT", "TKN/USDT"]
+    perf_spy.assert_called_with(None)
+
+    with time_machine.travel("2021-09-01 05:00:00 +00:00") as t:
+        create_mock_trades_usdt(fee)
+        pm.refresh_pairlist()
+        # Includes the 2-day-old losing LTC/USDT trade and sorts it below untraded pairs.
+        assert pm.whitelist == ["XRP/USDT", "NEO/USDT", "ETH/USDT", "TKN/USDT", "LTC/USDT"]
+        perf_spy.assert_called_with(None)
+
+        # Still includes all closed trades well after any short lookback window.
+        t.move_to("2021-09-01 07:00:00 +00:00")
+        pm.refresh_pairlist()
+        assert pm.whitelist == ["XRP/USDT", "NEO/USDT", "ETH/USDT", "TKN/USDT", "LTC/USDT"]
+        perf_spy.assert_called_with(None)
+
+
+@pytest.mark.usefixtures("init_persistence")
 def test_PerformanceFilter_keep_mid_order(mocker, default_conf_usdt, fee, caplog) -> None:
     default_conf_usdt["exchange"]["pair_whitelist"].extend(["ADA/USDT", "ETC/USDT"])
     default_conf_usdt["pairlists"] = [
