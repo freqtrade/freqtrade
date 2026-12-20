@@ -6,7 +6,7 @@ import pytest
 from numpy import isnan
 from sqlalchemy import select
 
-from freqtrade.enums import RunMode, SignalDirection, State, TradingMode
+from freqtrade.enums import ExitType, RunMode, SignalDirection, State, TradingMode
 from freqtrade.exceptions import ExchangeError, InvalidOrderException, TemporaryError
 from freqtrade.persistence import Order, Trade
 from freqtrade.persistence.key_value_store import set_startup_time
@@ -1109,6 +1109,36 @@ def test_rpc_force_exit(default_conf, ticker, fee, mocker) -> None:
     assert cancel_order_4.call_count == 1
     assert cancel_order_mock.call_count == 0
     assert pytest.approx(trade.amount) == amount
+
+    # Trade 3 has an open exit order, which filled in the meantime.
+    # The trade is closed with its exit reason intact - and no new exit order is placed.
+    trade = Trade.session.scalars(select(Trade).filter(Trade.id == "3")).first()
+    exit_order = trade.open_orders[-1]
+    assert exit_order.ft_order_side == "sell"
+    assert trade.exit_reason == ExitType.FORCE_EXIT.value
+    order_count = len(trade.orders)
+    mocker.patch(
+        f"{EXMS}.fetch_order",
+        return_value={
+            "id": exit_order.order_id,
+            "status": "closed",
+            "type": "limit",
+            "side": "sell",
+            "amount": exit_order.amount,
+            "remaining": 0.0,
+            "filled": exit_order.amount,
+            "price": exit_order.price,
+            "average": exit_order.price,
+        },
+    )
+    cancel_order_4.reset_mock()
+    with pytest.raises(RPCException, match=r"Failed to exit trade\."):
+        rpc._rpc_force_exit("3")
+    assert cancel_order_4.call_count == 0
+    assert not trade.is_open
+    assert trade.exit_reason == ExitType.FORCE_EXIT.value
+    assert exit_order.ft_cancel_reason is None
+    assert len(trade.orders) == order_count
 
 
 def test_rpc_force_exit_cancels_dca_entry(default_conf, ticker, fee, mocker) -> None:
