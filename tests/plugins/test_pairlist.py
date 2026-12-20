@@ -2402,6 +2402,26 @@ def test_pairlistmanager_no_pairlist(mocker, whitelist_conf):
             ],
             ["TKN/BTC", "ETH/BTC"],
         ),
+        # Happy path with a lookback window - mocked data, so results won't change
+        (
+            [{"method": "StaticPairList"}, {"method": "PerformanceFilter", "minutes": 1440}],
+            ["ETH/BTC", "TKN/BTC"],
+            [
+                {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
+                {"pair": "ETH/BTC", "profit_ratio": 0.04, "count": 2},
+            ],
+            ["TKN/BTC", "ETH/BTC"],
+        ),
+        # minutes: None behaves like an unset lookback window
+        (
+            [{"method": "StaticPairList"}, {"method": "PerformanceFilter", "minutes": None}],
+            ["ETH/BTC", "TKN/BTC"],
+            [
+                {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
+                {"pair": "ETH/BTC", "profit_ratio": 0.04, "count": 2},
+            ],
+            ["TKN/BTC", "ETH/BTC"],
+        ),
         # Performance data outside allow list ignored
         (
             [{"method": "StaticPairList"}, {"method": "PerformanceFilter"}],
@@ -2456,7 +2476,9 @@ def test_performance_filter(
     tickers,
     markets,
     ohlcv_history_list,
+    time_machine,
 ):
+    time_machine.move_to("2021-09-01 05:00:00 +00:00", tick=False)
     allowlist_conf = whitelist_conf
     allowlist_conf["pairlists"] = pairlists
     allowlist_conf["exchange"]["pair_whitelist"] = pair_allowlist
@@ -2469,13 +2491,17 @@ def test_performance_filter(
         EXMS,
         get_historic_ohlcv=MagicMock(return_value=ohlcv_history_list),
     )
-    mocker.patch.multiple(
-        "freqtrade.persistence.Trade",
-        get_overall_performance=MagicMock(return_value=overall_performance),
+    perf_mock = mocker.patch(
+        "freqtrade.persistence.Trade.get_overall_performance",
+        return_value=overall_performance,
     )
     freqtrade.pairlists.refresh_pairlist()
     allowlist = freqtrade.pairlists.whitelist
     assert allowlist == allowlist_result
+
+    minutes = pairlists[-1].get("minutes")
+    expected_start = dt_now() - timedelta(minutes=minutes) if minutes else None
+    perf_mock.assert_called_once_with(expected_start)
 
 
 @pytest.mark.parametrize(
