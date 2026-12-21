@@ -276,6 +276,40 @@ def test_stoploss_adjust_binance(mocker, default_conf, sl1, sl2, sl3, side):
             0.025,
             26316.89,
         ),
+        (
+            # Same as above, but the other position (ETH) is short, and therefore in profit
+            "BTC/USDT:USDT",
+            False,
+            "futures",
+            "cross",
+            1535443.01,
+            16300.0,
+            109.488,  # amount
+            32481.980,  # open_rate
+            [
+                {
+                    "pair": "BTC/USDT:USDT",
+                    "open_rate": 32481.98,
+                    "amount": 109.488,
+                    "stake_amount": 3556387.02624,  # open_rate * amount
+                    "mark_price": 31967.27,
+                    "mm_ratio": 0.025,
+                    "maintenance_amt": 16300.0,
+                },
+                {
+                    "pair": "ETH/USDT:USDT",
+                    "is_short": True,
+                    "open_rate": 1456.84,
+                    "amount": 3683.979,
+                    "stake_amount": 5366967.96,
+                    "mark_price": 1335.18,
+                    "mm_ratio": 0.10,
+                    "maintenance_amt": 135365.00,
+                },
+            ],
+            0.025,
+            17919.90,
+        ),
     ],
 )
 def test_liquidation_price_binance(
@@ -325,6 +359,7 @@ def test_liquidation_price_binance(
             open_rate=t["open_rate"],
             amount=t["amount"],
             stake_amount=t["stake_amount"],
+            is_short=t.get("is_short", False),
             fee_open=0,
         )
         for t in open_trades

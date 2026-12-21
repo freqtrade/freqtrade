@@ -361,7 +361,8 @@ class Binance(Exchange):
                 maint_margin = notional * mm_ratio1 - maint_amnt1
                 mm_ex_1 += maint_margin
 
-                upnl_ex_1 += trade.amount * mark_price - trade.amount * trade.open_rate
+                side = -1 if trade.is_short else 1
+                upnl_ex_1 += side * trade.amount * (mark_price - trade.open_rate)
 
             cross_vars = upnl_ex_1 - mm_ex_1
 
