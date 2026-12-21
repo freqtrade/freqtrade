@@ -1139,10 +1139,13 @@ class LocalTrade:
         """
 
         close_trade_value = self.calc_close_trade_value(rate, amount)
-        if amount is None or open_rate is None:
+        if amount is None and open_rate is None:
             open_trade_value = self.open_trade_value
         else:
-            open_trade_value = self._calc_open_trade_value(amount, open_rate)
+            # Fall back to trade.amount and self.open_rate if necessary
+            open_trade_value = self._calc_open_trade_value(
+                amount or self.amount, open_rate or self.open_rate
+            )
 
         if self.is_short:
             profit_abs = open_trade_value - close_trade_value
@@ -1189,7 +1192,7 @@ class LocalTrade:
         """
         close_trade_value = self.calc_close_trade_value(rate, amount)
 
-        if (amount is None) and (open_rate is None):
+        if amount is None and open_rate is None:
             open_trade_value = self.open_trade_value
         else:
             # Fall back to trade.amount and self.open_rate if necessary

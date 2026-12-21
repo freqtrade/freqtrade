@@ -1238,6 +1238,15 @@ def test_calc_profit(
         trade.calc_profit_ratio(close_rate, trade.amount, trade.open_rate)
     ) == round(profit_ratio, 8)
 
+    # Partial arguments fall back to trade.amount / trade.open_rate
+    half = trade.amount / 2
+    assert trade.calculate_profit(close_rate, half) == trade.calculate_profit(
+        close_rate, half, trade.open_rate
+    )
+    assert trade.calculate_profit(close_rate, open_rate=1.9) == trade.calculate_profit(
+        close_rate, trade.amount, 1.9
+    )
+
 
 def test_adjust_stop_loss(fee):
     trade = Trade(
