@@ -80,7 +80,7 @@ jobs:
         run: gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/new_release"
 
       - name: Discord notification
-        uses: sarisia/actions-status-discord@74e2ad0c4e57ca8b9ba6aee75d5a7841497bbb87 # v1.16.1
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
         if: always()
         with:
           status: ${{ job.status }}
