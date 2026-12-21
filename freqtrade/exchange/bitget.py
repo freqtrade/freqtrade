@@ -244,7 +244,7 @@ class Bitget(Exchange):
         taker_fee_rate = market["taker"] or self._api.describe().get("fees", {}).get(
             "trading", {}
         ).get("taker", 0.001)
-        mm_ratio, _ = self.get_maintenance_ratio_and_amt(pair, stake_amount)
+        mm_ratio, _ = self.get_maintenance_ratio_and_amt(pair, amount * open_rate)
 
         if self.trading_mode == TradingMode.FUTURES and self.margin_mode == MarginMode.ISOLATED:
             position_direction = -1 if is_short else 1

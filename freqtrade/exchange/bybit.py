@@ -222,7 +222,7 @@ class Bybit(Exchange):
         """
 
         market = self.markets[pair]
-        mm_ratio, _ = self.get_maintenance_ratio_and_amt(pair, stake_amount)
+        mm_ratio, _ = self.get_maintenance_ratio_and_amt(pair, amount * open_rate)
 
         if self.trading_mode == TradingMode.FUTURES and self.margin_mode == MarginMode.ISOLATED:
             if market["inverse"]:
