@@ -299,10 +299,12 @@ def test_liquidation_price_binance(
     mocker.patch(f"{EXMS}.price_to_precision", lambda s, x, y, **kwargs: y)
     exchange = get_patched_exchange(mocker, default_conf, exchange="binance")
 
-    def get_maint_ratio(pair_, stake_amount):
+    def get_maint_ratio(pair_, notional_value):
         if pair_ != pair:
             oc = next(c for c in open_trades if c["pair"] == pair_)
+            assert pytest.approx(notional_value) == oc["amount"] * oc["mark_price"]
             return oc["mm_ratio"], oc["maintenance_amt"]
+        assert pytest.approx(notional_value) == amount * open_rate
         return mm_ratio, maintenance_amt
 
     def fetch_funding_rates(*args, **kwargs):
