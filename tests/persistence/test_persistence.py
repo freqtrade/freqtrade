@@ -2455,7 +2455,8 @@ def test_trade_truncates_string_fields():
     assert trade1.exit_reason == "b" * CUSTOM_TAG_MAX_LENGTH
 
 
-def test_recalc_trade_from_orders(fee):
+@pytest.mark.parametrize("leverage", [1.0, 10.0])
+def test_recalc_trade_from_orders(fee, leverage):
     o1_amount = 100
     o1_rate = 1
     o1_cost = o1_amount * o1_rate
@@ -2464,7 +2465,7 @@ def test_recalc_trade_from_orders(fee):
 
     trade = Trade(
         pair="ADA/USDT",
-        stake_amount=o1_cost,
+        stake_amount=o1_cost / leverage,
         open_date=dt_now() - timedelta(hours=2),
         amount=o1_amount,
         fee_open=fee.return_value,
@@ -2472,20 +2473,20 @@ def test_recalc_trade_from_orders(fee):
         exchange="binance",
         open_rate=o1_rate,
         max_rate=o1_rate,
-        leverage=1,
+        leverage=leverage,
     )
 
     assert fee.return_value == 0.0025
     assert trade._calc_open_trade_value(trade.amount, trade.open_rate) == o1_trade_val
     assert trade.amount == o1_amount
-    assert trade.stake_amount == o1_cost
+    assert trade.stake_amount == pytest.approx((o1_cost) / leverage)
     assert trade.open_rate == o1_rate
     assert trade.open_trade_value == o1_trade_val
 
     # Calling without orders should not throw exceptions and change nothing
     trade.recalc_trade_from_orders()
     assert trade.amount == o1_amount
-    assert trade.stake_amount == o1_cost
+    assert trade.stake_amount == pytest.approx((o1_cost) / leverage)
     assert trade.open_rate == o1_rate
     assert trade.open_trade_value == o1_trade_val
 
@@ -2515,7 +2516,7 @@ def test_recalc_trade_from_orders(fee):
 
     # Calling recalc with single initial order should not change anything
     assert trade.amount == o1_amount
-    assert trade.stake_amount == o1_amount
+    assert trade.stake_amount == pytest.approx((o1_amount) / leverage)
     assert trade.open_rate == o1_rate
     assert trade.fee_open_cost == o1_fee_cost
     assert trade.open_trade_value == o1_trade_val
@@ -2549,7 +2550,7 @@ def test_recalc_trade_from_orders(fee):
     # Validate that the trade now has new averaged open price and total values
     avg_price = (o1_cost + o2_cost) / (o1_amount + o2_amount)
     assert trade.amount == o1_amount + o2_amount
-    assert trade.stake_amount == o1_amount + o2_cost
+    assert trade.stake_amount == pytest.approx((o1_amount + o2_cost) / leverage)
     assert trade.open_rate == avg_price
     assert trade.fee_open_cost == o1_fee_cost + o2_fee_cost
     assert trade.open_trade_value == o1_trade_val + o2_trade_val
@@ -2583,7 +2584,7 @@ def test_recalc_trade_from_orders(fee):
     # Validate that the sum is still correct and open rate is averaged
     avg_price = (o1_cost + o2_cost + o3_cost) / (o1_amount + o2_amount + o3_amount)
     assert trade.amount == o1_amount + o2_amount + o3_amount
-    assert trade.stake_amount == o1_cost + o2_cost + o3_cost
+    assert trade.stake_amount == pytest.approx((o1_cost + o2_cost + o3_cost) / leverage)
     assert trade.open_rate == avg_price
     assert pytest.approx(trade.fee_open_cost) == o1_fee_cost + o2_fee_cost + o3_fee_cost
     assert pytest.approx(trade.open_trade_value) == o1_trade_val + o2_trade_val + o3_trade_val
@@ -2610,7 +2611,7 @@ def test_recalc_trade_from_orders(fee):
     trade.recalc_trade_from_orders()
 
     assert trade.amount == o1_amount + o2_amount + o3_amount
-    assert trade.stake_amount == o1_cost + o2_cost + o3_cost
+    assert trade.stake_amount == pytest.approx((o1_cost + o2_cost + o3_cost) / leverage)
     assert trade.open_rate == avg_price
     assert pytest.approx(trade.fee_open_cost) == o1_fee_cost + o2_fee_cost + o3_fee_cost
     assert pytest.approx(trade.open_trade_value) == o1_trade_val + o2_trade_val + o3_trade_val
