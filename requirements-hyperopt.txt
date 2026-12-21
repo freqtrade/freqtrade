@@ -2,7 +2,7 @@
 -r requirements.txt
 
 # Required for hyperopt
-scikit-learn==1.9.1
+scikit-learn==1.10.0
 filelock==4.3.3
 optuna==5.1.0
 cmaes==0.13.1
