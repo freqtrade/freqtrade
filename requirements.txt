@@ -33,7 +33,7 @@ pyarrow==26.0.1; platform_machine != 'armv7l'
 # Load ticker files 30% faster
 python-rapidjson==1.26
 # Properly format api responses
-orjson==3.13.0
+meteorjson[orjson]==3.13.0
 
 # Notify systemd
 sdnotify==0.3.2

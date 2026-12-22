@@ -52,7 +52,7 @@ dependencies = [
   "tabulate",
   "pycoingecko>=3.2.0",
   "python-rapidjson",
-  "orjson",
+  "meteorjson[orjson]",
   "jinja2",
   "questionary",
   "prompt-toolkit",

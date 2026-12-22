@@ -32,7 +32,7 @@ jobs:
           python-version: "3.14"
 
       - name: Install ccxt
-        run: uv pip install $(grep -E "^ccxt==" requirements.txt) $(grep -E "^orjson==" requirements.txt)
+        run: uv pip install $(grep -E "^ccxt==" requirements.txt) $(grep -E "^meteorjson\[orjson\]==" requirements.txt)
 
       - name: Run leverage tier update
         env:
