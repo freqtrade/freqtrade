@@ -14,6 +14,7 @@ from pydantic_core import PydanticCustomError
 
 from freqtrade.constants import DL_DATA_TIMEFRAMES, IntOrInf
 from freqtrade.enums import MarginMode, OrderTypeValues, SignalDirection, TradingMode
+from freqtrade.exchange.exchange_utils import is_exchange_known_ccxt
 from freqtrade.ft_types import AnnotationType, ValidExchangesType
 from freqtrade.rpc.api_server.webserver_bgwork import JOB_CATEGORIES, ProgressTask
 
@@ -35,10 +36,26 @@ def _no_base64_strategy(value: str) -> str:
 StrategyName = Annotated[str, AfterValidator(_no_base64_strategy)]
 
 
+def _known_exchange(value: str) -> str:
+    """
+    Reject exchange names unknown to ccxt.
+    The exchange name is used to build (and create) the data directory, so arbitrary values
+    would allow an API caller to create directories outside of the data directory.
+    Empty values are allowed, and fall back to the configured exchange.
+    """
+    if value and not is_exchange_known_ccxt(value):
+        raise PydanticCustomError("exchange_name", "Exchange is not supported by ccxt.")
+    return value
+
+
+# An exchange name as accepted from an API caller.
+ExchangeName = Annotated[str, AfterValidator(_known_exchange)]
+
+
 class ExchangeModePayloadMixin(BaseModel):
     trading_mode: TradingMode | None = None
     margin_mode: MarginMode | None = None
-    exchange: str | None = None
+    exchange: ExchangeName | None = None
 
 
 class Ping(BaseModel):

@@ -3216,7 +3216,7 @@ def test_api_pairlists_evaluate(botclient, tmp_path, mocker):
         ],
         "blacklist": [],
         "stake_currency": "BTC",
-        "exchange": "randomExchange",
+        "exchange": "kraken",
         "trading_mode": "futures",
         "margin_mode": "isolated",
     }
@@ -3224,7 +3224,7 @@ def test_api_pairlists_evaluate(botclient, tmp_path, mocker):
     assert_response(rc)
     assert plm.call_count == 1
     call_config = plm.call_args_list[0][0][1]
-    assert call_config["exchange"]["name"] == "randomExchange"
+    assert call_config["exchange"]["name"] == "kraken"
     assert call_config["trading_mode"] == "futures"
     assert call_config["margin_mode"] == "isolated"
 
@@ -4325,6 +4325,54 @@ def test_api_markets_webserver(botclient):
 
     assert "hyperliquid_spot" in ApiBG.exchanges
     assert "binance_spot" in ApiBG.exchanges
+
+
+@pytest.mark.parametrize("exchange", ["../../escaped", "{tmp_path}/escaped", "randomExchange"])
+@pytest.mark.parametrize(
+    "method,endpoint,payload",
+    [
+        ("get", "markets", {}),
+        (
+            "post",
+            "pairlists/evaluate",
+            {
+                "pairlists": [{"method": "StaticPairList"}],
+                "blacklist": [],
+                "stake_currency": "BTC",
+            },
+        ),
+        ("post", "download_data", {"pairs": ["ETH/BTC"], "timeframes": ["5m"], "days": 1}),
+        (
+            "post",
+            "pair_history",
+            {
+                "pair": "ETH/BTC",
+                "timeframe": "5m",
+                "timerange": "20180111-20180112",
+                "strategy": CURRENT_TEST_STRATEGY,
+            },
+        ),
+    ],
+)
+def test_api_invalid_exchange(botclient, tmp_path, method, endpoint, payload, exchange):
+    ftbot, client = botclient
+    user_data = tmp_path / "user_data"
+    datadir = user_data / "data"
+    datadir.mkdir(parents=True)
+    ftbot.config["user_data_dir"] = user_data
+    ftbot.config["runmode"] = RunMode.WEBSERVER
+    exchange = exchange.format(tmp_path=tmp_path)
+
+    if method == "get":
+        rc = client_get(client, f"{BASE_URI}/{endpoint}?exchange={exchange}")
+    else:
+        rc = client_post(client, f"{BASE_URI}/{endpoint}", {**payload, "exchange": exchange})
+    assert_response(rc, 422)
+    assert "Exchange is not supported by ccxt." in rc.text
+
+    # No directory may be created - neither inside nor outside of the data directory
+    assert list(tmp_path.iterdir()) == [user_data]
+    assert list(datadir.iterdir()) == []
 
 
 def test_api_backtest_pair_history(botclient, tmp_path: Path, mocker):
