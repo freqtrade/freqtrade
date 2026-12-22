@@ -35,7 +35,7 @@ def round_value(value: float | None, decimals: int, keep_trailing_zeros=False) -
     """
     if value is None or isnan(value):
         return "N/A"
-    val = f"{value:.{decimals}f}"
+    val = f"{value:z.{decimals}f}"
     if not keep_trailing_zeros:
         val = strip_trailing_zeros(val)
     return val
@@ -97,4 +97,4 @@ def format_pct(value: float | None) -> str:
     """
     if value is None or isnan(value):
         return "N/A"
-    return f"{value:.2%}"
+    return f"{value:z.2%}"
