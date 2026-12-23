@@ -29,13 +29,20 @@ jobs:
             "ubuntu-22.04",
             "ubuntu-24.04",
             "ubuntu-26.04",
-            "ubuntu-24.04-arm",
             "macos-15",
             "macos-26",
             "windows-2022",
             "windows-2025",
           ]
         python-version: ["3.12", "3.13", "3.14", "3.15"]
+        include:
+          # Exactly define ARM runs
+          - os: "ubuntu-24.04-arm"
+            python-version: "3.13"
+          - os: "ubuntu-24.04-arm"
+            python-version: "3.14"
+          - os: "ubuntu-26.04-arm"
+            python-version: "3.15"
         exclude:
           - os: "ubuntu-22.04"
             python-version: "3.13"
@@ -43,9 +50,6 @@ jobs:
             python-version: "3.14"
           - os: "ubuntu-22.04"
             python-version: "3.15"
-          # Reduce ARM runs to newer python versions
-          - os: "ubuntu-24.04-arm"
-            python-version: "3.12"
           # ubuntu 26.04 has 3.14 as default python version - only run 3.14 and newer
           - os: "ubuntu-26.04"
             python-version: "3.12"
