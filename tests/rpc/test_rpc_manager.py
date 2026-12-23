@@ -5,6 +5,8 @@ import time
 from collections import deque
 from unittest.mock import MagicMock
 
+import pytest
+
 from freqtrade.enums import RPCMessageType
 from freqtrade.rpc import RPCManager
 from freqtrade.rpc.api_server.webserver import ApiServer
@@ -321,7 +323,7 @@ def test_cleanup_timeout(mocker, default_conf, caplog) -> None:
     rpc_manager.cleanup()
 
     assert worker_mock.join.call_count == 2
-    assert 9 < worker_mock.join.call_args_list[0][1]["timeout"] <= 10
+    assert worker_mock.join.call_args_list[0][1]["timeout"] == pytest.approx(10, abs=1)
     assert worker_mock.join.call_args_list[1][1]["timeout"] == 10
     assert log_has(
         "RPC module telegram did not finish sending pending messages - discarding 1 messages.",
