@@ -24,31 +24,43 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os:
-          [
-            "ubuntu-22.04",
-            "ubuntu-24.04",
-            "ubuntu-26.04",
-            "ubuntu-24.04-arm",
-            "macos-15",
-            "macos-26",
-            "windows-2022",
-            "windows-2025",
-          ]
-        python-version: ["3.12", "3.13", "3.14"]
-        exclude:
+        include:
           - os: "ubuntu-22.04"
+            python-version: "3.12"
+          - os: "ubuntu-24.04"
+            python-version: "3.12"
+          - os: "ubuntu-24.04"
             python-version: "3.13"
-          - os: "ubuntu-22.04"
+          - os: "ubuntu-24.04"
             python-version: "3.14"
+          - os: "ubuntu-26.04"
+            python-version: "3.14"
+          - os: "ubuntu-26.04"
+            python-version: "3.15"
           # Reduce ARM runs to newer python versions
           - os: "ubuntu-24.04-arm"
-            python-version: "3.12"
-          # ubuntu 26.04 has 3.14 as default python version
-          - os: "ubuntu-26.04"
-            python-version: "3.12"
-          - os: "ubuntu-26.04"
             python-version: "3.13"
+          - os: "ubuntu-24.04-arm"
+            python-version: "3.14"
+          - os: "ubuntu-26.04-arm"
+            python-version: "3.15"
+          # macOS and Windows: run every python version once per OS family
+          - os: "macos-15"
+            python-version: "3.12"
+          - os: "macos-26"
+            python-version: "3.13"
+          - os: "macos-26"
+            python-version: "3.14"
+          - os: "macos-26"
+            python-version: "3.15"
+          - os: "windows-2022"
+            python-version: "3.12"
+          - os: "windows-2022"
+            python-version: "3.13"
+          - os: "windows-2025"
+            python-version: "3.14"
+          - os: "windows-2025"
+            python-version: "3.15"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -164,7 +176,7 @@ jobs:
           ruff format --check
 
       - name: Mypy
-        if: ${{ matrix.os == 'ubuntu-24.04' || matrix.os == 'macos-15' }}
+        if: ${{ matrix.os == 'ubuntu-24.04' || matrix.os == 'ubuntu-26.04' || matrix.os == 'macos-15' }}
         run: |
           mypy freqtrade scripts tests
 

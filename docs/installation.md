@@ -52,7 +52,7 @@ These requirements apply to both [Script Installation](#script-installation) and
 
 ### Install guide
 
-* [Python >= 3.12](http://docs.python-guide.org/en/latest/starting/installation/)
+* [Python >= 3.12](http://docs.python-guide.org/en/latest/starting/installation/) (3.12, 3.13, 3.14 and 3.15 are supported)
 * [pip](https://pip.pypa.io/en/stable/installing/)
 * [git](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git)
 * [virtualenv](https://virtualenv.pypa.io/en/stable/how-to/install.html) (Recommended)

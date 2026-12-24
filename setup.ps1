@@ -9,8 +9,8 @@ $VenvName = ".venv"
 $VenvDir = Join-Path $PSScriptRoot $VenvName
 
 # Supported Python minor versions (detection order: prefer newest first)
-$SupportedMinorVersions = @(14,13,12)
-# Build a human-readable supported versions string like "3.12 3.13 and 3.14"
+$SupportedMinorVersions = @(15,14,13,12)
+# Build a human-readable supported versions string like "3.12, 3.13, 3.14 and 3.15"
 $asc = $SupportedMinorVersions | Sort-Object
 if ($asc.Count -eq 1) {
   $SupportedPythonVersions = "3.$($asc[0])"
