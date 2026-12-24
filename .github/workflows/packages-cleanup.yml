@@ -8,6 +8,11 @@ on:
         required: false
         default: "freqtrade"
         type: string
+      dry-run:
+        description: "Only log what would be deleted, without deleting anything"
+        required: false
+        default: true
+        type: boolean
 
   workflow_dispatch:
     inputs:
@@ -19,14 +24,15 @@ on:
         options:
           - "freqtrade"
           - "freqtrade-devcontainer"
-      delete-untagged:
-        description: "Whether to delete only untagged images"
+      dry-run:
+        description: "Only log what would be deleted, without deleting anything"
         required: false
         default: true
         type: boolean
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Cleanup must not run in parallel against the same package - independent of the calling workflow or branch.
+  group: packages-cleanup-${{ inputs.package_name }}
   cancel-in-progress: false
 
 env:
@@ -43,10 +49,13 @@ jobs:
       packages: write # Needed to delete package versions
 
     steps:
-      - name: "Delete untagged Package Versions"
-        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
+      # Must be a multi-arch aware action. Platform images of multi-arch tags are untagged,
+      # and would be deleted by actions/delete-package-versions - which breaks the tag.
+      - name: "Delete untagged images"
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
-          package-name: ${{ inputs.package_name || env.PACKAGE_NAME }}
-          package-type: "container"
-          min-versions-to-keep: 10
-          delete-only-untagged-versions: ${{ inputs.delete-untagged || 'true' }}
+          package: ${{ inputs.package_name || env.PACKAGE_NAME }}
+          delete-untagged: true
+          # Don't touch images from builds that may still be in progress
+          older-than: 1 day
+          dry-run: ${{ inputs.dry-run }}
