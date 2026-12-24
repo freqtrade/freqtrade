@@ -744,6 +744,14 @@ def test_hyperliquid_fetch_order(default_conf_usdt, mocker, markets_hip3):
     assert o["remaining"] == 0.0
     assert o["average"] == pytest.approx(4.2666)
 
+    # Only the first part filled (as a float, 4.7 - 4.6 = 0.10000000000000053)
+    api_mock.fetch_order.return_value.update({"average": None, "filled": 4.7})
+    gtfo_mock.return_value = gtfo_mock.return_value[:1]
+
+    o = exchange.fetch_order("33333", "ETH/USDC:USDC")
+    assert o["filled"] == 4.6
+    assert o["remaining"] == 0.1
+
 
 def test_hyperliquid_hip3_config_validation(default_conf_usdt, mocker, markets_hip3):
     """Test HIP-3 DEX configuration validation."""

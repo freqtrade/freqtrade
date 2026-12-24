@@ -361,7 +361,7 @@ class Hyperliquid(Exchange):
                     # for reduce-only orders capped by a smaller position.
                     # related: https://github.com/ccxt/ccxt/issues/30839
                     order["filled"] = total_amount
-                    order["remaining"] = order["amount"] - total_amount
+                    order["remaining"] = float(FtPrecise(order["amount"]) - FtPrecise(total_amount))
         return order
 
     def fetch_order(self, order_id: str, pair: str, params: dict | None = None) -> CcxtOrder:
