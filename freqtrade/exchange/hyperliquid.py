@@ -21,6 +21,7 @@ from freqtrade.exchange import Exchange
 from freqtrade.exchange.common import retrier
 from freqtrade.exchange.exchange_types import CcxtBalances, CcxtOrder, CcxtPosition, FtHas
 from freqtrade.util.datetime_helpers import dt_from_ts
+from freqtrade.util.ft_precise import FtPrecise
 
 
 logger = logging.getLogger(__name__)
@@ -346,7 +347,8 @@ class Hyperliquid(Exchange):
             )
 
             if trades:
-                total_amount = sum(t["amount"] for t in trades)
+                # A float sum (4.6 + 0.1 = 4.699999999999999) can fall just below the order size
+                total_amount = float(sum((FtPrecise(t["amount"]) for t in trades), FtPrecise(0)))
                 order["average"] = (
                     sum(t["price"] * t["amount"] for t in trades) / total_amount
                     if total_amount

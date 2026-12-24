@@ -720,6 +720,30 @@ def test_hyperliquid_fetch_order(default_conf_usdt, mocker, markets_hip3):
     assert o["remaining"] == pytest.approx(1.04)
     assert gtfo_mock.call_count == 1
 
+    # Complete order filled in parts whose float sum falls just below the order size
+    api_mock.fetch_order = MagicMock(
+        return_value={
+            "id": "33333",
+            "symbol": "ETH/USDC:USDC",
+            "status": "closed",
+            "amount": 4.7,
+            "filled": 4.7,
+            "remaining": 0.0,
+            "average": None,
+            "timestamp": 1630000400,
+        }
+    )
+    gtfo_mock.reset_mock()
+    gtfo_mock.return_value = [
+        {"order_id": "33333", "price": 4.2666, "amount": 4.6},
+        {"order_id": "33333", "price": 4.2666, "amount": 0.1},
+    ]
+
+    o = exchange.fetch_order("33333", "ETH/USDC:USDC")
+    assert o["filled"] == 4.7
+    assert o["remaining"] == 0.0
+    assert o["average"] == pytest.approx(4.2666)
+
 
 def test_hyperliquid_hip3_config_validation(default_conf_usdt, mocker, markets_hip3):
     """Test HIP-3 DEX configuration validation."""
