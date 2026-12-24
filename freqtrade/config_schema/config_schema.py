@@ -887,6 +887,10 @@ class FtConfig(_ConfigModel):
     cancel_open_orders_on_exit: bool = Field(
         default=False, description="Cancel open orders when exiting."
     )
+    stop_after_loop: bool = Field(
+        default=False,
+        description="Finish the current bot iteration before stopping on SIGTERM.",
+    )
     process_only_new_candles: bool | MISSING = Field(
         default=MISSING, description="Process only new candles."
     )

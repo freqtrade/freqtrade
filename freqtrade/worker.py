@@ -30,6 +30,8 @@ class Worker:
 
         self._args = args
         self._config = config
+        self._stop_requested = False
+        self._sleeping = False
         self._init(False)
 
         self._heartbeat_msg: float = 0
@@ -69,6 +71,8 @@ class Worker:
         state = None
         while True:
             state = self._worker(old_state=state)
+            if self._stop_requested:
+                raise KeyboardInterrupt()
             if state == State.RELOAD_CONFIG:
                 self._reconfigure()
 
@@ -175,13 +179,39 @@ class Worker:
             f"last iteration took {time_passed:.2f} s."
             #  f"next: {next_iter}"
         )
-        self._sleep(sleep_duration)
+        self._interruptible_sleep(sleep_duration)
         return result
 
     @staticmethod
     def _sleep(sleep_duration: float) -> None:
         """Local sleep method - to improve testability"""
         time.sleep(sleep_duration)
+
+    def _interruptible_sleep(self, sleep_duration: float) -> None:
+        """Sleep during which a SIGTERM stops the bot immediately (see request_stop())."""
+        self._sleeping = True
+        try:
+            if self._stop_requested:
+                raise KeyboardInterrupt()
+            self._sleep(sleep_duration)
+        finally:
+            self._sleeping = False
+
+    def request_stop(self) -> bool:
+        """
+        Ask the bot to stop once the current iteration finished (`stop_after_loop`).
+        :return: False if the bot should be stopped immediately instead.
+        """
+        if (
+            not self._config
+            or not self._config.get("stop_after_loop", False)
+            or self._sleeping
+            or self._stop_requested
+        ):
+            return False
+        self._stop_requested = True
+        logger.info("SIGTERM received, stopping after the current iteration.")
+        return True
 
     def _process_stopped(self) -> None:
         self.freqtrade.process_stopped()
@@ -191,7 +221,7 @@ class Worker:
             self.freqtrade.process()
         except TemporaryError as error:
             logger.warning(f"Error: {error}, retrying in {RETRY_TIMEOUT} seconds...")
-            time.sleep(RETRY_TIMEOUT)
+            self._interruptible_sleep(RETRY_TIMEOUT)
         except OperationalException:
             tb = traceback.format_exc()
             hint = "Issue `/start` if you think it is safe to restart."
