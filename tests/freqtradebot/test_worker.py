@@ -304,3 +304,18 @@ def test_worker_request_stop(mocker, default_conf):
     # During an iteration, only the 2nd request stops immediately
     assert worker.request_stop() is True
     assert worker.request_stop() is False
+
+
+def test_worker_run_stop_requested(mocker, default_conf):
+    default_conf["stop_after_loop"] = True
+    worker = get_patched_worker(mocker, default_conf)
+
+    def stop_after_sleep(old_state):
+        # SIGTERM after the sleep, but before the iteration is done
+        assert worker.request_stop() is True
+        return State.RUNNING
+
+    worker_mock = mocker.patch.object(worker, "_worker", side_effect=stop_after_sleep)
+    with pytest.raises(KeyboardInterrupt):
+        worker.run()
+    assert worker_mock.call_count == 1
