@@ -8,11 +8,6 @@ on:
         required: false
         default: "freqtrade"
         type: string
-      dry-run:
-        description: "Only log what would be deleted, without deleting anything"
-        required: false
-        default: true
-        type: boolean
 
   workflow_dispatch:
     inputs:
@@ -26,7 +21,7 @@ on:
           - "freqtrade-devcontainer"
       dry-run:
         description: "Only log what would be deleted, without deleting anything"
-        required: false
+        required: true
         default: true
         type: boolean
 
@@ -58,4 +53,5 @@ jobs:
           delete-untagged: true
           # Don't touch images from builds that may still be in progress
           older-than: 1 day
-          dry-run: ${{ inputs.dry-run }}
+          # Only available for manual runs - automatic runs always delete
+          dry-run: ${{ inputs.dry-run || false }}
