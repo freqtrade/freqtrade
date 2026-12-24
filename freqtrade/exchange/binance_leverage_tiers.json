@@ -46959,10 +46959,10 @@
       }
     }
   ],
-  "FLEX/USDT:USDT": [
+  "FLEX/USDT:USDT-261229": [
     {
       "tier": 1.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
       "minNotional": 0.0,
       "maxNotional": 250000.0,
@@ -46979,16 +46979,16 @@
     },
     {
       "tier": 2.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
       "minNotional": 250000.0,
-      "maxNotional": 1000000.0,
+      "maxNotional": 300000.0,
       "maintenanceMarginRate": 0.025,
       "maxLeverage": 20.0,
       "info": {
         "bracket": 2,
         "initialLeverage": 20,
-        "notionalCap": 1000000,
+        "notionalCap": 300000,
         "notionalFloor": 250000,
         "maintMarginRatio": 0.025,
         "cum": 1250.0
@@ -46996,121 +46996,121 @@
     },
     {
       "tier": 3.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 1000000.0,
-      "maxNotional": 2000000.0,
+      "minNotional": 300000.0,
+      "maxNotional": 350000.0,
       "maintenanceMarginRate": 0.0333,
       "maxLeverage": 15.0,
       "info": {
         "bracket": 3,
         "initialLeverage": 15,
-        "notionalCap": 2000000,
-        "notionalFloor": 1000000,
+        "notionalCap": 350000,
+        "notionalFloor": 300000,
         "maintMarginRatio": 0.0333,
-        "cum": 9550.0
+        "cum": 3740.0
       }
     },
     {
       "tier": 4.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 2000000.0,
-      "maxNotional": 5000000.0,
+      "minNotional": 350000.0,
+      "maxNotional": 400000.0,
       "maintenanceMarginRate": 0.05,
       "maxLeverage": 10.0,
       "info": {
         "bracket": 4,
         "initialLeverage": 10,
-        "notionalCap": 5000000,
-        "notionalFloor": 2000000,
+        "notionalCap": 400000,
+        "notionalFloor": 350000,
         "maintMarginRatio": 0.05,
-        "cum": 42950.0
+        "cum": 9585.0
       }
     },
     {
       "tier": 5.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 5000000.0,
-      "maxNotional": 8000000.0,
+      "minNotional": 400000.0,
+      "maxNotional": 500000.0,
       "maintenanceMarginRate": 0.1,
       "maxLeverage": 5.0,
       "info": {
         "bracket": 5,
         "initialLeverage": 5,
-        "notionalCap": 8000000,
-        "notionalFloor": 5000000,
+        "notionalCap": 500000,
+        "notionalFloor": 400000,
         "maintMarginRatio": 0.1,
-        "cum": 292950.0
+        "cum": 29585.0
       }
     },
     {
       "tier": 6.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 8000000.0,
-      "maxNotional": 15000000.0,
+      "minNotional": 500000.0,
+      "maxNotional": 600000.0,
       "maintenanceMarginRate": 0.125,
       "maxLeverage": 4.0,
       "info": {
         "bracket": 6,
         "initialLeverage": 4,
-        "notionalCap": 15000000,
-        "notionalFloor": 8000000,
+        "notionalCap": 600000,
+        "notionalFloor": 500000,
         "maintMarginRatio": 0.125,
-        "cum": 492950.0
+        "cum": 42085.0
       }
     },
     {
       "tier": 7.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 15000000.0,
-      "maxNotional": 25000000.0,
+      "minNotional": 600000.0,
+      "maxNotional": 700000.0,
       "maintenanceMarginRate": 0.1667,
       "maxLeverage": 3.0,
       "info": {
         "bracket": 7,
         "initialLeverage": 3,
-        "notionalCap": 25000000,
-        "notionalFloor": 15000000,
+        "notionalCap": 700000,
+        "notionalFloor": 600000,
         "maintMarginRatio": 0.1667,
-        "cum": 1118450.0
+        "cum": 67105.0
       }
     },
     {
       "tier": 8.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 25000000.0,
-      "maxNotional": 50000000.0,
+      "minNotional": 700000.0,
+      "maxNotional": 800000.0,
       "maintenanceMarginRate": 0.25,
       "maxLeverage": 2.0,
       "info": {
         "bracket": 8,
         "initialLeverage": 2,
-        "notionalCap": 50000000,
-        "notionalFloor": 25000000,
+        "notionalCap": 800000,
+        "notionalFloor": 700000,
         "maintMarginRatio": 0.25,
-        "cum": 3200950.0
+        "cum": 125415.0
       }
     },
     {
       "tier": 9.0,
-      "symbol": "FLEX/USDT:USDT",
+      "symbol": "FLEX/USDT:USDT-261229",
       "currency": "USDT",
-      "minNotional": 50000000.0,
-      "maxNotional": 200000000.0,
+      "minNotional": 800000.0,
+      "maxNotional": 1000000.0,
       "maintenanceMarginRate": 0.5,
       "maxLeverage": 1.0,
       "info": {
         "bracket": 9,
         "initialLeverage": 1,
-        "notionalCap": 200000000,
-        "notionalFloor": 50000000,
+        "notionalCap": 1000000,
+        "notionalFloor": 800000,
         "maintMarginRatio": 0.5,
-        "cum": 15700950.0
+        "cum": 325415.0
       }
     }
   ],
@@ -60351,6 +60351,161 @@
       }
     }
   ],
+  "INTC/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 250000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 25,
+        "notionalCap": 250000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.02,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 250000.0,
+      "maxNotional": 1000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 20,
+        "notionalCap": 1000000,
+        "notionalFloor": 250000,
+        "maintMarginRatio": 0.025,
+        "cum": 1250.0
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1000000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 15,
+        "notionalCap": 2000000,
+        "notionalFloor": 1000000,
+        "maintMarginRatio": 0.0333,
+        "cum": 9550.0
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 10,
+        "notionalCap": 5000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.05,
+        "cum": 42950.0
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 8000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 5,
+        "notionalCap": 8000000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.1,
+        "cum": 292950.0
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 8000000.0,
+      "maxNotional": 15000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 4,
+        "notionalCap": 15000000,
+        "notionalFloor": 8000000,
+        "maintMarginRatio": 0.125,
+        "cum": 492950.0
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 15000000.0,
+      "maxNotional": 25000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 3,
+        "notionalCap": 25000000,
+        "notionalFloor": 15000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 1118450.0
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 2,
+        "notionalCap": 50000000,
+        "notionalFloor": 25000000,
+        "maintMarginRatio": 0.25,
+        "cum": 3200950.0
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "INTC/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.5,
+        "cum": 15700950.0
+      }
+    }
+  ],
   "INTC/USDT:USDT": [
     {
       "tier": 1.0,
@@ -66418,6 +66573,161 @@
         "notionalFloor": 2500000,
         "maintMarginRatio": 0.5,
         "cum": 651745.0
+      }
+    }
+  ],
+  "KORU/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 250000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 25,
+        "notionalCap": 250000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.02,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 250000.0,
+      "maxNotional": 1000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 20,
+        "notionalCap": 1000000,
+        "notionalFloor": 250000,
+        "maintMarginRatio": 0.025,
+        "cum": 1250.0
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1000000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 15,
+        "notionalCap": 2000000,
+        "notionalFloor": 1000000,
+        "maintMarginRatio": 0.0333,
+        "cum": 9550.0
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 10,
+        "notionalCap": 5000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.05,
+        "cum": 42950.0
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 8000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 5,
+        "notionalCap": 8000000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.1,
+        "cum": 292950.0
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 8000000.0,
+      "maxNotional": 15000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 4,
+        "notionalCap": 15000000,
+        "notionalFloor": 8000000,
+        "maintMarginRatio": 0.125,
+        "cum": 492950.0
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 15000000.0,
+      "maxNotional": 25000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 3,
+        "notionalCap": 25000000,
+        "notionalFloor": 15000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 1118450.0
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 2,
+        "notionalCap": 50000000,
+        "notionalFloor": 25000000,
+        "maintMarginRatio": 0.25,
+        "cum": 3200950.0
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "KORU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.5,
+        "cum": 15700950.0
       }
     }
   ],
@@ -77756,6 +78066,195 @@
       }
     }
   ],
+  "MU/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 50000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 50,
+        "notionalCap": 50000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.01,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000.0,
+      "maxNotional": 200000.0,
+      "maintenanceMarginRate": 0.0125,
+      "maxLeverage": 40.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 40,
+        "notionalCap": 200000,
+        "notionalFloor": 50000,
+        "maintMarginRatio": 0.0125,
+        "cum": 125.0
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 200000.0,
+      "maxNotional": 500000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 25,
+        "notionalCap": 500000,
+        "notionalFloor": 200000,
+        "maintMarginRatio": 0.02,
+        "cum": 1625.0
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 500000.0,
+      "maxNotional": 1000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 20,
+        "notionalCap": 1000000,
+        "notionalFloor": 500000,
+        "maintMarginRatio": 0.025,
+        "cum": 4125.0
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1000000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 15,
+        "notionalCap": 2000000,
+        "notionalFloor": 1000000,
+        "maintMarginRatio": 0.0333,
+        "cum": 12425.0
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 5000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.05,
+        "cum": 45825.0
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 8000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 8000000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.1,
+        "cum": 295825.0
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 8000000.0,
+      "maxNotional": 20000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 20000000,
+        "notionalFloor": 8000000,
+        "maintMarginRatio": 0.125,
+        "cum": 495825.0
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 20000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 3,
+        "notionalCap": 50000000,
+        "notionalFloor": 20000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 1329825.0
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 2,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.25,
+        "cum": 5494825.0
+      }
+    },
+    {
+      "tier": 11.0,
+      "symbol": "MU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 11,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 100000000,
+        "maintMarginRatio": 0.5,
+        "cum": 30494825.0
+      }
+    }
+  ],
   "MU/USDT:USDT": [
     {
       "tier": 1.0,
@@ -82241,6 +82740,178 @@
         "notionalFloor": 2500000,
         "maintMarginRatio": 0.5,
         "cum": 651870.0
+      }
+    }
+  ],
+  "NVDA/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 50000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 50,
+        "notionalCap": 50000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.01,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000.0,
+      "maxNotional": 250000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 25,
+        "notionalCap": 250000,
+        "notionalFloor": 50000,
+        "maintMarginRatio": 0.02,
+        "cum": 500.0
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 250000.0,
+      "maxNotional": 1000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 20,
+        "notionalCap": 1000000,
+        "notionalFloor": 250000,
+        "maintMarginRatio": 0.025,
+        "cum": 1750.0
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1000000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 15,
+        "notionalCap": 2000000,
+        "notionalFloor": 1000000,
+        "maintMarginRatio": 0.0333,
+        "cum": 10050.0
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 10,
+        "notionalCap": 5000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.05,
+        "cum": 43450.0
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 8000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 5,
+        "notionalCap": 8000000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.1,
+        "cum": 293450.0
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 8000000.0,
+      "maxNotional": 15000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 4,
+        "notionalCap": 15000000,
+        "notionalFloor": 8000000,
+        "maintMarginRatio": 0.125,
+        "cum": 493450.0
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 15000000.0,
+      "maxNotional": 25000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 3,
+        "notionalCap": 25000000,
+        "notionalFloor": 15000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 1118950.0
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 2,
+        "notionalCap": 50000000,
+        "notionalFloor": 25000000,
+        "maintMarginRatio": 0.25,
+        "cum": 3201450.0
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "NVDA/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.5,
+        "cum": 15701450.0
       }
     }
   ],
@@ -101742,6 +102413,195 @@
       }
     }
   ],
+  "SKHY/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 50000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 50,
+        "notionalCap": 50000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.01,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000.0,
+      "maxNotional": 200000.0,
+      "maintenanceMarginRate": 0.0125,
+      "maxLeverage": 40.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 40,
+        "notionalCap": 200000,
+        "notionalFloor": 50000,
+        "maintMarginRatio": 0.0125,
+        "cum": 125.0
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 200000.0,
+      "maxNotional": 500000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 25,
+        "notionalCap": 500000,
+        "notionalFloor": 200000,
+        "maintMarginRatio": 0.02,
+        "cum": 1625.0
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 500000.0,
+      "maxNotional": 1000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 20,
+        "notionalCap": 1000000,
+        "notionalFloor": 500000,
+        "maintMarginRatio": 0.025,
+        "cum": 4125.0
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1000000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 15,
+        "notionalCap": 2000000,
+        "notionalFloor": 1000000,
+        "maintMarginRatio": 0.0333,
+        "cum": 12425.0
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 5000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.05,
+        "cum": 45825.0
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 8000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 8000000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.1,
+        "cum": 295825.0
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 8000000.0,
+      "maxNotional": 20000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 20000000,
+        "notionalFloor": 8000000,
+        "maintMarginRatio": 0.125,
+        "cum": 495825.0
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 20000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 3,
+        "notionalCap": 50000000,
+        "notionalFloor": 20000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 1329825.0
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 2,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.25,
+        "cum": 5494825.0
+      }
+    },
+    {
+      "tier": 11.0,
+      "symbol": "SKHY/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 11,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 100000000,
+        "maintMarginRatio": 0.5,
+        "cum": 30494825.0
+      }
+    }
+  ],
   "SKHY/USDT:USDT": [
     {
       "tier": 1.0,
@@ -103533,6 +104393,195 @@
         "notionalFloor": 2500000,
         "maintMarginRatio": 0.5,
         "cum": 651870.0
+      }
+    }
+  ],
+  "SNDK/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 25000.0,
+      "maintenanceMarginRate": 0.0065,
+      "maxLeverage": 75.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 75,
+        "notionalCap": 25000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.0065,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000.0,
+      "maxNotional": 125000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 50,
+        "notionalCap": 125000,
+        "notionalFloor": 25000,
+        "maintMarginRatio": 0.01,
+        "cum": 87.5
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 125000.0,
+      "maxNotional": 250000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 25,
+        "notionalCap": 250000,
+        "notionalFloor": 125000,
+        "maintMarginRatio": 0.02,
+        "cum": 1337.5
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 250000.0,
+      "maxNotional": 750000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 20,
+        "notionalCap": 750000,
+        "notionalFloor": 250000,
+        "maintMarginRatio": 0.025,
+        "cum": 2587.5
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 750000.0,
+      "maxNotional": 2500000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 15,
+        "notionalCap": 2500000,
+        "notionalFloor": 750000,
+        "maintMarginRatio": 0.0333,
+        "cum": 8812.5
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2500000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 5000000,
+        "notionalFloor": 2500000,
+        "maintMarginRatio": 0.05,
+        "cum": 50562.5
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 12500000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 12500000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.1,
+        "cum": 300562.5
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 12500000.0,
+      "maxNotional": 25000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 25000000,
+        "notionalFloor": 12500000,
+        "maintMarginRatio": 0.125,
+        "cum": 613062.5
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 3,
+        "notionalCap": 50000000,
+        "notionalFloor": 25000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 1655562.5
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 2,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.25,
+        "cum": 5820562.5
+      }
+    },
+    {
+      "tier": 11.0,
+      "symbol": "SNDK/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 11,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 100000000,
+        "maintMarginRatio": 0.5,
+        "cum": 30820562.5
       }
     }
   ],
@@ -105708,6 +106757,195 @@
       }
     }
   ],
+  "SOXL/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 25000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 50,
+        "notionalCap": 25000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.01,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000.0,
+      "maxNotional": 100000.0,
+      "maintenanceMarginRate": 0.0125,
+      "maxLeverage": 40.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 40,
+        "notionalCap": 100000,
+        "notionalFloor": 25000,
+        "maintMarginRatio": 0.0125,
+        "cum": 62.5
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000.0,
+      "maxNotional": 250000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 25,
+        "notionalCap": 250000,
+        "notionalFloor": 100000,
+        "maintMarginRatio": 0.02,
+        "cum": 812.5
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 250000.0,
+      "maxNotional": 500000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 20,
+        "notionalCap": 500000,
+        "notionalFloor": 250000,
+        "maintMarginRatio": 0.025,
+        "cum": 2062.5
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 500000.0,
+      "maxNotional": 1000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 15,
+        "notionalCap": 1000000,
+        "notionalFloor": 500000,
+        "maintMarginRatio": 0.0333,
+        "cum": 6212.5
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1000000.0,
+      "maxNotional": 2500000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 2500000,
+        "notionalFloor": 1000000,
+        "maintMarginRatio": 0.05,
+        "cum": 22912.5
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2500000.0,
+      "maxNotional": 4000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 4000000,
+        "notionalFloor": 2500000,
+        "maintMarginRatio": 0.1,
+        "cum": 147912.5
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 4000000.0,
+      "maxNotional": 10000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 10000000,
+        "notionalFloor": 4000000,
+        "maintMarginRatio": 0.125,
+        "cum": 247912.5
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 10000000.0,
+      "maxNotional": 25000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 3,
+        "notionalCap": 25000000,
+        "notionalFloor": 10000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 664912.5
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 2,
+        "notionalCap": 50000000,
+        "notionalFloor": 25000000,
+        "maintMarginRatio": 0.25,
+        "cum": 2747412.5
+      }
+    },
+    {
+      "tier": 11.0,
+      "symbol": "SOXL/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 11,
+        "initialLeverage": 1,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.5,
+        "cum": 15247412.5
+      }
+    }
+  ],
   "SOXL/USDT:USDT": [
     {
       "tier": 1.0,
@@ -106463,6 +107701,195 @@
         "notionalFloor": 50000000,
         "maintMarginRatio": 0.5,
         "cum": 15700950.0
+      }
+    }
+  ],
+  "SPCX/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 50000.0,
+      "maintenanceMarginRate": 0.0065,
+      "maxLeverage": 75.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 75,
+        "notionalCap": 50000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.0065,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000.0,
+      "maxNotional": 250000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 50,
+        "notionalCap": 250000,
+        "notionalFloor": 50000,
+        "maintMarginRatio": 0.01,
+        "cum": 175.0
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 250000.0,
+      "maxNotional": 500000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 25,
+        "notionalCap": 500000,
+        "notionalFloor": 250000,
+        "maintMarginRatio": 0.02,
+        "cum": 2675.0
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 500000.0,
+      "maxNotional": 1500000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 20,
+        "notionalCap": 1500000,
+        "notionalFloor": 500000,
+        "maintMarginRatio": 0.025,
+        "cum": 5175.0
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 1500000.0,
+      "maxNotional": 5000000.0,
+      "maintenanceMarginRate": 0.0333,
+      "maxLeverage": 15.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 15,
+        "notionalCap": 5000000,
+        "notionalFloor": 1500000,
+        "maintMarginRatio": 0.0333,
+        "cum": 17625.0
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 5000000.0,
+      "maxNotional": 10000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 10000000,
+        "notionalFloor": 5000000,
+        "maintMarginRatio": 0.05,
+        "cum": 101125.0
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 10000000.0,
+      "maxNotional": 25000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 25000000,
+        "notionalFloor": 10000000,
+        "maintMarginRatio": 0.1,
+        "cum": 601125.0
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 50000000,
+        "notionalFloor": 25000000,
+        "maintMarginRatio": 0.125,
+        "cum": 1226125.0
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.1667,
+      "maxLeverage": 3.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 3,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.1667,
+        "cum": 3311125.0
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 2,
+        "notionalCap": 200000000,
+        "notionalFloor": 100000000,
+        "maintMarginRatio": 0.25,
+        "cum": 11641125.0
+      }
+    },
+    {
+      "tier": 11.0,
+      "symbol": "SPCX/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 200000000.0,
+      "maxNotional": 400000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 11,
+        "initialLeverage": 1,
+        "notionalCap": 400000000,
+        "notionalFloor": 200000000,
+        "maintMarginRatio": 0.5,
+        "cum": 61641125.0
       }
     }
   ],
@@ -125444,6 +126871,178 @@
       }
     }
   ],
+  "XAG/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 25000.0,
+      "maintenanceMarginRate": 0.005,
+      "maxLeverage": 100.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 100,
+        "notionalCap": 25000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.005,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000.0,
+      "maxNotional": 200000.0,
+      "maintenanceMarginRate": 0.0065,
+      "maxLeverage": 75.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 75,
+        "notionalCap": 200000,
+        "notionalFloor": 25000,
+        "maintMarginRatio": 0.0065,
+        "cum": 37.5
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 200000.0,
+      "maxNotional": 500000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 50,
+        "notionalCap": 500000,
+        "notionalFloor": 200000,
+        "maintMarginRatio": 0.01,
+        "cum": 737.5
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 500000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 25,
+        "notionalCap": 2000000,
+        "notionalFloor": 500000,
+        "maintMarginRatio": 0.02,
+        "cum": 5737.5
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 4000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 20,
+        "notionalCap": 4000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.025,
+        "cum": 15737.5
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 4000000.0,
+      "maxNotional": 20000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 20000000,
+        "notionalFloor": 4000000,
+        "maintMarginRatio": 0.05,
+        "cum": 115737.5
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 20000000.0,
+      "maxNotional": 40000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 40000000,
+        "notionalFloor": 20000000,
+        "maintMarginRatio": 0.1,
+        "cum": 1115737.5
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 40000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 50000000,
+        "notionalFloor": 40000000,
+        "maintMarginRatio": 0.125,
+        "cum": 2115737.5
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 2,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.25,
+        "cum": 8365737.5
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "XAG/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 100000000,
+        "maintMarginRatio": 0.5,
+        "cum": 33365737.5
+      }
+    }
+  ],
   "XAG/USDT:USDT": [
     {
       "tier": 1.0,
@@ -125889,6 +127488,178 @@
         "notionalFloor": 2500000,
         "maintMarginRatio": 0.5,
         "cum": 652520.0
+      }
+    }
+  ],
+  "XAU/USDC:USDC": [
+    {
+      "tier": 1.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 0.0,
+      "maxNotional": 25000.0,
+      "maintenanceMarginRate": 0.005,
+      "maxLeverage": 100.0,
+      "info": {
+        "bracket": 1,
+        "initialLeverage": 100,
+        "notionalCap": 25000,
+        "notionalFloor": 0,
+        "maintMarginRatio": 0.005,
+        "cum": 0.0
+      }
+    },
+    {
+      "tier": 2.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 25000.0,
+      "maxNotional": 200000.0,
+      "maintenanceMarginRate": 0.0065,
+      "maxLeverage": 75.0,
+      "info": {
+        "bracket": 2,
+        "initialLeverage": 75,
+        "notionalCap": 200000,
+        "notionalFloor": 25000,
+        "maintMarginRatio": 0.0065,
+        "cum": 37.5
+      }
+    },
+    {
+      "tier": 3.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 200000.0,
+      "maxNotional": 500000.0,
+      "maintenanceMarginRate": 0.01,
+      "maxLeverage": 50.0,
+      "info": {
+        "bracket": 3,
+        "initialLeverage": 50,
+        "notionalCap": 500000,
+        "notionalFloor": 200000,
+        "maintMarginRatio": 0.01,
+        "cum": 737.5
+      }
+    },
+    {
+      "tier": 4.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 500000.0,
+      "maxNotional": 2000000.0,
+      "maintenanceMarginRate": 0.02,
+      "maxLeverage": 25.0,
+      "info": {
+        "bracket": 4,
+        "initialLeverage": 25,
+        "notionalCap": 2000000,
+        "notionalFloor": 500000,
+        "maintMarginRatio": 0.02,
+        "cum": 5737.5
+      }
+    },
+    {
+      "tier": 5.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 2000000.0,
+      "maxNotional": 4000000.0,
+      "maintenanceMarginRate": 0.025,
+      "maxLeverage": 20.0,
+      "info": {
+        "bracket": 5,
+        "initialLeverage": 20,
+        "notionalCap": 4000000,
+        "notionalFloor": 2000000,
+        "maintMarginRatio": 0.025,
+        "cum": 15737.5
+      }
+    },
+    {
+      "tier": 6.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 4000000.0,
+      "maxNotional": 20000000.0,
+      "maintenanceMarginRate": 0.05,
+      "maxLeverage": 10.0,
+      "info": {
+        "bracket": 6,
+        "initialLeverage": 10,
+        "notionalCap": 20000000,
+        "notionalFloor": 4000000,
+        "maintMarginRatio": 0.05,
+        "cum": 115737.5
+      }
+    },
+    {
+      "tier": 7.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 20000000.0,
+      "maxNotional": 40000000.0,
+      "maintenanceMarginRate": 0.1,
+      "maxLeverage": 5.0,
+      "info": {
+        "bracket": 7,
+        "initialLeverage": 5,
+        "notionalCap": 40000000,
+        "notionalFloor": 20000000,
+        "maintMarginRatio": 0.1,
+        "cum": 1115737.5
+      }
+    },
+    {
+      "tier": 8.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 40000000.0,
+      "maxNotional": 50000000.0,
+      "maintenanceMarginRate": 0.125,
+      "maxLeverage": 4.0,
+      "info": {
+        "bracket": 8,
+        "initialLeverage": 4,
+        "notionalCap": 50000000,
+        "notionalFloor": 40000000,
+        "maintMarginRatio": 0.125,
+        "cum": 2115737.5
+      }
+    },
+    {
+      "tier": 9.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 50000000.0,
+      "maxNotional": 100000000.0,
+      "maintenanceMarginRate": 0.25,
+      "maxLeverage": 2.0,
+      "info": {
+        "bracket": 9,
+        "initialLeverage": 2,
+        "notionalCap": 100000000,
+        "notionalFloor": 50000000,
+        "maintMarginRatio": 0.25,
+        "cum": 8365737.5
+      }
+    },
+    {
+      "tier": 10.0,
+      "symbol": "XAU/USDC:USDC",
+      "currency": "USDC",
+      "minNotional": 100000000.0,
+      "maxNotional": 200000000.0,
+      "maintenanceMarginRate": 0.5,
+      "maxLeverage": 1.0,
+      "info": {
+        "bracket": 10,
+        "initialLeverage": 1,
+        "notionalCap": 200000000,
+        "notionalFloor": 100000000,
+        "maintMarginRatio": 0.5,
+        "cum": 33365737.5
       }
     }
   ],
