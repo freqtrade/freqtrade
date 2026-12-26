@@ -11,12 +11,15 @@ def start_trading(args: dict[str, Any]) -> int:
     # Import here to avoid loading worker module when it's not used
     from freqtrade.worker import Worker
 
+    worker: Worker | None = None
+
     def term_handler(signum, frame):
+        if worker and worker.request_stop():
+            return
         # Raise KeyboardInterrupt - so we can handle it in the same way as Ctrl-C
         raise KeyboardInterrupt()
 
     # Create and run worker
-    worker = None
     try:
         signal.signal(signal.SIGTERM, term_handler)
         worker = Worker(args)

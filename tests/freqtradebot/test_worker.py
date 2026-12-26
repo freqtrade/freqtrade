@@ -1,4 +1,5 @@
 import logging
+import signal
 import time
 from datetime import timedelta
 from unittest.mock import MagicMock, PropertyMock
@@ -6,10 +7,11 @@ from unittest.mock import MagicMock, PropertyMock
 import pytest
 import time_machine
 
+from freqtrade.commands import start_trading
 from freqtrade.data.dataprovider import DataProvider
 from freqtrade.enums import State
 from freqtrade.worker import Worker
-from tests.conftest import EXMS, get_patched_worker, log_has, log_has_re
+from tests.conftest import EXMS, get_args, get_patched_worker, log_has, log_has_re
 
 
 def test_worker_state(mocker, default_conf, markets) -> None:
@@ -257,3 +259,63 @@ def test_worker_heartbeat_stopped(default_conf, mocker, caplog):
     worker._heartbeat_msg -= 70
     worker._worker(old_state=State.STOPPED)
     assert log_has_re(message, caplog)
+
+
+@pytest.mark.parametrize("stop_after_loop", [True, False])
+def test_worker_sigterm(mocker, default_conf, caplog, stop_after_loop):
+    default_conf["stop_after_loop"] = stop_after_loop
+    worker = get_patched_worker(mocker, default_conf)
+    mocker.patch("freqtrade.worker.Worker", return_value=worker)
+    mocker.patch.object(worker, "exit")
+    sleep_mock = mocker.patch.object(worker, "_sleep")
+    steps = []
+
+    def process():
+        steps.append("order placed")
+        signal.raise_signal(signal.SIGTERM)
+        steps.append("order stored")
+
+    mocker.patch.object(worker.freqtrade, "startup")
+    mocker.patch.object(worker.freqtrade, "process", side_effect=process)
+
+    original_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            start_trading(get_args(["trade"]))
+    finally:
+        signal.signal(signal.SIGTERM, original_handler)
+
+    assert steps == (["order placed", "order stored"] if stop_after_loop else ["order placed"])
+    assert log_has("SIGTERM received, stopping after the current iteration.", caplog) is (
+        stop_after_loop
+    )
+    assert sleep_mock.call_count == 0
+
+
+def test_worker_request_stop(mocker, default_conf):
+    default_conf["stop_after_loop"] = True
+    worker = get_patched_worker(mocker, default_conf)
+    # Sleeping between iterations - stop immediately
+    mocker.patch.object(worker, "_sleep", side_effect=lambda _: steps.append(worker.request_stop()))
+    steps = []
+    worker._interruptible_sleep(5)
+    assert steps == [False]
+
+    # During an iteration, only the 2nd request stops immediately
+    assert worker.request_stop() is True
+    assert worker.request_stop() is False
+
+
+def test_worker_run_stop_requested(mocker, default_conf):
+    default_conf["stop_after_loop"] = True
+    worker = get_patched_worker(mocker, default_conf)
+
+    def stop_after_sleep(old_state):
+        # SIGTERM after the sleep, but before the iteration is done
+        assert worker.request_stop() is True
+        return State.RUNNING
+
+    worker_mock = mocker.patch.object(worker, "_worker", side_effect=stop_after_sleep)
+    with pytest.raises(KeyboardInterrupt):
+        worker.run()
+    assert worker_mock.call_count == 1

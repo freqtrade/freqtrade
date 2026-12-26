@@ -1639,6 +1639,11 @@
       "description": "Cancel open orders when exiting.",
       "type": "boolean"
     },
+    "stop_after_loop": {
+      "default": false,
+      "description": "Finish the current bot iteration before stopping on SIGTERM.",
+      "type": "boolean"
+    },
     "process_only_new_candles": {
       "description": "Process only new candles.",
       "type": "boolean"
