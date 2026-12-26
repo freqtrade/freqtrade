@@ -160,8 +160,15 @@ def test_timeframe_to_msecs():
         ("1h", "3600s"),
         ("1d", "86400s"),
         ("1w", "1W-MON"),
+        ("2w", "2W-MON"),
+        ("7d", "1W-MON"),
+        ("14d", "2W-MON"),
+        ("15d", "1296000s"),
+        ("30d", "2592000s"),
         ("1M", "1MS"),
+        ("3M", "3MS"),
         ("1y", "1YS"),
+        ("2y", "2YS"),
     ],
 )
 def test_timeframe_to_resample_freq(timeframe, expected):
