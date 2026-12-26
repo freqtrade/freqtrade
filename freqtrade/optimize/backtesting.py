@@ -1247,7 +1247,6 @@ class Backtesting:
                 order_type=order_type,
                 status="open",
                 order_date=current_time,
-                order_filled_date=current_time,
                 order_update_date=current_time,
                 ft_price=propose_rate,
                 price=propose_rate,
