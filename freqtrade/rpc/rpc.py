@@ -817,7 +817,12 @@ class RPC:
         return results_final, dt_ts_def(hist, 0)
 
     def __balance_get_est_stake(
-        self, coin: str, stake_currency: str, amount: float, balance: Wallet
+        self,
+        coin: str,
+        stake_currency: str,
+        amount: float,
+        balance: Wallet,
+        open_trades: list[Trade],
     ) -> tuple[float, float]:
         est_stake = 0.0
         est_bot_stake = 0.0
@@ -826,13 +831,19 @@ class RPC:
             est_stake = balance.total
             est_bot_stake = amount
             if is_futures:
-                # in Futures, "total" includes the locked stake, and therefore all positions.
-                # Margin held by open orders is neither in "free" nor in the positions.
-                positions = self._freqtrade.wallets.get_all_positions().values()
-                collateral = sum(pos.collateral for pos in positions)
-                held_by_orders = max(balance.used - collateral, 0.0)
-                est_stake = balance.free + held_by_orders
-                est_bot_stake = amount + held_by_orders
+                wallets = self._freqtrade.wallets
+                # in Futures, "total" includes the locked stake, and therefore all positions
+                # A proxy coin's "total" doesn't contain the other coins used as margin.
+                est_stake = (
+                    wallets.get_total_without_positions(coin)
+                    if balance.total and coin == stake_currency
+                    else balance.free
+                )
+                # Trades waiting for their first fill are part of the starting balance.
+                # Some exchanges don't deduct open orders from "free" - don't count these twice.
+                positions = wallets.get_all_positions()
+                unfilled = sum(t.stake_amount for t in open_trades if t.pair not in positions)
+                est_bot_stake = max(min(amount + unfilled, est_stake), amount)
         else:
             try:
                 rate: float | None = self._freqtrade.exchange.get_conversion_rate(
@@ -882,7 +893,7 @@ class RPC:
                 trade_amount = self._freqtrade.wallets.get_available_stake_amount()
 
             est_stake, est_stake_bot = self.__balance_get_est_stake(
-                coin, stake_currency, trade_amount, balance
+                coin, stake_currency, trade_amount, balance, open_trades
             )
 
             total += est_stake
