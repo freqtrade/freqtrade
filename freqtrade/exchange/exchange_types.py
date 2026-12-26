@@ -131,6 +131,7 @@ class CcxtPosition(TypedDict):
     side: str
     contracts: float
     leverage: float
+    entryPrice: float | None
     collateral: float | None
     initialMargin: float | None
     liquidationPrice: float | None
