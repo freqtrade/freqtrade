@@ -932,9 +932,10 @@ class Backtesting:
         self.order_id_counter += 1
         exit_candle_time = sell_row[DATE_IDX].to_pydatetime()
         order_type = self.strategy.order_types["exit"]
-        close_rate = price_to_precision(
-            close_rate, trade.price_precision, trade.precision_mode_price
+        price_precision, precision_mode_price = self.get_pair_precision(
+            trade.pair, exit_candle_time
         )
+        close_rate = price_to_precision(close_rate, price_precision, precision_mode_price)
         # amount = amount or trade.amount
         amount = amount_to_contract_precision(
             amount or trade.amount, trade.amount_precision, self.precision_mode, trade.contract_size
