@@ -953,8 +953,18 @@ def test_rpc_balance_futures_open_orders(
         "freqtrade.rpc.rpc.Trade",
         get_open_trades=MagicMock(
             return_value=[
-                MagicMock(pair="FOO/USDT:USDT", safe_base_currency="FOO", stake_amount=50.0),
-                MagicMock(pair="BAR/USDT:USDT", safe_base_currency="BAR", stake_amount=100.0),
+                MagicMock(
+                    pair="FOO/USDT:USDT",
+                    safe_base_currency="FOO",
+                    stake_amount=50.0,
+                    has_open_position=True,
+                ),
+                MagicMock(
+                    pair="BAR/USDT:USDT",
+                    safe_base_currency="BAR",
+                    stake_amount=100.0,
+                    has_open_position=False,
+                ),
             ]
         ),
         total_open_trades_stakes=MagicMock(return_value=150.0),
@@ -974,6 +984,103 @@ def test_rpc_balance_futures_open_orders(
     if used and used > 0:
         # Only the unrealized PnL is profit - not the additional entry order
         assert result["total_bot"] - result["starting_capital"] == pytest.approx(20.0)
+
+
+@pytest.mark.usefixtures("init_persistence")
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("tradable_balance_ratio", [0.99, 0.5])
+@pytest.mark.parametrize("filled", [0.0, 1.0, 2.0])
+def test_rpc_balance_futures_partial_entry(
+    default_conf_usdt, mocker, filled, tradable_balance_ratio, dry_run
+):
+    # First entry of 200 USDT, which is not, half or fully filled
+    default_conf_usdt["dry_run"] = dry_run
+    default_conf_usdt["trading_mode"] = "futures"
+    default_conf_usdt["margin_mode"] = "isolated"
+    default_conf_usdt["tradable_balance_ratio"] = tradable_balance_ratio
+    position = {
+        "symbol": "FOO/USDT:USDT",
+        "initialMargin": 100.0 * filled,
+        "collateral": None,
+        "entryPrice": 100.0,
+        "leverage": 1.0,
+        "unrealizedPnl": 0.0,
+        "contracts": filled,
+        "side": "long",
+    }
+    mocker.patch.multiple(
+        EXMS,
+        validate_trading_mode_and_margin_mode=MagicMock(),
+        get_balances=MagicMock(return_value={"USDT": {"free": 800, "used": 200, "total": 1000}}),
+        fetch_positions=MagicMock(return_value=[position]),
+        get_conversion_rate=MagicMock(return_value=100.0),
+        get_pair_base_currency=MagicMock(side_effect=lambda pair: pair.split("/")[0]),
+        _contracts_to_amount=MagicMock(side_effect=lambda _, contracts: contracts),
+    )
+    freqtradebot = get_patched_freqtradebot(mocker, default_conf_usdt)
+    trade = Trade(
+        pair="FOO/USDT:USDT",
+        base_currency="FOO",
+        stake_currency="USDT",
+        stake_amount=200.0,
+        amount=0,
+        amount_requested=2.0,
+        fee_open=0.0,
+        fee_close=0.0,
+        open_rate=100.0,
+        exchange="binance",
+        leverage=1.0,
+        trading_mode=TradingMode.FUTURES,
+    )
+    trade.orders.append(
+        Order(
+            ft_order_side="buy",
+            ft_pair=trade.pair,
+            ft_is_open=filled < 2,
+            ft_amount=2.0,
+            ft_price=100.0,
+            order_id="entry",
+            status="open" if filled < 2 else "closed",
+            symbol=trade.pair,
+            side="buy",
+            price=100.0,
+            average=100.0,
+            amount=2.0,
+            filled=filled,
+            remaining=2.0 - filled,
+        )
+    )
+    trade.recalc_trade_from_orders()
+    Trade.session.add(trade)
+    Trade.commit()
+    freqtradebot.wallets.update()
+
+    result = RPC(freqtradebot)._rpc_balance("USDT", "USD")
+
+    assert result["total"] == pytest.approx(1000.0)
+    assert result["starting_capital"] == pytest.approx(1000 * tradable_balance_ratio)
+    assert result["total_bot"] == pytest.approx(result["starting_capital"])
+
+
+@pytest.mark.parametrize("margin_mode,expected", [("isolated", 1000.0), ("cross", 800.0)])
+def test_rpc_balance_futures_proxy_coin(default_conf_usdt, mocker, margin_mode, expected):
+    # Pairs in USD, balance in USDC (myokx). 200 USDC are held by an open order
+    default_conf_usdt["dry_run"] = False
+    default_conf_usdt["trading_mode"] = "futures"
+    default_conf_usdt["margin_mode"] = margin_mode
+    default_conf_usdt["stake_currency"] = "USD"
+    mocker.patch("freqtrade.exchange.binance.Binance.get_proxy_coin", return_value="USDC")
+    mocker.patch.multiple(
+        EXMS,
+        validate_trading_mode_and_margin_mode=MagicMock(),
+        get_balances=MagicMock(return_value={"USDC": {"free": 800, "used": 200, "total": 1000}}),
+        fetch_positions=MagicMock(return_value=[]),
+    )
+    freqtradebot = get_patched_freqtradebot(mocker, default_conf_usdt)
+
+    result = RPC(freqtradebot)._rpc_balance("USD", "USD")
+
+    assert result["total"] == expected
 
 
 def test_rpc_start(mocker, default_conf) -> None:

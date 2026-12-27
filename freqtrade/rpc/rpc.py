@@ -31,6 +31,7 @@ from freqtrade.enums import (
     CandleType,
     ExitCheckTuple,
     ExitType,
+    MarginMode,
     MarketDirection,
     SignalDirection,
     State,
@@ -833,16 +834,25 @@ class RPC:
             if is_futures:
                 wallets = self._freqtrade.wallets
                 # in Futures, "total" includes the locked stake, and therefore all positions
-                # A proxy coin's "total" doesn't contain the other coins used as margin.
+                # In cross margin, a proxy coin's "total" doesn't contain the other coins.
+                is_cross_proxy = (
+                    coin != stake_currency and self._config.get("margin_mode") == MarginMode.CROSS
+                )
                 est_stake = (
                     wallets.get_total_without_positions(coin)
-                    if balance.total and coin == stake_currency
+                    if balance.total and not is_cross_proxy
                     else balance.free
                 )
-                # Trades waiting for their first fill are part of the starting balance.
+                # The unfilled part of a trade's first entry is part of the starting balance.
                 # Some exchanges don't deduct open orders from "free" - don't count these twice.
                 positions = wallets.get_all_positions()
-                unfilled = sum(t.stake_amount for t in open_trades if t.pair not in positions)
+                unfilled = sum(
+                    max(t.stake_amount - pos.collateral, 0)
+                    if (pos := positions.get(t.pair))
+                    else t.stake_amount
+                    for t in open_trades
+                    if not t.has_open_position
+                )
                 est_bot_stake = max(min(amount + unfilled, est_stake), amount)
         else:
             try:
