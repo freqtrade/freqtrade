@@ -64,6 +64,7 @@ from freqtrade.rpc.rpc_types import (
 from freqtrade.strategy.interface import IStrategy
 from freqtrade.strategy.strategy_wrapper import strategy_safe_wrapper
 from freqtrade.util import FtPrecise, FtScheduler, MeasureTime, PeriodicCache, dt_from_ts, dt_now
+from freqtrade.util.delay_sigterm import delay_sigterm
 from freqtrade.util.migrations import migrate_live_content
 from freqtrade.wallets import Wallets
 
@@ -1130,112 +1131,115 @@ class FreqtradeBot(LoggingMixin):
         if trade and self.handle_similar_open_order(trade, enter_limit_requested, amount, side):
             return False
 
-        order = self.exchange.create_order(
-            pair=pair,
-            ordertype=order_type,
-            side=side,
-            amount=amount,
-            rate=enter_limit_requested,
-            reduceOnly=False,
-            time_in_force=time_in_force,
-            leverage=leverage,
-            initial_order=trade is None,
-        )
-        order_obj = Order.parse_from_ccxt_object(order, pair, side, amount, enter_limit_requested)
-        order_obj.ft_order_tag = enter_tag
-        order_id = order["id"]
-        order_status = order.get("status")
-        logger.info(f"Order {order_id} was created for {pair} and status is {order_status}.")
+        with delay_sigterm:
+            order = self.exchange.create_order(
+                pair=pair,
+                ordertype=order_type,
+                side=side,
+                amount=amount,
+                rate=enter_limit_requested,
+                reduceOnly=False,
+                time_in_force=time_in_force,
+                leverage=leverage,
+                initial_order=trade is None,
+            )
+            order_obj = Order.parse_from_ccxt_object(
+                order, pair, side, amount, enter_limit_requested
+            )
+            order_obj.ft_order_tag = enter_tag
+            order_id = order["id"]
+            order_status = order.get("status")
+            logger.info(f"Order {order_id} was created for {pair} and status is {order_status}.")
 
-        # we assume the order is executed at the price requested
-        enter_limit_filled_price = enter_limit_requested
-        amount_requested = amount
+            # we assume the order is executed at the price requested
+            enter_limit_filled_price = enter_limit_requested
+            amount_requested = amount
 
-        if order_status == "expired" or order_status == "rejected":
-            # return false if the order is not filled
-            if float(order["filled"]) == 0:
-                logger.warning(
-                    f"{name} {time_in_force} order with time in force {order_type} "
-                    f"for {pair} is {order_status} by {self.exchange.name}."
-                    " zero amount is fulfilled."
-                )
-                return False
-            else:
-                # the order is partially fulfilled
-                # in case of IOC orders we can check immediately
-                # if the order is fulfilled fully or partially
-                logger.warning(
-                    f"{name} {time_in_force} order with time in force {order_type} for {pair} is "
-                    f"{order_status} by {self.exchange.name}. "
-                    f"{order['filled']} amount fulfilled out of {order['amount']} "
-                    f"({order['remaining']} remaining which is canceled)."
-                )
+            if order_status == "expired" or order_status == "rejected":
+                # return false if the order is not filled
+                if float(order["filled"]) == 0:
+                    logger.warning(
+                        f"{name} {time_in_force} order with time in force {order_type} "
+                        f"for {pair} is {order_status} by {self.exchange.name}."
+                        " zero amount is fulfilled."
+                    )
+                    return False
+                else:
+                    # the order is partially fulfilled
+                    # in case of IOC orders we can check immediately
+                    # if the order is fulfilled fully or partially
+                    logger.warning(
+                        f"{name} {time_in_force} order with time in force {order_type} "
+                        f"for {pair} is {order_status} by {self.exchange.name}. "
+                        f"{order['filled']} amount fulfilled out of {order['amount']} "
+                        f"({order['remaining']} remaining which is canceled)."
+                    )
+                    amount = safe_value_fallback(order, "filled", "amount", amount)
+                    enter_limit_filled_price = safe_value_fallback(
+                        order, "average", "price", enter_limit_filled_price
+                    )
+
+            # in case of FOK the order may be filled immediately and fully
+            elif order_status == "closed":
                 amount = safe_value_fallback(order, "filled", "amount", amount)
                 enter_limit_filled_price = safe_value_fallback(
-                    order, "average", "price", enter_limit_filled_price
+                    order, "average", "price", enter_limit_requested
                 )
 
-        # in case of FOK the order may be filled immediately and fully
-        elif order_status == "closed":
-            amount = safe_value_fallback(order, "filled", "amount", amount)
-            enter_limit_filled_price = safe_value_fallback(
-                order, "average", "price", enter_limit_requested
+            # Fee is applied twice because we make a LIMIT_BUY and LIMIT_SELL
+            fee = self.exchange.get_fee(symbol=pair, taker_or_maker="maker")
+            base_currency = self.exchange.get_pair_base_currency(pair)
+            funding_fees = (
+                self.exchange.get_funding_fees(
+                    pair=pair,
+                    amount=trade.amount,
+                    is_short=is_short,
+                    open_date=trade.date_last_filled_utc,
+                )
+                if trade
+                else 0
             )
 
-        # Fee is applied twice because we make a LIMIT_BUY and LIMIT_SELL
-        fee = self.exchange.get_fee(symbol=pair, taker_or_maker="maker")
-        base_currency = self.exchange.get_pair_base_currency(pair)
-        funding_fees = (
-            self.exchange.get_funding_fees(
-                pair=pair,
-                amount=trade.amount,
-                is_short=is_short,
-                open_date=trade.date_last_filled_utc,
-            )
-            if trade
-            else 0
-        )
+            # This is a new trade
+            if trade is None:
+                trade = Trade(
+                    pair=pair,
+                    base_currency=base_currency,
+                    stake_currency=self.config["stake_currency"],
+                    stake_amount=stake_amount,
+                    amount=0,
+                    is_open=True,
+                    amount_requested=amount_requested,
+                    fee_open=fee,
+                    fee_close=fee,
+                    open_rate=enter_limit_filled_price,
+                    open_rate_requested=enter_limit_requested,
+                    open_date=datetime.now(UTC),
+                    exchange=self.exchange.id,
+                    strategy=self.strategy.get_strategy_name(),
+                    enter_tag=enter_tag,
+                    timeframe=timeframe_to_minutes(self.config["timeframe"]),
+                    leverage=leverage,
+                    is_short=is_short,
+                    trading_mode=self.trading_mode,
+                    funding_fees=funding_fees,
+                    amount_precision=self.exchange.get_precision_amount(pair),
+                    price_precision=self.exchange.get_precision_price(pair),
+                    precision_mode=self.exchange.precisionMode,
+                    precision_mode_price=self.exchange.precision_mode_price,
+                    contract_size=self.exchange.get_contract_size(pair),
+                )
+                stoploss = self.strategy.stoploss
+                trade.adjust_stop_loss(trade.open_rate, stoploss, initial=True)
 
-        # This is a new trade
-        if trade is None:
-            trade = Trade(
-                pair=pair,
-                base_currency=base_currency,
-                stake_currency=self.config["stake_currency"],
-                stake_amount=stake_amount,
-                amount=0,
-                is_open=True,
-                amount_requested=amount_requested,
-                fee_open=fee,
-                fee_close=fee,
-                open_rate=enter_limit_filled_price,
-                open_rate_requested=enter_limit_requested,
-                open_date=datetime.now(UTC),
-                exchange=self.exchange.id,
-                strategy=self.strategy.get_strategy_name(),
-                enter_tag=enter_tag,
-                timeframe=timeframe_to_minutes(self.config["timeframe"]),
-                leverage=leverage,
-                is_short=is_short,
-                trading_mode=self.trading_mode,
-                funding_fees=funding_fees,
-                amount_precision=self.exchange.get_precision_amount(pair),
-                price_precision=self.exchange.get_precision_price(pair),
-                precision_mode=self.exchange.precisionMode,
-                precision_mode_price=self.exchange.precision_mode_price,
-                contract_size=self.exchange.get_contract_size(pair),
-            )
-            stoploss = self.strategy.stoploss
-            trade.adjust_stop_loss(trade.open_rate, stoploss, initial=True)
+            else:
+                trade.is_open = True
+                trade.set_funding_fees(funding_fees)
 
-        else:
-            trade.is_open = True
-            trade.set_funding_fees(funding_fees)
-
-        trade.orders.append(order_obj)
-        trade.recalc_trade_from_orders()
-        Trade.session.add(trade)
-        Trade.commit()
+            trade.orders.append(order_obj)
+            trade.recalc_trade_from_orders()
+            Trade.session.add(trade)
+            Trade.commit()
 
         # Updating wallets
         self.wallets.update()
@@ -1597,19 +1601,21 @@ class FreqtradeBot(LoggingMixin):
         :return: True if the order succeeded, and False in case of problems.
         """
         try:
-            stoploss_order = self.exchange.create_stoploss(
-                pair=trade.pair,
-                amount=trade.amount,
-                stop_price=stop_price,
-                order_types=self.strategy.order_types,
-                side=trade.exit_side,
-                leverage=trade.leverage,
-            )
+            with delay_sigterm:
+                stoploss_order = self.exchange.create_stoploss(
+                    pair=trade.pair,
+                    amount=trade.amount,
+                    stop_price=stop_price,
+                    order_types=self.strategy.order_types,
+                    side=trade.exit_side,
+                    leverage=trade.leverage,
+                )
 
-            order_obj = Order.parse_from_ccxt_object(
-                stoploss_order, trade.pair, "stoploss", trade.amount, stop_price
-            )
-            trade.orders.append(order_obj)
+                order_obj = Order.parse_from_ccxt_object(
+                    stoploss_order, trade.pair, "stoploss", trade.amount, stop_price
+                )
+                trade.orders.append(order_obj)
+                Trade.commit()
             return True
         except InsufficientFundsError as e:
             logger.warning(f"Unable to place stoploss order {e}.")
@@ -2343,39 +2349,42 @@ class FreqtradeBot(LoggingMixin):
         ):
             return False
 
-        try:
-            # Execute exit and update trade record
-            order = self.exchange.create_order(
-                pair=trade.pair,
-                ordertype=order_type,
-                side=trade.exit_side,
-                amount=amount,
-                rate=limit,
-                leverage=trade.leverage,
-                reduceOnly=self.trading_mode == TradingMode.FUTURES,
-                time_in_force=time_in_force,
-                initial_order=False,
+        with delay_sigterm:
+            try:
+                # Execute exit and update trade record
+                order = self.exchange.create_order(
+                    pair=trade.pair,
+                    ordertype=order_type,
+                    side=trade.exit_side,
+                    amount=amount,
+                    rate=limit,
+                    leverage=trade.leverage,
+                    reduceOnly=self.trading_mode == TradingMode.FUTURES,
+                    time_in_force=time_in_force,
+                    initial_order=False,
+                )
+            except InsufficientFundsError as e:
+                logger.warning(f"Unable to place order {e}.")
+                # Try to figure out what went wrong
+                self.handle_insufficient_funds(trade)
+                return False
+
+            self._exit_reason_cache[f"{trade.pair}_{trade.id}_{exit_reason}"] = dt_now()
+            order_obj = Order.parse_from_ccxt_object(
+                order, trade.pair, trade.exit_side, amount, limit
             )
-        except InsufficientFundsError as e:
-            logger.warning(f"Unable to place order {e}.")
-            # Try to figure out what went wrong
-            self.handle_insufficient_funds(trade)
-            return False
+            order_obj.ft_order_tag = exit_reason
+            trade.orders.append(order_obj)
 
-        self._exit_reason_cache[f"{trade.pair}_{trade.id}_{exit_reason}"] = dt_now()
-        order_obj = Order.parse_from_ccxt_object(order, trade.pair, trade.exit_side, amount, limit)
-        order_obj.ft_order_tag = exit_reason
-        trade.orders.append(order_obj)
+            trade.exit_order_status = ""
+            trade.close_rate_requested = limit
+            trade.exit_reason = exit_reason
 
-        trade.exit_order_status = ""
-        trade.close_rate_requested = limit
-        trade.exit_reason = exit_reason
-
-        self._notify_exit(trade, order_type, sub_trade=bool(sub_trade_amt), order=order_obj)
-        # In case of market exit orders the order can be closed immediately
-        if order.get("status", "unknown") in ("closed", "expired"):
-            self.update_trade_state(trade, order_obj.order_id, order)
-        Trade.commit()
+            self._notify_exit(trade, order_type, sub_trade=bool(sub_trade_amt), order=order_obj)
+            # In case of market exit orders the order can be closed immediately
+            if order.get("status", "unknown") in ("closed", "expired"):
+                self.update_trade_state(trade, order_obj.order_id, order)
+            Trade.commit()
 
         return True
 

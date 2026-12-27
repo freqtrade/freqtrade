@@ -2,9 +2,11 @@
 # pragma pylint: disable=protected-access, too-many-lines, invalid-name, too-many-arguments
 
 import logging
+import signal
 import time
 from copy import deepcopy
 from datetime import timedelta
+from threading import Event, Thread
 from unittest.mock import ANY, MagicMock, PropertyMock, patch
 
 import pytest
@@ -34,6 +36,7 @@ from freqtrade.freqtradebot import FreqtradeBot
 from freqtrade.persistence import Order, PairLocks, Trade
 from freqtrade.plugins.protections.iprotection import ProtectionReturn
 from freqtrade.util.datetime_helpers import dt_now, dt_utc
+from freqtrade.util.delay_sigterm import delay_sigterm
 from freqtrade.worker import Worker
 from tests.conftest import (
     EXMS,
@@ -6410,3 +6413,89 @@ def test_handle_cancel_order_emergency_exit_price(
     assert exit_mock.call_count == 1
     assert exit_mock.call_args[0][1] == expected_price
     assert exit_mock.call_args[1]["sub_trade_amt"] == 10.0
+
+
+@pytest.fixture
+def sigterm_handler():
+    original_handler = signal.signal(signal.SIGTERM, delay_sigterm.handler)
+    yield
+    signal.signal(signal.SIGTERM, original_handler)
+
+
+@pytest.mark.usefixtures("sigterm_handler")
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("order_type", ["entry", "exit", "stoploss"])
+def test_sigterm_while_placing_order(
+    mocker, default_conf_usdt, fee, limit_order, limit_order_open, order_type, fails, caplog
+) -> None:
+    patch_RPCManager(mocker)
+    patch_exchange(mocker)
+    mocker.patch.multiple(
+        EXMS,
+        fetch_ticker=MagicMock(return_value={"bid": 1.9, "ask": 2.2, "last": 1.9}),
+        create_order=MagicMock(return_value=limit_order["buy"]),
+        get_fee=fee,
+    )
+    freqtrade = FreqtradeBot(default_conf_usdt)
+    if order_type != "entry":
+        assert freqtrade.execute_entry("ETH/USDT", 60)
+    orders_before = len(Order.session.scalars(select(Order)).all())
+
+    def place_order(**kwargs):
+        signal.raise_signal(signal.SIGTERM)
+        if fails:
+            raise InsufficientFundsError()
+        return {**limit_order_open["buy" if order_type == "entry" else "sell"], "id": "new_order"}
+
+    mocker.patch.multiple(
+        EXMS,
+        create_order=MagicMock(side_effect=place_order),
+        create_stoploss=MagicMock(side_effect=place_order),
+    )
+    with pytest.raises(KeyboardInterrupt):
+        if order_type == "entry":
+            freqtrade.execute_entry("ETH/USDT", 60)
+        else:
+            trade = Trade.get_open_trades()[0]
+            if order_type == "exit":
+                freqtrade.execute_trade_exit(
+                    trade, limit=2.2, exit_check=ExitCheckTuple(exit_type=ExitType.ROI)
+                )
+            else:
+                freqtrade.create_stoploss_order(trade, 1.8)
+
+    # Remove everything that was not saved
+    Trade.rollback()
+    orders = Order.session.scalars(select(Order)).all()
+    assert len(orders) == orders_before + (0 if fails else 1)
+    if not fails:
+        assert orders[-1].order_id == "new_order"
+    assert log_has("SIGTERM received, stopping once the current order is saved.", caplog)
+
+    # Stops immediately if no order is being placed
+    with pytest.raises(KeyboardInterrupt):
+        signal.raise_signal(signal.SIGTERM)
+
+
+@pytest.mark.usefixtures("sigterm_handler")
+def test_sigterm_while_placing_order_other_thread() -> None:
+    # e.g. force_entry through the API
+    placing, placed = Event(), Event()
+    saved = []
+
+    def place_order():
+        with delay_sigterm:
+            placing.set()
+            placed.wait(5)
+            saved.append(True)
+
+    thread = Thread(target=place_order)
+    thread.start()
+    placing.wait(5)
+    signal.raise_signal(signal.SIGTERM)
+    assert saved == []
+    with pytest.raises(KeyboardInterrupt):
+        placed.set()
+        thread.join(5)
+        time.sleep(1)
+    assert saved == [True]

@@ -1164,7 +1164,7 @@ def test_execute_trade_exit_with_stoploss_on_exchange(
         freqtrade.exchange,
         create_stoploss=stoploss,
         cancel_stoploss_order=cancel_order,
-        _dry_is_price_crossed=MagicMock(side_effect=[True, False]),
+        _dry_is_price_crossed=MagicMock(side_effect=[True, False, False]),
     )
 
     freqtrade.strategy.order_types["stoploss_on_exchange"] = True
