@@ -568,10 +568,14 @@ class Backtesting:
         """
         Rate at which exits can happen: the candle's open, unless an entry filled later in this
         candle, at a better rate than open.
+        Assumes that price does not get back to open after the entry filled.
         """
         rate = row[OPEN_IDX]
         for order in reversed(trade.orders):
-            if order.order_filled_date is None or order.ft_order_side != trade.entry_side:
+            if order.ft_is_open or order.ft_order_side != trade.entry_side:
+                continue
+            if order.order_filled_date is None:
+                # Closed without being filled
                 continue
             if order.order_filled_date < current_time:
                 break
