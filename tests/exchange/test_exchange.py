@@ -2552,6 +2552,53 @@ def test_get_conversion_rate(default_conf_usdt, mocker, exchange_name):
         assert exchange.get_conversion_rate("USDC", "BNFCR") == 1
 
 
+@pytest.mark.parametrize(
+    "pair,trading_mode,last_rate,coin,currency,expected",
+    [
+        # Quote ends with base (spot): BTC/WBTC, ETH/STETH
+        ("BTC/WBTC", "spot", 2.0, "BTC", "WBTC", 2.0),
+        ("BTC/WBTC", "spot", 2.0, "WBTC", "BTC", 0.5),
+        ("ETH/STETH", "spot", 1.25, "ETH", "STETH", 1.25),
+        ("ETH/STETH", "spot", 1.25, "STETH", "ETH", 0.8),
+        # Quote ends with base (futures settlement suffix)
+        ("BTC/WBTC:WBTC", "futures", 2.0, "BTC", "WBTC", 2.0),
+        ("BTC/WBTC:WBTC", "futures", 2.0, "WBTC", "BTC", 0.5),
+        # Base starts with quote (spot & futures)
+        ("BTC3L/BTC", "spot", 4.0, "BTC3L", "BTC", 4.0),
+        ("BTC3L/BTC", "spot", 4.0, "BTC", "BTC3L", 0.25),
+        ("BTC3L/BTC:BTC", "futures", 4.0, "BTC3L", "BTC", 4.0),
+        ("BTC3L/BTC:BTC", "futures", 4.0, "BTC", "BTC3L", 0.25),
+        # Futures pair inverted direction
+        ("ADA/USDT:USDT", "futures", 2.5, "ADA", "USDT", 2.5),
+        ("ADA/USDT:USDT", "futures", 2.5, "USDT", "ADA", 0.4),
+    ],
+)
+def test_get_conversion_rate_overlapping_symbols(
+    default_conf_usdt, mocker, pair, trading_mode, last_rate, coin, currency, expected
+):
+    api_mock = MagicMock()
+    base, quote_part = pair.split("/")
+    quote = quote_part.split(":")[0]
+    markets = {
+        pair: {
+            "active": True,
+            "base": base,
+            "quote": quote,
+            "spot": trading_mode == "spot",
+            "swap": trading_mode == "futures",
+            "linear": trading_mode == "futures",
+            "type": "swap" if trading_mode == "futures" else "spot",
+        }
+    }
+    api_mock.fetch_tickers = MagicMock(return_value={pair: {"last": last_rate}})
+    api_mock.fetch_bids_asks = MagicMock(return_value={})
+    mocker.patch(f"{EXMS}.exchange_has", return_value=True)
+    default_conf_usdt["trading_mode"] = trading_mode
+
+    exchange = get_patched_exchange(mocker, default_conf_usdt, api_mock, mock_markets=markets)
+    assert exchange.get_conversion_rate(coin, currency) == pytest.approx(expected)
+
+
 @pytest.mark.parametrize("exchange_name", EXCHANGES)
 def test_fetch_ticker(default_conf, mocker, exchange_name):
     api_mock = MagicMock()

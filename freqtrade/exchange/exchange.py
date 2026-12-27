@@ -2191,7 +2191,7 @@ class Exchange(LoggingMixin):
                 if ticker:
                     rate: float | None = safe_value_fallback(ticker, "last", "ask", None)
                     if rate:
-                        if pair.startswith(currency) and not pair.endswith(currency):
+                        if pair.startswith(f"{currency}/"):
                             rate = 1.0 / rate
                         return rate
         except ValueError:
