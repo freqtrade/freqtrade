@@ -179,9 +179,17 @@ def date_minus_candles(timeframe: str, candle_count: int, date: datetime | None 
     if not date:
         date = datetime.now(UTC)
 
+    prev_date = timeframe_to_prev_date(timeframe, date)
+    if timeframe[-1] in ("M", "y"):
+        # Monthly/yearly candles don't have a fixed length in minutes
+        # (ccxt reports 30/365 days), so subtract calendar months instead
+        # to stay aligned with candle start dates.
+        months = int(timeframe[:-1]) * candle_count * (12 if timeframe[-1] == "y" else 1)
+        month_index = prev_date.year * 12 + (prev_date.month - 1) - months
+        year, month = divmod(month_index, 12)
+        return prev_date.replace(year=year, month=month + 1)
     tf_min = timeframe_to_minutes(timeframe)
-    new_date = timeframe_to_prev_date(timeframe, date) - timedelta(minutes=tf_min * candle_count)
-    return new_date
+    return prev_date - timedelta(minutes=tf_min * candle_count)
 
 
 def market_is_active(market: dict) -> bool:

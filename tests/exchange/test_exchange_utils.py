@@ -127,6 +127,14 @@ def test_date_minus_candles():
     assert date_minus_candles("1m", 6, date) == date - timedelta(minutes=6)
     assert date_minus_candles("1h", 3, date) == date - timedelta(hours=3, minutes=25)
     assert date_minus_candles("1h", 3) == timeframe_to_prev_date("1h") - timedelta(hours=3)
+    # Monthly/yearly candles have variable lengths - subtract calendar months
+    # so the result stays aligned with candle start dates.
+    assert date_minus_candles("1M", 1, date) == dt_utc(2019, 7, 1)
+    assert date_minus_candles("1M", 3, date) == dt_utc(2019, 5, 1)
+    assert date_minus_candles("3M", 1, date) == dt_utc(2019, 4, 1)
+    assert date_minus_candles("6M", 3, date) == dt_utc(2018, 1, 1)
+    assert date_minus_candles("1y", 1, dt_utc(2021, 6, 1)) == dt_utc(2020, 1, 1)
+    assert date_minus_candles("2y", 3, dt_utc(2021, 6, 1)) == dt_utc(2014, 1, 1)
 
 
 def test_timeframe_to_minutes():
