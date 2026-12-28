@@ -5,7 +5,7 @@ import signal
 logger = logging.getLogger(__name__)
 
 
-class DelaySigterm:
+class _DelaySigterm:
     """
     Context manager to delay a SIGTERM until an order is saved to the database.
     Otherwise, the order may exist on the exchange without the bot knowing about it.
@@ -37,4 +37,4 @@ class DelaySigterm:
             signal.raise_signal(signal.SIGTERM)
 
 
-delay_sigterm = DelaySigterm()
+delay_sigterm = _DelaySigterm()

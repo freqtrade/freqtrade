@@ -1131,6 +1131,17 @@ class FreqtradeBot(LoggingMixin):
         if trade and self.handle_similar_open_order(trade, enter_limit_requested, amount, side):
             return False
 
+        funding_fees = (
+            self.exchange.get_funding_fees(
+                pair=pair,
+                amount=trade.amount,
+                is_short=is_short,
+                open_date=trade.date_last_filled_utc,
+            )
+            if trade
+            else 0
+        )
+
         with delay_sigterm:
             order = self.exchange.create_order(
                 pair=pair,
@@ -1189,16 +1200,6 @@ class FreqtradeBot(LoggingMixin):
             # Fee is applied twice because we make a LIMIT_BUY and LIMIT_SELL
             fee = self.exchange.get_fee(symbol=pair, taker_or_maker="maker")
             base_currency = self.exchange.get_pair_base_currency(pair)
-            funding_fees = (
-                self.exchange.get_funding_fees(
-                    pair=pair,
-                    amount=trade.amount,
-                    is_short=is_short,
-                    open_date=trade.date_last_filled_utc,
-                )
-                if trade
-                else 0
-            )
 
             # This is a new trade
             if trade is None:
@@ -2349,8 +2350,8 @@ class FreqtradeBot(LoggingMixin):
         ):
             return False
 
-        with delay_sigterm:
-            try:
+        try:
+            with delay_sigterm:
                 # Execute exit and update trade record
                 order = self.exchange.create_order(
                     pair=trade.pair,
@@ -2363,28 +2364,28 @@ class FreqtradeBot(LoggingMixin):
                     time_in_force=time_in_force,
                     initial_order=False,
                 )
-            except InsufficientFundsError as e:
-                logger.warning(f"Unable to place order {e}.")
-                # Try to figure out what went wrong
-                self.handle_insufficient_funds(trade)
-                return False
 
-            self._exit_reason_cache[f"{trade.pair}_{trade.id}_{exit_reason}"] = dt_now()
-            order_obj = Order.parse_from_ccxt_object(
-                order, trade.pair, trade.exit_side, amount, limit
-            )
-            order_obj.ft_order_tag = exit_reason
-            trade.orders.append(order_obj)
+                self._exit_reason_cache[f"{trade.pair}_{trade.id}_{exit_reason}"] = dt_now()
+                order_obj = Order.parse_from_ccxt_object(
+                    order, trade.pair, trade.exit_side, amount, limit
+                )
+                order_obj.ft_order_tag = exit_reason
+                trade.orders.append(order_obj)
 
-            trade.exit_order_status = ""
-            trade.close_rate_requested = limit
-            trade.exit_reason = exit_reason
+                trade.exit_order_status = ""
+                trade.close_rate_requested = limit
+                trade.exit_reason = exit_reason
 
-            self._notify_exit(trade, order_type, sub_trade=bool(sub_trade_amt), order=order_obj)
-            # In case of market exit orders the order can be closed immediately
-            if order.get("status", "unknown") in ("closed", "expired"):
-                self.update_trade_state(trade, order_obj.order_id, order)
-            Trade.commit()
+                self._notify_exit(trade, order_type, sub_trade=bool(sub_trade_amt), order=order_obj)
+                # In case of market exit orders the order can be closed immediately
+                if order.get("status", "unknown") in ("closed", "expired"):
+                    self.update_trade_state(trade, order_obj.order_id, order)
+                Trade.commit()
+        except InsufficientFundsError as e:
+            logger.warning(f"Unable to place order {e}.")
+            # Try to figure out what went wrong
+            self.handle_insufficient_funds(trade)
+            return False
 
         return True
 
