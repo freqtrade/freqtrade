@@ -115,7 +115,7 @@ def text_table_tags(
             t["profit_mean_pct"],
             f"{t['profit_total_abs']:.{decimals_per_coin(stake_currency)}f}",
             t["profit_total_pct"],
-            t.get("duration_avg"),
+            t.get("duration_avg", ""),
             generate_wins_draws_losses(t["wins"], t["draws"], t["losses"]),
         ]
         for t in tag_results
