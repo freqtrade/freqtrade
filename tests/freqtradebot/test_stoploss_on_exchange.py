@@ -1151,7 +1151,16 @@ def test_execute_trade_exit_with_stoploss_on_exchange(
     stoploss = MagicMock(return_value={"id": 123, "status": "open", "info": {"foo": "bar"}})
     mocker.patch("freqtrade.freqtradebot.FreqtradeBot.handle_order_fee")
 
-    cancel_order = MagicMock(return_value=True)
+    cancel_order = MagicMock(
+        return_value={
+            "id": "123",
+            "status": "canceled",
+            "amount": 30.0,
+            "filled": 0.0,
+            "fee": {},
+            "info": {},
+        }
+    )
     mocker.patch.multiple(
         EXMS,
         fetch_ticker=ticker_usdt,
@@ -1194,6 +1203,7 @@ def test_execute_trade_exit_with_stoploss_on_exchange(
     trade.is_short = is_short
     assert trade
     assert cancel_order.call_count == 1
+    assert not trade.has_open_sl_orders
     assert rpc_mock.call_count == 4
 
 
