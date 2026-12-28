@@ -1815,7 +1815,10 @@ class IStrategy(ABC, HyperStrategyMixin):
             # Build timerange from dataframe date column
             if not dataframe.empty:
                 start_ts = int(dataframe["date"].iloc[0].timestamp())
-                end_ts = int(dataframe["date"].iloc[-1].timestamp())
+                # Dates are open times - add one candle to include the last candle's trades
+                end_ts = int(dataframe["date"].iloc[-1].timestamp()) + timeframe_to_seconds(
+                    self.timeframe
+                )
                 timerange = TimeRange("date", "date", startts=start_ts, stopts=end_ts)
             else:
                 timerange = None
