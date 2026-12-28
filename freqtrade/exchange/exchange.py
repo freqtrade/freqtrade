@@ -285,6 +285,8 @@ class Exchange(LoggingMixin):
         ccxt_config = deep_merge_dicts(exchange_conf.get("ccxt_sync_config", {}), ccxt_config)
 
         self._api = self._init_ccxt(exchange_conf, True, ccxt_config)
+        # Hyperopt removes the ccxt objects, but still needs the precision mode.
+        self._precision_mode: int = self._api.precisionMode
 
         ccxt_async_config = self._ccxt_config
         ccxt_async_config = deep_merge_dicts(
@@ -499,7 +501,7 @@ class Exchange(LoggingMixin):
     @property
     def precisionMode(self) -> int:
         """Exchange ccxt precisionMode"""
-        return self._api.precisionMode
+        return self._precision_mode
 
     @property
     def precision_mode_price(self) -> int:
