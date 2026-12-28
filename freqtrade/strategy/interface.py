@@ -43,7 +43,7 @@ from freqtrade.strategy.informative_decorator import (
 )
 from freqtrade.strategy.strategy_validation import StrategyResultValidator
 from freqtrade.strategy.strategy_wrapper import strategy_safe_wrapper
-from freqtrade.util import dt_now, dt_ts
+from freqtrade.util import dt_now
 from freqtrade.wallets import Wallets
 
 
@@ -1814,8 +1814,8 @@ class IStrategy(ABC, HyperStrategyMixin):
             pair = metadata["pair"]
             # Build timerange from dataframe date column
             if not dataframe.empty:
-                start_ts = dt_ts(dataframe["date"].iloc[0])
-                end_ts = dt_ts(dataframe["date"].iloc[-1])
+                start_ts = int(dataframe["date"].iloc[0].timestamp())
+                end_ts = int(dataframe["date"].iloc[-1].timestamp())
                 timerange = TimeRange("date", "date", startts=start_ts, stopts=end_ts)
             else:
                 timerange = None

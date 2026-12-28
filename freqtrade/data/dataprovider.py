@@ -390,10 +390,8 @@ class DataProvider:
         :param exchange_name: Informative exchange name - None for the trading exchange.
         """
         exchange = self._get_exchange(exchange_name)
-        since_ms = (
-            timerange.startts * 1000
-            if timerange.startts
-            else dt_ts(dt_now() - timedelta(days=30, seconds=startup_seconds))
+        since_ms = timerange.startts_ms or dt_ts(
+            dt_now() - timedelta(days=30, seconds=startup_seconds)
         )
         logger.info(
             f"Downloading data for {pair} {timeframe} {candle_type} "
@@ -405,7 +403,7 @@ class DataProvider:
             since_ms=since_ms,
             is_new_pair=True,
             candle_type=candle_type,
-            until_ms=timerange.stopts * 1000 if timerange.stopts else None,
+            until_ms=timerange.stopts_ms,
         )
         if timerange.stopts and len(data) > 1:
             # Trim last candle if it is newer than the stop time

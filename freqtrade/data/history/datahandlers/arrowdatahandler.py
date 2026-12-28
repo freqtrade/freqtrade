@@ -197,8 +197,7 @@ class ArrowDataHandler(IDataHandler):
 
     def _build_arrow_trades_filter(self, timerange: TimeRange | None):
         """
-        Build Arrow predicate filter for timerange filtering.
-        Treats 0 as unbounded (no filter on that side).
+        Build Arrow predicate filter on the "timestamp" column (in ms) for trades data.
         :param timerange: TimeRange object with start/stop timestamps
         :return: Arrow filter expression or None if fully unbounded
         """
@@ -208,11 +207,10 @@ class ArrowDataHandler(IDataHandler):
         ts_field = dataset.field("timestamp")
         exprs = []
 
-        # Treat 0 as unbounded
-        if timerange.startts and timerange.startts > 0:
-            exprs.append(ts_field >= timerange.startts)
-        if timerange.stopts and timerange.stopts > 0:
-            exprs.append(ts_field <= timerange.stopts)
+        if (startts_ms := timerange.startts_ms) is not None:
+            exprs.append(ts_field >= startts_ms)
+        if (stopts_ms := timerange.stopts_ms) is not None:
+            exprs.append(ts_field <= stopts_ms)
 
         if not exprs:
             return None

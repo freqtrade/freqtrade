@@ -501,7 +501,7 @@ def _download_all_pairs_history_parallel(
     candles: dict[PairWithTimeframe, DataFrame] = {}
     since: int | None = None
     if timerange and timerange.starttype == "date":
-        since = timerange.startts * 1000
+        since = timerange.startts_ms or 0
 
     candle_limit = exchange.ohlcv_candle_limit(timeframe, candle_type)
     one_call_min_time_dt = dt_ts(date_minus_candles(timeframe, candle_limit))
@@ -538,9 +538,9 @@ def _download_trades_history(
     since = 0
     if timerange:
         if timerange.starttype == "date":
-            since = timerange.startts * 1000
+            since = timerange.startts_ms or 0
         if timerange.stoptype == "date":
-            until = timerange.stopts * 1000
+            until = timerange.stopts_ms
 
     trades = data_handler.trades_load(pair, trading_mode)
 

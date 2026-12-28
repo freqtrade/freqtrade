@@ -1690,12 +1690,10 @@ class RPC:
                 data = exchange.get_historic_ohlcv(
                     pair=pair,
                     timeframe=timeframe,
-                    since_ms=timerange_parsed.startts * 1000
-                    if timerange_parsed.startts
-                    else dt_ts(dt_now() - timedelta(days=30)),
+                    since_ms=timerange_parsed.startts_ms or dt_ts(dt_now() - timedelta(days=30)),
                     is_new_pair=True,  # history is never available - so always treat as new pair
                     candle_type=config.get("candle_type_def", CandleType.SPOT),
-                    until_ms=timerange_parsed.stopts * 1000 if timerange_parsed.stopts else None,
+                    until_ms=timerange_parsed.stopts_ms,
                 )
                 if timerange_parsed.stopts and len(data) > 1:
                     # trim last candle if it is newer than the stop time
