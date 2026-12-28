@@ -1118,9 +1118,48 @@ class Exchange(LoggingMixin):
             return 1 / pow(10, precision)
 
     def get_min_pair_stake_amount(
-        self, pair: str, price: float, stoploss: float, leverage: float = 1.0
+        self,
+        pair: str,
+        price: float,
+        stoploss: float,
+        leverage: float = 1.0,
+        *,
+        for_entry: bool = False,
     ) -> float | None:
-        return self._get_stake_amount_limit(pair, price, stoploss, "min", leverage)
+        """
+        Get the minimum stake amount for a pair, including reserves.
+        :param for_entry: The stake will be used to size an entry order. Makes sure the order is
+            still above the minimum cost once its amount is truncated to the amount precision.
+            Not necessary when checking an existing position, as its amount is already truncated.
+        """
+        min_stake = self._get_stake_amount_limit(pair, price, stoploss, "min", leverage)
+        if for_entry and min_stake is not None:
+            min_order_stake = self._get_stake_amount_considering_leverage(
+                self._get_min_order_cost(pair, price), leverage or 1.0
+            )
+            min_stake = max(min_stake, min_order_stake)
+        return min_stake
+
+    def _get_min_order_cost(self, pair: str, price: float) -> float:
+        """
+        Cost of the smallest amount matching the amount precision that reaches the minimum cost.
+        :return: Cost without leverage. 0.0 if the pair has no minimum cost or amount precision.
+        """
+        min_cost = self.markets[pair]["limits"]["cost"]["min"]
+        amount_precision = self.get_precision_amount(pair)
+        if not min_cost or amount_precision is None or not price > 0:
+            return 0.0
+        min_amount = self._contracts_to_amount(pair, min_cost) / price
+        # The tolerance avoids floating point errors moving the amount by one precision step -
+        # both here, and when calculating the order amount from the stake amount.
+        tolerance = 1e-9
+        contracts = price_to_precision(
+            self._amount_to_contracts(pair, min_amount) * (1 - tolerance),
+            amount_precision,
+            self.precisionMode,
+            rounding_mode=ROUND_UP,
+        )
+        return self._contracts_to_amount(pair, contracts) * price * (1 + tolerance)
 
     def get_max_pair_stake_amount(self, pair: str, price: float, leverage: float = 1.0) -> float:
         max_stake_amount = self._get_stake_amount_limit(pair, price, 0.0, "max", leverage)

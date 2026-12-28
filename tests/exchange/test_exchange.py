@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock, PropertyMock, patch
 
 import ccxt
 import pytest
+from ccxt import DECIMAL_PLACES, SIGNIFICANT_DIGITS, TICK_SIZE
 from numpy import nan
 from pandas import DataFrame, to_datetime
 
@@ -694,6 +695,85 @@ def test_get_min_pair_stake_amount_real_data(mocker, default_conf) -> None:
     # Max
     result = exchange.get_max_pair_stake_amount("ETH/BTC", 12.0)
     assert result == 4000
+
+
+def _patch_min_cost_market(mocker, amount_precision, precision_mode=TICK_SIZE, contract_size=1):
+    pair = "ZEC/USDC:USDC"
+    markets = {
+        pair: {
+            "symbol": pair,
+            "contractSize": contract_size,
+            "precision": {"amount": amount_precision, "price": 0.01},
+            "limits": {
+                "cost": {"min": 10, "max": None},
+                "amount": {"min": None, "max": None},
+            },
+        }
+    }
+    mocker.patch(f"{EXMS}.markets", PropertyMock(return_value=markets))
+    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=precision_mode))
+    return pair
+
+
+@pytest.mark.parametrize(
+    "precision_mode,amount_precision,price,stoploss,expected",
+    [
+        # 10.5 would be truncated to 0.01 (7.9)
+        (TICK_SIZE, 0.01, 790.0, 0.0, 15.8),
+        (DECIMAL_PLACES, 2, 790.0, 0.0, 15.8),
+        (SIGNIFICANT_DIGITS, 1, 790.0, 0.0, 15.8),
+        # The maximum stoploss reserve (15) isn't sufficient either
+        (TICK_SIZE, 0.01, 790.0, -0.99, 15.8),
+        # 10.5 would be truncated to 4 (9.6)
+        (TICK_SIZE, 1, 2.4, 0.0, 12.0),
+        # Reserve is sufficient - 15 is truncated to 6 (14.4)
+        (TICK_SIZE, 1, 2.4, -0.99, 15.0),
+        # Minimum cost is a multiple of the amount precision
+        (TICK_SIZE, 1, 0.5, 0.0, 10.5),
+        (TICK_SIZE, 0.01, 100.0, 0.0, 10.5),
+        # Small steps
+        (TICK_SIZE, 0.00001, 790.0, 0.0, 10.5),
+        # No precision, no price
+        (TICK_SIZE, None, 790.0, 0.0, 10.5),
+        (TICK_SIZE, 0.01, 0.0, 0.0, 10.5),
+    ],
+)
+@pytest.mark.parametrize("leverage", [1.0, 3.0])
+def test_get_min_pair_stake_amount_for_entry(
+    mocker, default_conf, precision_mode, amount_precision, price, stoploss, expected, leverage
+) -> None:
+    exchange = get_patched_exchange(mocker, default_conf)
+    pair = _patch_min_cost_market(mocker, amount_precision, precision_mode)
+
+    result = exchange.get_min_pair_stake_amount(pair, price, stoploss, leverage, for_entry=True)
+    assert pytest.approx(result) == expected / leverage
+
+    # Existing positions only need to be above cost + reserve.
+    result = exchange.get_min_pair_stake_amount(pair, price, stoploss, leverage)
+    assert pytest.approx(result) == (15 if stoploss else 10.5) / leverage
+
+
+@pytest.mark.parametrize("contract_size", [1, 0.1, 10])
+@pytest.mark.parametrize("leverage", [1.0, 3.0, 7.0])
+@pytest.mark.parametrize("amount_precision", [0.01, 0.1, 1, 10])
+def test_get_min_pair_stake_amount_for_entry_order_amount(
+    mocker, default_conf, amount_precision, leverage, contract_size
+) -> None:
+    """Orders using the minimum stake must be above the minimum cost after truncating the amount"""
+    default_conf["trading_mode"] = "futures"
+    default_conf["margin_mode"] = "isolated"
+    exchange = get_patched_exchange(mocker, default_conf)
+    pair = _patch_min_cost_market(mocker, amount_precision, contract_size=contract_size)
+    min_cost = exchange._contracts_to_amount(pair, 10)
+
+    for i in range(1, 200):
+        price = round(i * 0.137 / amount_precision, 8)
+        stake = exchange.get_min_pair_stake_amount(pair, price, 0.0, leverage, for_entry=True)
+        amount = exchange.amount_to_contract_precision(pair, stake / price * leverage)
+        assert amount * price >= min_cost * (1 - 1e-8), price
+        # It's not higher than necessary
+        step = exchange._contracts_to_amount(pair, amount_precision)
+        assert stake * leverage <= max(min_cost * 1.05, min_cost + step * price) * (1 + 1e-8), price
 
 
 def test__load_async_markets(default_conf, mocker, caplog):

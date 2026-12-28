@@ -711,7 +711,7 @@ class Backtesting:
         current_rate: float = row[OPEN_IDX]
         current_profit = trade.calc_profit_ratio(current_rate)
         min_stake = self.exchange.get_min_pair_stake_amount(
-            trade.pair, current_rate, 0.0, trade.leverage
+            trade.pair, current_rate, 0.0, trade.leverage, for_entry=True
         )
         max_stake = self.exchange.get_max_pair_stake_amount(
             trade.pair, current_rate, trade.leverage
@@ -765,7 +765,10 @@ class Backtesting:
             if amount == 0.0:
                 return trade
             remaining = (trade.amount - amount) * current_rate
-            if min_stake and remaining != 0 and remaining < min_stake:
+            min_exit_stake = self.exchange.get_min_pair_stake_amount(
+                trade.pair, current_rate, 0.0, trade.leverage
+            )
+            if min_exit_stake and remaining != 0 and remaining < min_exit_stake:
                 # Remaining stake is too low to be sold.
                 return trade
             exit_ = ExitCheckTuple(ExitType.PARTIAL_EXIT, order_tag)
@@ -1075,7 +1078,11 @@ class Backtesting:
 
         min_stake_amount = (
             self.exchange.get_min_pair_stake_amount(
-                pair, propose_rate, -0.05 if not pos_adjust else 0.0, leverage=leverage
+                pair,
+                propose_rate,
+                -0.05 if not pos_adjust else 0.0,
+                leverage=leverage,
+                for_entry=True,
             )
             or 0
         )
@@ -1154,6 +1161,17 @@ class Backtesting:
         # replace proposed rate if another rate was requested
         propose_rate = requested_rate if requested_rate else propose_rate
         stake_amount = requested_stake if requested_stake else stake_amount
+        if requested_rate:
+            # The minimum stake depends on the rate - which differs for replaced orders.
+            min_stake_amount = (
+                self.exchange.get_min_pair_stake_amount(
+                    pair, requested_rate, -0.05, leverage=leverage, for_entry=True
+                )
+                or 0
+            )
+            if stake_amount < min_stake_amount <= stake_amount * 1.3:
+                # Same limit as in wallets.validate_stake_amount()
+                stake_amount = min_stake_amount
 
         if not stake_amount:
             # In case of pos adjust, still return the original trade
