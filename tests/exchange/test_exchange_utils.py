@@ -15,7 +15,7 @@ from ccxt import (
 )
 
 from freqtrade.enums import RunMode
-from freqtrade.exceptions import OperationalException
+from freqtrade.exceptions import ConfigurationError, OperationalException
 from freqtrade.exchange import (
     amount_to_contract_precision,
     amount_to_precision,
@@ -175,7 +175,7 @@ def test_timeframe_to_resample_freq(timeframe, expected):
 def test_timeframe_to_resample_freq_unsupported(timeframe):
     # Multi-period timeframes cannot be pinned to a fixed candle start date,
     # so they must raise instead of returning a data-anchored frequency.
-    with pytest.raises(ValueError, match="cannot be pinned to a fixed calendar date"):
+    with pytest.raises(ConfigurationError, match="cannot be pinned to a fixed calendar date"):
         timeframe_to_resample_freq(timeframe)
 
 

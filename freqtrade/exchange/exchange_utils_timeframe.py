@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import ccxt
 from ccxt import ROUND_DOWN, ROUND_UP
 
+from freqtrade.exceptions import ConfigurationError
 from freqtrade.util.datetime_helpers import dt_from_ts, dt_ts
 
 
@@ -45,7 +46,7 @@ def timeframe_to_resample_freq(timeframe: str) -> str:
     Translates the timeframe interval value written in the human readable
     form ('1m', '5m', '1h', '1d', '1w', etc.) to the resample frequency
     used by pandas ('1T', '5T', '1H', '1D', '1W', etc.)
-    :raises ValueError: for multi-period timeframes whose candle start cannot
+    :raises ConfigurationError: for multi-period timeframes whose candle start cannot
         be pinned to a fixed calendar date (e.g. '2w', '15d', '30d', '2y').
         Pandas anchors such frequencies to the first row of the data, so the
         resampled candles would depend on where the data starts and could
@@ -62,7 +63,7 @@ def timeframe_to_resample_freq(timeframe: str) -> str:
         # Weekly candles (1w, 7d) need special treatment to stick to Monday
         return "1W-MON"
     if timeframe_seconds > 604800:
-        raise ValueError(
+        raise ConfigurationError(
             f"Resampling to timeframe {timeframe} is not supported, as its candle "
             "start cannot be pinned to a fixed calendar date."
         )
