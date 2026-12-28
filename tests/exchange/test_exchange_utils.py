@@ -159,20 +159,24 @@ def test_timeframe_to_msecs():
         ("10m", "600s"),
         ("1h", "3600s"),
         ("1d", "86400s"),
+        ("3d", "259200s"),
         ("1w", "1W-MON"),
-        ("2w", "2W-MON"),
         ("7d", "1W-MON"),
-        ("14d", "2W-MON"),
-        ("15d", "1296000s"),
-        ("30d", "2592000s"),
         ("1M", "1MS"),
         ("3M", "3MS"),
         ("1y", "1YS"),
-        ("2y", "2YS"),
     ],
 )
 def test_timeframe_to_resample_freq(timeframe, expected):
     assert timeframe_to_resample_freq(timeframe) == expected
+
+
+@pytest.mark.parametrize("timeframe", ["2w", "14d", "15d", "30d", "13M", "2y"])
+def test_timeframe_to_resample_freq_unsupported(timeframe):
+    # Multi-period timeframes cannot be pinned to a fixed candle start date,
+    # so they must raise instead of returning a data-anchored frequency.
+    with pytest.raises(ValueError, match="cannot be pinned to a fixed calendar date"):
+        timeframe_to_resample_freq(timeframe)
 
 
 def test_timeframe_to_prev_date():

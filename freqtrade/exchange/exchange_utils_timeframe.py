@@ -45,18 +45,27 @@ def timeframe_to_resample_freq(timeframe: str) -> str:
     Translates the timeframe interval value written in the human readable
     form ('1m', '5m', '1h', '1d', '1w', etc.) to the resample frequency
     used by pandas ('1T', '5T', '1H', '1D', '1W', etc.)
+    :raises ValueError: for multi-period timeframes whose candle start cannot
+        be pinned to a fixed calendar date (e.g. '2w', '15d', '30d', '2y').
+        Pandas anchors such frequencies to the first row of the data, so the
+        resampled candles would depend on where the data starts and could
+        disagree with timeframe_to_prev_date().
     """
     timeframe_seconds = timeframe_to_seconds(timeframe)
-    timeframe_minutes = timeframe_seconds // 60
-    if timeframe.endswith("y"):
+    if timeframe == "1y":
         # Yearly candles need special treatment to stick to Jan 1st
-        return f"{timeframe[:-1]}YS"
-    if timeframe.endswith("M"):
+        return "1YS"
+    if timeframe.endswith("M") and 1 <= int(timeframe[:-1]) <= 12:
         # Monthly candles need special treatment to stick to the 1st of the month
         return f"{timeframe[:-1]}MS"
-    if timeframe_minutes >= 10080 and timeframe_minutes % 10080 == 0:
-        # Whole weeks (1w, 2w, 7d, 14d, ...) anchor to Monday
-        return f"{timeframe_minutes // 10080}W-MON"
+    if timeframe_seconds == 604800:
+        # Weekly candles (1w, 7d) need special treatment to stick to Monday
+        return "1W-MON"
+    if timeframe_seconds > 604800:
+        raise ValueError(
+            f"Resampling to timeframe {timeframe} is not supported, as its candle "
+            "start cannot be pinned to a fixed calendar date."
+        )
     return f"{timeframe_seconds}s"
 
 
