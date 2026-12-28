@@ -9,8 +9,10 @@ from freqtrade.data.converter.orderflow import (
     timeframe_to_DateOffset,
     trades_to_volumeprofile_with_total_delta_bid_ask,
 )
-from freqtrade.data.converter.trade_converter import trades_list_to_df
+from freqtrade.data.converter.trade_converter import trades_list_to_df, trades_to_ohlcv
 from freqtrade.data.dataprovider import DataProvider
+from freqtrade.data.history import get_datahandler
+from freqtrade.enums import RunMode, TradingMode
 from freqtrade.util import dt_ts
 from tests.strategy.strats.strategy_test_v3 import StrategyTestV3
 
@@ -481,6 +483,37 @@ def test_public_trades_testdata_sanity(
     ]
 
 
+def test_orderflow_last_candle_has_all_trades(default_conf_usdt, testdatadir):
+    pair = "XRP/ETH"
+    default_conf_usdt["datadir"] = testdatadir
+    default_conf_usdt["dataformat_trades"] = "feather"
+    default_conf_usdt["runmode"] = RunMode.BACKTEST
+    default_conf_usdt["exchange"]["use_public_trades"] = True
+    default_conf_usdt["orderflow"] = {
+        "cache_size": 5,
+        "max_candles": 5,
+        "scale": 0.005,
+        "imbalance_volume": 0,
+        "imbalance_ratio": 3,
+        "stacked_imbalance_range": 3,
+    }
+    strategy = StrategyTestV3(config=default_conf_usdt)
+    strategy.dp = DataProvider(default_conf_usdt, None, None)
+
+    trades = get_datahandler(testdatadir, "feather").trades_load(pair, TradingMode.SPOT)
+    # Use a slice, so trades exist after the last candle
+    ohlcv = trades_to_ohlcv(trades, "5m").iloc[100:110].reset_index(drop=True)
+    expected = [
+        trades["date"].between(date, date + pd.Timedelta(minutes=5), inclusive="left").sum()
+        for date in ohlcv["date"].tail(5)
+    ]
+    assert expected[-1] > 0
+
+    df = strategy._if_enabled_populate_trades(ohlcv, {"pair": pair})
+    assert len(df) == 10
+    assert df["total_trades"].tail(5).tolist() == expected
+
+
 def test_analyze_with_orderflow(
     default_conf_usdt,
     mocker,
@@ -520,12 +553,12 @@ def test_analyze_with_orderflow(
     strategy.config = default_conf_usdt
     # First round - builds cache
     df1 = strategy.advise_indicators(ohlcv_history, {"pair": pair})
-    # Trades are requested for the exact range of the dataframe
+    # Trades are requested for the full range of the dataframe - including the last candle
     timerange = strategy.dp.trades.call_args.kwargs["timerange"]
     assert timerange.startdt == ohlcv_history["date"].iloc[0]
-    assert timerange.stopdt == ohlcv_history["date"].iloc[-1]
+    assert timerange.stopdt == ohlcv_history["date"].iloc[-1] + pd.Timedelta(minutes=5)
     assert timerange.startts_ms == dt_ts(ohlcv_history["date"].iloc[0])
-    assert timerange.stopts_ms == dt_ts(ohlcv_history["date"].iloc[-1])
+    assert timerange.stopts_ms == dt_ts(ohlcv_history["date"].iloc[-1]) + 300_000
     assert len(df1) == len(ohlcv_history)
     assert "open" in df1.columns
     assert spy.call_count == 5
