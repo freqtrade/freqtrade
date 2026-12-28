@@ -11,6 +11,7 @@ from freqtrade.data.converter.orderflow import (
 )
 from freqtrade.data.converter.trade_converter import trades_list_to_df
 from freqtrade.data.dataprovider import DataProvider
+from freqtrade.util import dt_ts
 from tests.strategy.strats.strategy_test_v3 import StrategyTestV3
 
 
@@ -519,6 +520,12 @@ def test_analyze_with_orderflow(
     strategy.config = default_conf_usdt
     # First round - builds cache
     df1 = strategy.advise_indicators(ohlcv_history, {"pair": pair})
+    # Trades are requested for the exact range of the dataframe
+    timerange = strategy.dp.trades.call_args.kwargs["timerange"]
+    assert timerange.startdt == ohlcv_history["date"].iloc[0]
+    assert timerange.stopdt == ohlcv_history["date"].iloc[-1]
+    assert timerange.startts_ms == dt_ts(ohlcv_history["date"].iloc[0])
+    assert timerange.stopts_ms == dt_ts(ohlcv_history["date"].iloc[-1])
     assert len(df1) == len(ohlcv_history)
     assert "open" in df1.columns
     assert spy.call_count == 5

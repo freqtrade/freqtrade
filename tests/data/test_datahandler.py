@@ -710,9 +710,9 @@ def trades_full(feather_dh):
 
 @pytest.fixture
 def timerange_mid(trades_full):
-    # Pick a mid-range window using actual timestamps
-    mid_start = int(trades_full["timestamp"].iloc[len(trades_full) // 3])
-    mid_end = int(trades_full["timestamp"].iloc[(2 * len(trades_full)) // 3])
+    # Pick a mid-range window using actual timestamps (TimeRange uses seconds)
+    mid_start = int(trades_full["timestamp"].iloc[len(trades_full) // 3]) // 1000
+    mid_end = int(trades_full["timestamp"].iloc[(2 * len(trades_full)) // 3]) // 1000
     return TimeRange("date", "date", startts=mid_start, stopts=mid_end)
 
 
@@ -720,8 +720,8 @@ def test_feather_trades_timerange_filter_fullspan(feather_dh, trades_full):
     timerange_full = TimeRange(
         "date",
         "date",
-        startts=int(trades_full["timestamp"].min()),
-        stopts=int(trades_full["timestamp"].max()),
+        startts=int(trades_full["timestamp"].min()) // 1000,
+        stopts=int(trades_full["timestamp"].max()) // 1000 + 1,
     )
     # Full-span filter should equal unfiltered
     filtered = feather_dh.trades_load("XRP/ETH", TradingMode.SPOT, timerange=timerange_full)
@@ -734,8 +734,8 @@ def test_feather_trades_timerange_filter_subset(feather_dh, trades_full, timeran
     # Subset filter should be a subset of the full-span filter
     subset = feather_dh.trades_load("XRP/ETH", TradingMode.SPOT, timerange=timerange_mid)
     assert not subset.empty
-    assert subset["timestamp"].min() >= timerange_mid.startts
-    assert subset["timestamp"].max() <= timerange_mid.stopts
+    assert subset["timestamp"].min() >= timerange_mid.startts_ms
+    assert subset["timestamp"].max() <= timerange_mid.stopts_ms
     assert len(subset) < len(trades_full)
 
 
@@ -761,24 +761,24 @@ def test_feather_trades_timerange_pushdown_fallback(
 
 def test_feather_trades_timerange_open_start(feather_dh, trades_full):
     # Open start: stop timestamp but no start (startts=0)
-    stop_ts = int(trades_full["timestamp"].iloc[(2 * len(trades_full)) // 3])
+    stop_ts = int(trades_full["timestamp"].iloc[(2 * len(trades_full)) // 3]) // 1000
     tr = TimeRange(None, "date", startts=0, stopts=stop_ts)
 
     filtered = feather_dh.trades_load("XRP/ETH", TradingMode.SPOT, timerange=tr)
     assert 0 < len(filtered) < len(trades_full)
-    assert filtered["timestamp"].max() <= stop_ts
+    assert filtered["timestamp"].max() <= stop_ts * 1000
     # First row should match full's first row
     assert filtered.iloc[0]["timestamp"] == trades_full.iloc[0]["timestamp"]
 
 
 def test_feather_trades_timerange_open_end(feather_dh, trades_full):
     # Open end: start timestamp but no stop (stopts=0)
-    start_ts = int(trades_full["timestamp"].iloc[len(trades_full) // 3])
+    start_ts = int(trades_full["timestamp"].iloc[len(trades_full) // 3]) // 1000
     tr = TimeRange("date", None, startts=start_ts, stopts=0)
 
     filtered = feather_dh.trades_load("XRP/ETH", TradingMode.SPOT, timerange=tr)
     assert 0 < len(filtered) < len(trades_full)
-    assert filtered["timestamp"].min() >= start_ts
+    assert filtered["timestamp"].min() >= start_ts * 1000
     # Last row should match full's last row
     assert filtered.iloc[-1]["timestamp"] == trades_full.iloc[-1]["timestamp"]
 
@@ -794,6 +794,31 @@ def test_feather_trades_timerange_fully_open(feather_dh, trades_full):
     )
 
 
+@pytest.mark.parametrize("datahandler", ["feather", "parquet"])
+@pytest.mark.parametrize(
+    "timerange,start_ms,stop_ms",
+    [
+        ("20191011-20191012", 1570752000000, 1570838400000),
+        ("20191012-20191013", 1570838400000, 1570924800000),
+        ("-20191012", None, 1570838400000),
+        ("20191012-", 1570838400000, None),
+    ],
+)
+def test_arrow_trades_load_parsed_timerange(testdatadir, datahandler, timerange, start_ms, stop_ms):
+    dh = get_datahandler(testdatadir, datahandler)
+    expected = full = dh.trades_load("XRP/ETH", TradingMode.SPOT)
+    if start_ms:
+        expected = expected[expected["timestamp"] >= start_ms]
+    if stop_ms:
+        expected = expected[expected["timestamp"] <= stop_ms]
+
+    filtered = dh.trades_load(
+        "XRP/ETH", TradingMode.SPOT, timerange=TimeRange.parse_timerange(timerange)
+    )
+    assert 0 < len(filtered) < len(full)
+    assert_frame_equal(expected.reset_index(drop=True), filtered.reset_index(drop=True))
+
+
 def test_feather_build_arrow_trades_filter(feather_dh):
     # None timerange should return None
     assert feather_dh._build_arrow_trades_filter(None) is None
@@ -806,17 +831,19 @@ def test_feather_build_arrow_trades_filter(feather_dh):
     tr_open_start = TimeRange(None, "date", startts=0, stopts=1000)
     filter_open_start = feather_dh._build_arrow_trades_filter(tr_open_start)
     assert filter_open_start is not None
-    # Should be a single expression (timestamp <= stopts)
+    # Should be a single expression (timestamp <= stopts_ms)
     assert str(filter_open_start).count("<=") == 1
     assert str(filter_open_start).count(">=") == 0
+    assert "1000000" in str(filter_open_start)
 
     # Open end (stopts=0) should return start filter only
     tr_open_end = TimeRange("date", None, startts=500, stopts=0)
     filter_open_end = feather_dh._build_arrow_trades_filter(tr_open_end)
     assert filter_open_end is not None
-    # Should be a single expression (timestamp >= startts)
+    # Should be a single expression (timestamp >= startts_ms)
     assert str(filter_open_end).count(">=") == 1
     assert str(filter_open_end).count("<=") == 0
+    assert "500000" in str(filter_open_end)
 
     # Closed range should return combined filter
     tr_closed = TimeRange("date", "date", startts=500, stopts=1000)
