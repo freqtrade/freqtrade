@@ -155,7 +155,7 @@ class PairLocks:
             PairLock.session.commit()
         else:
             # used in backtesting mode; don't show log messages for speed
-            locksb = PairLocks.get_pair_locks(None)
+            locksb = PairLocks.get_pair_locks(None, now)
             for lock in locksb:
                 if lock.reason == reason:
                     lock.active = False
