@@ -6428,15 +6428,13 @@ def sigterm_handler():
 def test_sigterm_while_placing_order(
     mocker, default_conf_usdt, fee, limit_order, limit_order_open, order_type, fails, caplog
 ) -> None:
-    patch_RPCManager(mocker)
-    patch_exchange(mocker)
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
     mocker.patch.multiple(
         EXMS,
         fetch_ticker=MagicMock(return_value={"bid": 1.9, "ask": 2.2, "last": 1.9}),
         create_order=MagicMock(return_value=limit_order["buy"]),
         get_fee=fee,
     )
-    freqtrade = FreqtradeBot(default_conf_usdt)
     if order_type != "entry":
         assert freqtrade.execute_entry("ETH/USDT", 60)
     orders_before = len(Order.session.scalars(select(Order)).all())

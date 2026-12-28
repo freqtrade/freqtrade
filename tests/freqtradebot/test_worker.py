@@ -1,5 +1,4 @@
 import logging
-import signal
 import time
 from datetime import timedelta
 from unittest.mock import MagicMock, PropertyMock
@@ -7,7 +6,6 @@ from unittest.mock import MagicMock, PropertyMock
 import pytest
 import time_machine
 
-from freqtrade.commands import start_trading
 from freqtrade.data.dataprovider import DataProvider
 from freqtrade.enums import State
 from freqtrade.worker import Worker
@@ -259,16 +257,3 @@ def test_worker_heartbeat_stopped(default_conf, mocker, caplog):
     worker._heartbeat_msg -= 70
     worker._worker(old_state=State.STOPPED)
     assert log_has_re(message, caplog)
-
-
-def test_start_trading_sigterm(mocker):
-    worker_mock = mocker.patch("freqtrade.worker.Worker").return_value
-    worker_mock.run.side_effect = lambda: signal.raise_signal(signal.SIGTERM)
-
-    original_handler = signal.getsignal(signal.SIGTERM)
-    try:
-        with pytest.raises(KeyboardInterrupt):
-            start_trading({})
-    finally:
-        signal.signal(signal.SIGTERM, original_handler)
-    assert worker_mock.exit.call_count == 1

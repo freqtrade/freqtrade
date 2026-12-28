@@ -1,6 +1,7 @@
 import json
 import re
 import shutil
+import signal
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
@@ -124,6 +125,24 @@ def test_start_trading_fail(mocker, caplog):
     with pytest.raises(OperationalException):
         start_trading(get_args(args))
     assert exitmock.call_count == 0
+
+
+def test_start_trading_sigterm(mocker):
+    mocker.patch(
+        "freqtrade.worker.Worker.run",
+        MagicMock(side_effect=lambda: signal.raise_signal(signal.SIGTERM)),
+    )
+    mocker.patch("freqtrade.worker.Worker.__init__", MagicMock(return_value=None))
+    exitmock = mocker.patch("freqtrade.worker.Worker.exit", MagicMock())
+    args = ["trade", "-c", "tests/testdata/testconfigs/main_test_config.json"]
+
+    original_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            start_trading(get_args(args))
+    finally:
+        signal.signal(signal.SIGTERM, original_handler)
+    assert exitmock.call_count == 1
 
 
 def test_start_webserver(mocker, caplog):
