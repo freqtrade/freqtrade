@@ -8,4 +8,4 @@ gymnasium==1.4.0
 stable-baselines3==2.9.2; sys_platform != 'darwin' or platform_machine != 'x86_64'
 sb3-contrib==2.9.2; sys_platform != 'darwin' or platform_machine != 'x86_64'
 # Progress bar for stable-baselines3 and sb3-contrib
-tqdm==4.70.1
+tqdm==4.70.2
