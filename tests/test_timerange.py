@@ -175,6 +175,24 @@ def test_subtract_start():
     assert x.startts == 1274486400 - 300
 
 
+def test_timerange_ms_properties():
+    x = TimeRange.parse_timerange("20100522-20150730")
+    assert x.startts_ms == 1274486400000
+    assert x.stopts_ms == 1438214400000
+
+    # Follows modifications of the underlying timestamps
+    x.subtract_start(300)
+    assert x.startts_ms == 1274486100000
+
+    # Unbounded sides
+    x = TimeRange()
+    assert x.startts_ms is None
+    assert x.stopts_ms is None
+    x = TimeRange(None, None, None, None)
+    assert x.startts_ms is None
+    assert x.stopts_ms is None
+
+
 def test_TimeRange_copy():
     x = TimeRange("date", "date", 1274486400, 1438214400)
     y = x.copy()
