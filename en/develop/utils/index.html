@@ -2981,7 +2981,7 @@ human-readable list with summary:</li>
 <div class="highlight"><pre><span></span><code>$ freqtrade list-markets --exchange kraken --all
 </code></pre></div>
 <h2 id="test-pairlist">Test pairlist<a class="headerlink" href="#test-pairlist" title="Permanent link">&para;</a></h2>
-<p>Use the <code>test-pairlist</code> subcommand to test the configuration of <a href="../plugins/#pairlists">dynamic pairlists</a>.</p>
+<p>Use the <code>test-pairlist</code> subcommand to test the configuration of <a href="../plugins/#pairlists-and-pairlist-handlers">dynamic pairlists</a>.</p>
 <p>Requires a configuration with specified <code>pairlists</code> attribute.
 Can be used to generate static pairlists to be used during backtesting / hyperopt.</p>
 <div class="highlight"><pre><span></span><code><span class="go">usage: freqtrade test-pairlist [-h] [--userdir PATH] [-v] [-c PATH]</span>
@@ -3004,7 +3004,7 @@ Can be used to generate static pairlists to be used during backtesting / hyperop
 <span class="go">  --exchange EXCHANGE   Exchange name. Only valid if no config is provided.</span>
 </code></pre></div>
 <h3 id="examples_1">Examples<a class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
-<p>Show whitelist when using a <a href="../plugins/#pairlists">dynamic pairlist</a>.</p>
+<p>Show whitelist when using a <a href="../plugins/#pairlists-and-pairlist-handlers">dynamic pairlist</a>.</p>
 <div class="highlight"><pre><span></span><code>freqtrade test-pairlist --config config.json --quote USDT BTC
 </code></pre></div>
 <h2 id="convert-database">Convert database<a class="headerlink" href="#convert-database" title="Permanent link">&para;</a></h2>
