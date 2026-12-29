@@ -776,6 +776,37 @@ def test_generate_periodic_breakdown_stats(testdatadir):
     assert "profit_abs" in monday
 
 
+def test_generate_periodic_breakdown_stats_week():
+    # One trade per day, from Monday 2026-12-07 to Monday 2026-12-21
+    trades = pd.DataFrame(
+        {
+            "close_date": pd.date_range("2026-12-07 10:00", periods=15, freq="1D", tz="UTC"),
+            "profit_abs": 1.0,
+        }
+    )
+    res = generate_periodic_breakdown_stats(trades, "week")
+    # Weeks run from Monday to Sunday, and are labeled with their Monday
+    assert [(week["date"], week["trades"]) for week in res] == [
+        ("07/12/2026", 7),
+        ("14/12/2026", 7),
+        ("21/12/2026", 1),
+    ]
+    assert res[1]["date_ts"] == dt_ts(dt_utc(2026, 12, 14))
+
+    # Midnight on Monday already belongs to the new week
+    trades = pd.DataFrame(
+        {
+            "close_date": [dt_utc(2026, 12, 13, 23, 59), dt_utc(2026, 12, 14)],
+            "profit_abs": [1.0, 2.0],
+        }
+    )
+    res = generate_periodic_breakdown_stats(trades, "week")
+    assert [(week["date"], week["profit_abs"]) for week in res] == [
+        ("07/12/2026", 1.0),
+        ("14/12/2026", 2.0),
+    ]
+
+
 def test__get_resample_from_period():
     assert _get_resample_from_period("day") == "1D"
     assert _get_resample_from_period("week") == "1W-MON"
