@@ -126,9 +126,13 @@ class Wallets:
         if self._config.get("trading_mode", "spot") != TradingMode.FUTURES:
             for trade in open_trades:
                 curr = self._exchange.get_pair_base_currency(trade.pair)
-                used_stake += sum(
+                open_entry_stake = sum(
                     o.stake_amount for o in trade.open_orders if o.ft_order_side == trade.entry_side
                 )
+                used_stake += open_entry_stake
+                if trade.has_open_position:
+                    # trade.stake_amount doesn't contain additional entries until they fill.
+                    tot_in_trades += open_entry_stake
                 pending = sum(
                     o.amount
                     for o in trade.open_orders

@@ -539,6 +539,70 @@ def test_sync_wallet_dry(mocker, default_conf_usdt, fee):
     assert free + used == total
 
 
+def test_sync_wallet_dry_pending_position_adjustment(mocker, default_conf_usdt):
+    default_conf_usdt["dry_run_wallet"] = 71
+    trade = LocalTrade(
+        pair="XRP/USDT",
+        stake_amount=56,
+        open_rate=2.0,
+        amount=0,
+        is_open=True,
+        open_date=dt_now(),
+        fee_open=0,
+        fee_close=0,
+        leverage=1,
+        price_precision=0.01,
+        precision_mode_price=TICK_SIZE,
+    )
+    mocker.patch("freqtrade.wallets.Trade.get_trades_proxy", return_value=[trade])
+    mocker.patch("freqtrade.wallets.Trade.get_total_closed_profit", return_value=0)
+    exchange = MagicMock()
+    exchange.get_proxy_coin.return_value = "USDT"
+    exchange.get_pair_base_currency.return_value = "XRP"
+    wallets = Wallets(default_conf_usdt, exchange)
+
+    def add_entry(amount, price):
+        order = Order(
+            ft_order_side="buy",
+            ft_pair=trade.pair,
+            order_id=f"order_{price}",
+            ft_is_open=True,
+            ft_amount=amount,
+            ft_price=price,
+            status="open",
+            symbol=trade.pair,
+            order_type="limit",
+            side="buy",
+            price=price,
+            amount=amount,
+            filled=0,
+            remaining=amount,
+            order_date=trade.open_date,
+        )
+        order._trade_bt = trade
+        trade.orders.append(order)
+        return order
+
+    def assert_usdt(free, used, total):
+        wallets.update()
+        assert pytest.approx(wallets.get_free("USDT")) == free
+        assert pytest.approx(wallets.get_used("USDT")) == used
+        assert pytest.approx(wallets.get_total("USDT")) == total
+
+    # First entry - trade.stake_amount contains the unfilled order
+    order = add_entry(28, 2.0)
+    assert_usdt(free=15, used=56, total=71)
+    order.close_bt_order(dt_now(), trade)
+    assert_usdt(free=15, used=0, total=15)
+
+    # Additional entry - only part of trade.stake_amount once it filled
+    order = add_entry(8, 1.8)
+    assert_usdt(free=0.6, used=14.4, total=15)
+    order.close_bt_order(dt_now(), trade)
+    assert_usdt(free=0.6, used=0, total=0.6)
+    assert wallets.get_total("XRP") == 36
+
+
 def test_sync_wallet_futures_dry(mocker, default_conf, fee):
     default_conf["dry_run"] = True
     default_conf["trading_mode"] = "futures"
