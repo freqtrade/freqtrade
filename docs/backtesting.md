@@ -241,7 +241,7 @@ A backtesting result will look like that:
 │ CAGR %                                 │ 92.41%                                    │
 │ Sharpe (closed trades)                 │ 3.89                                      │
 │ Sortino (closed trades)                │ 2.57                                      │
-│ Calmar (closed trades)                 │ 43.03                                     │
+│ Calmar (closed trades)                 │ 8.22                                      │
 │ SQN                                    │ 0.71                                      │
 │ Mean profit p-value                    │ 0.4768                                    │
 │ Profit factor                          │ 1.30                                      │
@@ -289,7 +289,7 @@ A backtesting result will look like that:
 │ Drawdown end                           │ 2025-07-30 11:50:00                       │
 │ Sharpe (daily wallet balance)          │ 4.42                                      │
 │ Sortino (daily wallet balance)         │ 4.35                                      │
-│ Calmar (daily wallet balance)          │ 136.07                                    │
+│ Calmar (daily wallet balance)          │ 26.00                                     │
 └────────────────────────────────────────┴───────────────────────────────────────────┘
 
 Backtested 2025-07-01 00:00:00 -> 2025-08-01 00:00:00 | Max open trades : 3
@@ -375,7 +375,7 @@ It contains key metrics about the performance of your strategy on backtesting da
 │ CAGR %                                 │ 92.41%                                    │
 │ Sharpe (closed trades)                 │ 3.89                                      │
 │ Sortino (closed trades)                │ 2.57                                      │
-│ Calmar (closed trades)                 │ 43.03                                     │
+│ Calmar (closed trades)                 │ 8.22                                      │
 │ SQN                                    │ 0.71                                      │
 │ Mean profit p-value                    │ 0.4768                                    │
 │ Profit factor                          │ 1.30                                      │
@@ -423,7 +423,7 @@ It contains key metrics about the performance of your strategy on backtesting da
 │ Drawdown end                           │ 2025-07-30 11:50:00                       │
 │ Sharpe (daily wallet balance)          │ 4.42                                      │
 │ Sortino (daily wallet balance)         │ 4.35                                      │
-│ Calmar (daily wallet balance)          │ 136.07                                    │
+│ Calmar (daily wallet balance)          │ 26.00                                     │
 └────────────────────────────────────────┴───────────────────────────────────────────┘
 ```
 
