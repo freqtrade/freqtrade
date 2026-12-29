@@ -1189,7 +1189,7 @@ class Backtesting:
         # replace proposed rate if another rate was requested
         propose_rate = requested_rate if requested_rate else propose_rate
         stake_amount = requested_stake if requested_stake else stake_amount
-        release_stake = False
+        stake_released = False
         if requested_rate and trade:
             # The minimum stake depends on the rate - which differs for replaced orders.
             min_stake_amount = (
@@ -1199,8 +1199,8 @@ class Backtesting:
                 or 0
             )
             if stake_amount < min_stake_amount:
-                release_stake = not trade.has_open_position
-                if release_stake:
+                stake_released = not trade.has_open_position
+                if stake_released:
                     # The stake of the replaced order is available again.
                     trade.stake_amount = 0.0
                     self.wallets.update()
@@ -1292,7 +1292,8 @@ class Backtesting:
             ):
                 return None
 
-            if release_stake:
+            if stake_released:
+                # Reserve the stake of the new order - it's only recalculated once an order fills.
                 trade.stake_amount = stake_amount
             trade.adjust_stop_loss(trade.open_rate, self.strategy.stoploss, initial=True)
 
@@ -1322,7 +1323,7 @@ class Backtesting:
             trade.orders.append(order)
             self._try_close_open_order(order, trade, current_time, row)
             trade.recalc_trade_from_orders()
-            if release_stake:
+            if stake_released:
                 self.wallets.update()
 
         return trade
