@@ -500,7 +500,7 @@ class Exchange(LoggingMixin):
         """exchange ccxt markets"""
         if not self._markets:
             logger.info("Markets were not loaded. Loading them now..")
-            self.reload_markets(True)
+            self.reload_markets(True, load_leverage_tiers=False)
         return self._markets
 
     def ft_additional_exchange_init(self) -> None:
