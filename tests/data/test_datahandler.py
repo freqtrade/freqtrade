@@ -69,6 +69,51 @@ def test_rebuild_pair_from_filename(pair, expected):
     assert IDataHandler.rebuild_pair_from_filename(pair) == expected
 
 
+@pytest.mark.parametrize(
+    "timeframe,file_timeframe",
+    [
+        ("1s", "1s"),
+        ("1m", "1m"),
+        ("3m", "3m"),
+        ("1h", "1h"),
+        ("1d", "1d"),
+        ("1w", "1w"),
+        ("1M", "1Mo"),
+        ("3M", "3Mo"),
+        ("6M", "6Mo"),
+        ("12M", "12Mo"),
+        ("1y", "1y"),
+    ],
+)
+def test_timeframe_filename_roundtrip(timeframe, file_timeframe):
+    assert IDataHandler.timeframe_to_file(timeframe) == file_timeframe
+    assert IDataHandler.rebuild_timeframe_from_filename(file_timeframe) == timeframe
+    # Files without "Mo" suffix (legacy naming) remain unchanged
+    assert IDataHandler.rebuild_timeframe_from_filename(timeframe) == timeframe
+
+
+@pytest.mark.parametrize(
+    "trading_mode,candle_type",
+    [
+        (TradingMode.SPOT, CandleType.SPOT),
+        (TradingMode.FUTURES, CandleType.FUTURES),
+        (TradingMode.FUTURES, CandleType.MARK),
+    ],
+)
+def test_datahandler_ohlcv_get_available_data_monthly(tmp_path, trading_mode, candle_type):
+    timeframes = ["1m", "3m", "1M", "3M"]
+    for timeframe in timeframes:
+        filename = FeatherDataHandler._pair_data_filename(
+            tmp_path, "ETH/USDT:USDT", timeframe, candle_type
+        )
+        filename.parent.mkdir(exist_ok=True)
+        filename.touch()
+
+    paircombs = FeatherDataHandler.ohlcv_get_available_data(tmp_path, trading_mode)
+    assert len(paircombs) == len(timeframes)
+    assert set(paircombs) == {("ETH/USDT:USDT", tf, candle_type) for tf in timeframes}
+
+
 def test_datahandler_normalize_columns_ohlcv(testdatadir):
     dh = FeatherDataHandler(testdatadir)
     df = DataFrame(
