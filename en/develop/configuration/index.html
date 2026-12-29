@@ -3680,6 +3680,7 @@ This exchange has also a limit on USD - where all orders must be &gt; 10$ - whic
 <p>To guarantee safe execution, freqtrade will not allow buying with a stake-amount of 10.1$, instead, it'll make sure that there's enough space to place a stoploss below the pair (+ an offset, defined by <code>amount_reserve_percent</code>, which defaults to 5%).</p>
 <p>With a reserve of 5%, the minimum stake amount would be ~12.6$ (<code>12 * (1 + 0.05)</code>). If we take into account a stoploss of 10% on top of that - we'd end up with a value of ~14$ (<code>12.6 / (1 - 0.1)</code>).</p>
 <p>To limit this calculation in case of large stoploss values, the calculated minimum stake-limit will never be more than 50% above the real limit.</p>
+<p>Amounts are rounded down to the exchange's precision. The minimum stake is raised where this would otherwise bring the order below the limit.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Since the limits on exchanges are usually stable and are not updated often, some pairs can show pretty high minimum limits, simply because the price increased a lot since the last limit adjustment by the exchange. Freqtrade adjusts the stake-amount to this value, unless it's &gt; 30% more than the calculated/desired stake-amount - in which case the trade is rejected.</p>
