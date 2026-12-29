@@ -225,8 +225,8 @@ def patch_exchange(
     mocker.patch(f"{EXMS}.check_time_offset", MagicMock())
     mocker.patch(f"{EXMS}.id", PropertyMock(return_value=exchange))
     mocker.patch(f"{EXMS}.name", PropertyMock(return_value=exchange.title()))
-    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=2))
-    mocker.patch(f"{EXMS}.precision_mode_price", PropertyMock(return_value=2))
+    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=2), create=True)
+    mocker.patch(f"{EXMS}.precision_mode_price", PropertyMock(return_value=2), create=True)
     # Temporary patch ...
     mocker.patch("freqtrade.exchange.bybit.Bybit.cache_leverage_tiers")
 

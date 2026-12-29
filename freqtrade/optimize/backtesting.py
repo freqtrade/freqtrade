@@ -209,8 +209,6 @@ class Backtesting:
         if len(self.pairlists.whitelist) == 0:
             raise OperationalException("No pair in whitelist.")
         self.set_fee()
-        self.precision_mode = self.exchange.precisionMode
-        self.precision_mode_price = self.exchange.precision_mode_price
 
         if self.config.get("freqai_backtest_live_models", False):
             from freqtrade.freqai.utils import get_timerange_backtest_live_models
@@ -472,7 +470,7 @@ class Backtesting:
             if not isnan(precision):
                 # Force tick size if we define the precision
                 return precision, TICK_SIZE
-        return self.exchange.get_precision_price(pair), self.precision_mode_price
+        return self.exchange.get_precision_price(pair), self.exchange.precision_mode_price
 
     def disable_database_use(self):
         disable_database_use(self.timeframe)
@@ -778,7 +776,7 @@ class Backtesting:
                     )
                 ),
                 trade.amount_precision,
-                self.precision_mode,
+                self.exchange.precisionMode,
                 trade.contract_size,
             )
             if amount == 0.0:
@@ -961,7 +959,10 @@ class Backtesting:
         close_rate = price_to_precision(close_rate, precision_price, precision_mode_price)
         # amount = amount or trade.amount
         amount = amount_to_contract_precision(
-            amount or trade.amount, trade.amount_precision, self.precision_mode, trade.contract_size
+            amount or trade.amount,
+            trade.amount_precision,
+            self.exchange.precisionMode,
+            trade.contract_size,
         )
 
         if self.handle_similar_order(trade, close_rate, amount, trade.exit_side, exit_candle_time):
@@ -1214,7 +1215,7 @@ class Backtesting:
             contract_size = self.exchange.get_contract_size(pair)
             precision_amount = self.exchange.get_precision_amount(pair)
             amount = amount_to_contract_precision(
-                amount_p, precision_amount, self.precision_mode, contract_size
+                amount_p, precision_amount, self.exchange.precisionMode, contract_size
             )
             if not amount:
                 # No amount left after truncating to precision.
@@ -1267,7 +1268,7 @@ class Backtesting:
                     # interest_rate=interest_rate,
                     amount_precision=precision_amount,
                     price_precision=precision_price,
-                    precision_mode=self.precision_mode,
+                    precision_mode=self.exchange.precisionMode,
                     precision_mode_price=precision_mode_price,
                     contract_size=contract_size,
                     orders=[],
