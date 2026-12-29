@@ -1189,7 +1189,8 @@ class Backtesting:
         # replace proposed rate if another rate was requested
         propose_rate = requested_rate if requested_rate else propose_rate
         stake_amount = requested_stake if requested_stake else stake_amount
-        if requested_rate:
+        release_stake = False
+        if requested_rate and trade:
             # The minimum stake depends on the rate - which differs for replaced orders.
             min_stake_amount = (
                 self.exchange.get_min_pair_stake_amount(
@@ -1197,9 +1198,21 @@ class Backtesting:
                 )
                 or 0
             )
-            if stake_amount < min_stake_amount <= stake_amount * 1.3:
-                # Same limit as in wallets.validate_stake_amount()
-                stake_amount = min_stake_amount
+            if stake_amount < min_stake_amount:
+                release_stake = not trade.has_open_position
+                if release_stake:
+                    # The stake of the replaced order is available again.
+                    trade.stake_amount = 0.0
+                    self.wallets.update()
+                stake_amount = self.wallets.validate_stake_amount(
+                    pair=pair,
+                    stake_amount=stake_amount,
+                    min_stake_amount=min_stake_amount,
+                    max_stake_amount=self.exchange.get_max_pair_stake_amount(
+                        pair, requested_rate, leverage=leverage
+                    ),
+                    trade_amount=trade.stake_amount,
+                )
 
         if not stake_amount:
             # In case of pos adjust, still return the original trade
@@ -1279,6 +1292,8 @@ class Backtesting:
             ):
                 return None
 
+            if release_stake:
+                trade.stake_amount = stake_amount
             trade.adjust_stop_loss(trade.open_rate, self.strategy.stoploss, initial=True)
 
             order = Order(
@@ -1307,6 +1322,8 @@ class Backtesting:
             trade.orders.append(order)
             self._try_close_open_order(order, trade, current_time, row)
             trade.recalc_trade_from_orders()
+            if release_stake:
+                self.wallets.update()
 
         return trade
 

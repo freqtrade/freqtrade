@@ -309,6 +309,56 @@ def test_backtest_replace_order_min_cost(backtesting_min_cost, new_rate) -> None
     assert trade.orders[0].amount == 8
 
 
+@pytest.mark.parametrize("is_add", [False, True])
+@pytest.mark.parametrize("free_balance,placed", [(16, True), (15, False)])
+def test_backtest_replace_order_min_cost_balance(
+    backtesting_min_cost, is_add, free_balance, placed
+) -> None:
+    """Raising the stake of a replaced order must not exceed the available balance."""
+    backtesting = backtesting_min_cost
+    backtesting.config["tradable_balance_ratio"] = 1.0
+    # Filled initial entry of 28 XRP
+    position_stake = 56 if is_add else 0
+    backtesting.wallets._start_cap["USDT"] = position_stake + free_balance
+    backtesting.wallets.update()
+    backtesting.strategy.order_types["entry"] = "limit"
+    backtesting.config["stake_amount"] = 56 if is_add else 14.5
+    row = _min_cost_row(4)
+    trade = None
+    if is_add:
+        trade = backtesting._enter_trade("XRP/USDT", row=row, direction="long")
+        assert trade.amount == 28
+        backtesting.wallets.update()
+
+    # 8 XRP - 14.4 USDT
+    backtesting.strategy.custom_entry_price = MagicMock(return_value=1.8)
+    trade = backtesting._enter_trade(
+        "XRP/USDT", row=row, direction="long", stake_amount=14.5, trade=trade
+    )
+    backtesting.wallets.update()
+    assert trade.orders[-1].ft_is_open
+    assert trade.orders[-1].amount == 8
+
+    # 8 XRP - 15.6 USDT
+    backtesting.strategy.adjust_order_price = MagicMock(return_value=1.95)
+    row = _min_cost_row(5, low=1.97)
+    # Trades without a filled entry are deleted if the order can't be replaced
+    assert backtesting.check_order_replace(trade, trade.orders[-1], row[0], row) is (
+        not placed and not is_add
+    )
+    assert trade.has_open_orders is placed
+    if placed:
+        assert trade.orders[-1].ft_price == 1.95
+        assert trade.orders[-1].amount == 8
+        used = position_stake if is_add else 15.6
+        assert pytest.approx(trade.stake_amount) == used
+        if not is_add:
+            # The replaced order is part of the total balance
+            assert pytest.approx(backtesting.wallets.get_total("USDT")) == free_balance
+        available = backtesting.wallets.get_available_stake_amount()
+        assert pytest.approx(available) == position_stake + free_balance - used
+
+
 @pytest.mark.parametrize(
     "is_short,add_rate,high,low,expected_rate",
     [
