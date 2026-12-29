@@ -1,10 +1,11 @@
 # pragma pylint: disable=missing-docstring, W0212, line-too-long, C0103, unused-argument
 
 from copy import deepcopy
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock
 
 import pandas as pd
 import pytest
+from ccxt import TICK_SIZE
 
 from freqtrade.configuration import TimeRange
 from freqtrade.data import history
@@ -12,7 +13,7 @@ from freqtrade.data.history import get_timerange
 from freqtrade.enums import ExitType
 from freqtrade.optimize.backtesting import Backtesting
 from freqtrade.util.datetime_helpers import dt_utc
-from tests.conftest import EXMS, patch_exchange
+from tests.conftest import EXMS, get_markets, patch_exchange
 
 
 def test_backtest_position_adjustment(default_conf, fee, mocker, testdatadir) -> None:
@@ -226,6 +227,136 @@ def test_backtest_position_adjustment_detailed(default_conf, fee, mocker, levera
     backtesting.strategy.adjust_trade_position = MagicMock(return_value=-trade.stake_amount)
     trade = backtesting._check_adjust_trade_for_candle(trade, row_exit, current_time)
     assert trade.is_open is False
+
+
+@pytest.fixture
+def backtesting_min_cost(default_conf_usdt, fee, mocker):
+    """Minimum cost of 10 USDT, with an amount precision of 4 XRP."""
+    mocker.patch(f"{EXMS}.get_fee", fee)
+    mocker.patch(f"{EXMS}.get_max_pair_stake_amount", return_value=float("inf"))
+    markets = get_markets()
+    markets["XRP/USDT"]["limits"]["cost"]["min"] = 10
+    markets["XRP/USDT"]["limits"]["amount"]["min"] = 4
+    markets["XRP/USDT"]["precision"] = {"amount": 4, "price": 0.01}
+    patch_exchange(mocker, mock_markets=markets)
+    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=TICK_SIZE))
+    mocker.patch(f"{EXMS}.precision_mode_price", PropertyMock(return_value=TICK_SIZE))
+    default_conf_usdt.update({"stake_amount": 60.0, "strategy": "StrategyTestV3"})
+    default_conf_usdt["pairlists"] = [{"method": "StaticPairList", "allow_inactive": True}]
+    backtesting = Backtesting(default_conf_usdt)
+    backtesting._set_strategy(backtesting.strategylist[0])
+    yield backtesting
+    Backtesting.cleanup()
+
+
+def _min_cost_row(hour: int, low: float = 1.9) -> list:
+    # date, open, high, low, close, enter_long, exit_long, enter_short, exit_short, tags
+    date = pd.Timestamp(year=2020, month=1, day=1, hour=hour, tz="UTC")
+    return [date, 2.0, 2.2, low, 2.0, 1, 0, 0, 0, "", ""]
+
+
+def test_backtest_position_adjustment_min_cost(backtesting_min_cost) -> None:
+    backtesting = backtesting_min_cost
+    row = _min_cost_row(4)
+    current_time = row[0].to_pydatetime()
+    trade = backtesting._enter_trade("XRP/USDT", row=row, direction="long")
+    # 60 / 2.0 = 30 - truncated to 28
+    assert trade.amount == 28
+
+    # The minimum is 10.5 - which would be truncated to 4 XRP (8 USDT)
+    adjust_mock = MagicMock(side_effect=lambda min_stake, **kwargs: min_stake)
+    backtesting.strategy.adjust_trade_position = adjust_mock
+    trade = backtesting._check_adjust_trade_for_candle(trade, row, current_time)
+    assert pytest.approx(adjust_mock.call_args.kwargs["min_stake"]) == 16
+    assert len(trade.orders) == 2
+    assert trade.amount == 36
+
+    # Remaining position is exactly 8 XRP / 16 USDT - which is above the minimum
+    adjust_mock = MagicMock(return_value=-28 / 36 * trade.stake_amount - 0.001)
+    backtesting.strategy.adjust_trade_position = adjust_mock
+    trade = backtesting._check_adjust_trade_for_candle(trade, row, current_time)
+    assert len(trade.orders) == 3
+    assert trade.amount == 8
+
+    # Remaining position would be 4 XRP / 8 USDT
+    adjust_mock = MagicMock(return_value=-4 / 8 * trade.stake_amount - 0.001)
+    backtesting.strategy.adjust_trade_position = adjust_mock
+    trade = backtesting._check_adjust_trade_for_candle(trade, row, current_time)
+    assert len(trade.orders) == 3
+    assert trade.amount == 8
+
+
+@pytest.mark.parametrize("new_rate", [1.6, 1.79, 1.81, 1.95])
+def test_backtest_replace_order_min_cost(backtesting_min_cost, new_rate) -> None:
+    """Replaced orders keep the amount at the minimum - also if the rate increases."""
+    backtesting = backtesting_min_cost
+    backtesting.strategy.order_types["entry"] = "limit"
+    backtesting.strategy.custom_entry_price = MagicMock(return_value=1.8)
+    backtesting.strategy.custom_stake_amount = MagicMock(
+        side_effect=lambda min_stake, **kwargs: min_stake
+    )
+    trade = backtesting._enter_trade("XRP/USDT", row=_min_cost_row(4), direction="long")
+    assert trade.has_open_orders
+    assert trade.orders[0].amount == 8
+    # custom_entry_price isn't used for replaced orders
+    backtesting.strategy.custom_entry_price = MagicMock(return_value=2.0)
+
+    backtesting.strategy.adjust_order_price = MagicMock(return_value=new_rate)
+    row = _min_cost_row(5, low=1.97)
+    assert not backtesting.check_order_replace(trade, trade.orders[0], row[0], row)
+    assert len(trade.orders) == 1
+    assert trade.orders[0].ft_price == new_rate
+    assert trade.orders[0].amount == 8
+
+
+@pytest.mark.parametrize("is_add", [False, True])
+@pytest.mark.parametrize("free_balance,placed", [(16, True), (15, False)])
+def test_backtest_replace_order_min_cost_balance(
+    backtesting_min_cost, is_add, free_balance, placed
+) -> None:
+    """Raising the stake of a replaced order must not exceed the available balance."""
+    backtesting = backtesting_min_cost
+    backtesting.config["tradable_balance_ratio"] = 1.0
+    # Filled initial entry of 28 XRP
+    position_stake = 56 if is_add else 0
+    backtesting.wallets._start_cap["USDT"] = position_stake + free_balance
+    backtesting.wallets.update()
+    backtesting.strategy.order_types["entry"] = "limit"
+    backtesting.config["stake_amount"] = 56 if is_add else 14.5
+    row = _min_cost_row(4)
+    trade = None
+    if is_add:
+        trade = backtesting._enter_trade("XRP/USDT", row=row, direction="long")
+        assert trade.amount == 28
+        backtesting.wallets.update()
+
+    # 8 XRP - 14.4 USDT
+    backtesting.strategy.custom_entry_price = MagicMock(return_value=1.8)
+    trade = backtesting._enter_trade(
+        "XRP/USDT", row=row, direction="long", stake_amount=14.5, trade=trade
+    )
+    backtesting.wallets.update()
+    assert trade.orders[-1].ft_is_open
+    assert trade.orders[-1].amount == 8
+
+    # 8 XRP - 15.6 USDT
+    backtesting.strategy.adjust_order_price = MagicMock(return_value=1.95)
+    row = _min_cost_row(5, low=1.97)
+    # Trades without a filled entry are deleted if the order can't be replaced
+    assert backtesting.check_order_replace(trade, trade.orders[-1], row[0], row) is (
+        not placed and not is_add
+    )
+    assert trade.has_open_orders is placed
+    if placed:
+        assert trade.orders[-1].ft_price == 1.95
+        assert trade.orders[-1].amount == 8
+        used = position_stake if is_add else 15.6
+        assert pytest.approx(trade.stake_amount) == used
+        if not is_add:
+            # The replaced order is part of the total balance
+            assert pytest.approx(backtesting.wallets.get_total("USDT")) == free_balance
+        available = backtesting.wallets.get_available_stake_amount()
+        assert pytest.approx(available) == position_stake + free_balance - used
 
 
 @pytest.mark.parametrize(
