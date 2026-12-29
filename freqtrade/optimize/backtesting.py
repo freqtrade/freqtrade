@@ -1153,12 +1153,18 @@ class Backtesting:
 
         stake_amount_ = stake_amount or (trade.stake_amount if trade else 0.0)
         precision_price, precision_mode_price = self.get_pair_precision(pair, current_time)
+        # Position adjustments must use the same rate adjust_trade_position() was called with.
+        current_rate = (
+            self._get_current_rate(row, trade, current_time)
+            if trade and pos_adjust
+            else row[OPEN_IDX]
+        )
 
         propose_rate, stake_amount, leverage, min_stake_amount = (
             self.get_valid_entry_price_and_stake(
                 pair,
                 row,
-                row[OPEN_IDX],
+                current_rate,
                 stake_amount_,
                 direction,
                 current_time,
