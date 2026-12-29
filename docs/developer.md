@@ -14,7 +14,7 @@ To test the documentation locally use the following commands.
 
 ``` bash
 pip install -r docs/requirements-docs.txt
-mkdocs serve
+zensical serve
 ```
 
 This will spin up a local server (usually on port 8000) so you can see if everything looks as you'd like it to.

@@ -57,6 +57,7 @@ nav:
     - Contributors Guide: developer.md
 theme:
   name: material
+  variant: classic
   logo: "images/logo.png"
   favicon: "images/logo.png"
   icon:
@@ -116,8 +117,8 @@ markdown_extensions:
   - pymdownx.tilde
   - mdx_truly_sane_lists
   - pymdownx.emoji:
-      emoji_index: !!python/name:material.extensions.emoji.twemoji
-      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      emoji_index: !!python/name:zensical.extensions.emoji.twemoji
+      emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
 extra:
   version:
     provider: mike
