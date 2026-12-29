@@ -1167,7 +1167,6 @@ def test_in_strategy_auto_hyperopt_with_parallel(
     hyperopt = Hyperopt(hyperopt_conf)
     opt = hyperopt.hyperopter
     opt.backtesting.exchange.get_max_leverage = lambda *x, **xx: 1.0
-    opt.backtesting.exchange.get_min_pair_stake_amount = lambda *x, **xx: 0.00001
     opt.backtesting.exchange.get_max_pair_stake_amount = lambda *x, **xx: 100.0
     opt.backtesting.exchange._markets = get_markets()
 

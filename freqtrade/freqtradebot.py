@@ -950,7 +950,7 @@ class FreqtradeBot(LoggingMixin):
         current_exit_profit = trade.calc_profit_ratio(current_exit_rate)
 
         min_entry_stake = self.exchange.get_min_pair_stake_amount(
-            trade.pair, current_entry_rate, 0.0, trade.leverage
+            trade.pair, current_entry_rate, 0.0, trade.leverage, for_entry=True
         )
         max_entry_stake = self.exchange.get_max_pair_stake_amount(
             trade.pair, current_entry_rate, trade.leverage
@@ -1360,6 +1360,7 @@ class FreqtradeBot(LoggingMixin):
             enter_limit_requested,
             self.strategy.stoploss if mode != "pos_adjust" else 0.0,
             leverage,
+            for_entry=True,
         )
         max_stake_amount = self.exchange.get_max_pair_stake_amount(
             pair, enter_limit_requested, leverage

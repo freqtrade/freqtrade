@@ -10,6 +10,7 @@ from threading import Event, Thread
 from unittest.mock import ANY, MagicMock, PropertyMock, patch
 
 import pytest
+from ccxt import TICK_SIZE
 from pandas import DataFrame
 from sqlalchemy import select
 
@@ -42,6 +43,7 @@ from tests.conftest import (
     EXMS,
     create_mock_trades,
     create_mock_trades_usdt,
+    get_markets,
     get_patched_freqtradebot,
     get_patched_worker,
     log_has,
@@ -6497,3 +6499,32 @@ def test_sigterm_while_placing_order_other_thread() -> None:
         thread.join(5)
         time.sleep(1)
     assert saved == [True]
+
+
+def test_entry_min_stake_amount_precision(mocker, default_conf_usdt, ticker_usdt, fee) -> None:
+    """Entries at the minimum stake must be above the minimum cost after truncating the amount."""
+    default_conf_usdt.update({"stake_amount": 14, "position_adjustment_enable": True})
+    markets = get_markets()
+    markets["XRP/USDT"]["limits"]["cost"]["min"] = 10
+    markets["XRP/USDT"]["precision"] = {"amount": 4, "price": 0.01}
+    patch_RPCManager(mocker)
+    patch_exchange(mocker, mock_markets=markets)
+    mocker.patch.multiple(
+        EXMS,
+        fetch_ticker=ticker_usdt,
+        get_fee=fee,
+        get_rates=MagicMock(return_value=(2.0, 2.0)),
+        precisionMode=PropertyMock(return_value=TICK_SIZE),
+        precision_mode_price=PropertyMock(return_value=TICK_SIZE),
+    )
+    freqtrade = FreqtradeBot(default_conf_usdt)
+
+    # 14 would be truncated to 4 XRP (8 USDT)
+    assert freqtrade.execute_entry("XRP/USDT", 14, price=2.0)
+    trade = Trade.session.scalars(select(Trade)).first()
+    assert trade.orders[0].amount == 8
+
+    freqtrade.strategy.adjust_trade_position = MagicMock(return_value=None)
+    freqtrade.check_and_call_adjust_trade_position(trade)
+    call_kwargs = freqtrade.strategy.adjust_trade_position.call_args.kwargs
+    assert pytest.approx(call_kwargs["min_stake"]) == 16

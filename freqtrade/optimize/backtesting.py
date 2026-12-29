@@ -209,8 +209,6 @@ class Backtesting:
         if len(self.pairlists.whitelist) == 0:
             raise OperationalException("No pair in whitelist.")
         self.set_fee()
-        self.precision_mode = self.exchange.precisionMode
-        self.precision_mode_price = self.exchange.precision_mode_price
 
         if self.config.get("freqai_backtest_live_models", False):
             from freqtrade.freqai.utils import get_timerange_backtest_live_models
@@ -472,7 +470,7 @@ class Backtesting:
             if not isnan(precision):
                 # Force tick size if we define the precision
                 return precision, TICK_SIZE
-        return self.exchange.get_precision_price(pair), self.precision_mode_price
+        return self.exchange.get_precision_price(pair), self.exchange.precision_mode_price
 
     def disable_database_use(self):
         disable_database_use(self.timeframe)
@@ -730,7 +728,7 @@ class Backtesting:
         current_rate = self._get_current_rate(row, trade, current_time)
         current_profit = trade.calc_profit_ratio(current_rate)
         min_stake = self.exchange.get_min_pair_stake_amount(
-            trade.pair, current_rate, 0.0, trade.leverage
+            trade.pair, current_rate, 0.0, trade.leverage, for_entry=True
         )
         max_stake = self.exchange.get_max_pair_stake_amount(
             trade.pair, current_rate, trade.leverage
@@ -778,13 +776,16 @@ class Backtesting:
                     )
                 ),
                 trade.amount_precision,
-                self.precision_mode,
+                self.exchange.precisionMode,
                 trade.contract_size,
             )
             if amount == 0.0:
                 return trade
             remaining = (trade.amount - amount) * current_rate
-            if min_stake and remaining != 0 and remaining < min_stake:
+            min_exit_stake = self.exchange.get_min_pair_stake_amount(
+                trade.pair, current_rate, 0.0, trade.leverage
+            )
+            if min_exit_stake and remaining != 0 and remaining < min_exit_stake:
                 # Remaining stake is too low to be sold.
                 return trade
             exit_ = ExitCheckTuple(ExitType.PARTIAL_EXIT, order_tag)
@@ -958,7 +959,10 @@ class Backtesting:
         close_rate = price_to_precision(close_rate, precision_price, precision_mode_price)
         # amount = amount or trade.amount
         amount = amount_to_contract_precision(
-            amount or trade.amount, trade.amount_precision, self.precision_mode, trade.contract_size
+            amount or trade.amount,
+            trade.amount_precision,
+            self.exchange.precisionMode,
+            trade.contract_size,
         )
 
         if self.handle_similar_order(trade, close_rate, amount, trade.exit_side, exit_candle_time):
@@ -1096,7 +1100,11 @@ class Backtesting:
 
         min_stake_amount = (
             self.exchange.get_min_pair_stake_amount(
-                pair, propose_rate, -0.05 if not pos_adjust else 0.0, leverage=leverage
+                pair,
+                propose_rate,
+                -0.05 if not pos_adjust else 0.0,
+                leverage=leverage,
+                for_entry=True,
             )
             or 0
         )
@@ -1181,6 +1189,30 @@ class Backtesting:
         # replace proposed rate if another rate was requested
         propose_rate = requested_rate if requested_rate else propose_rate
         stake_amount = requested_stake if requested_stake else stake_amount
+        stake_released = False
+        if requested_rate and trade:
+            # The minimum stake depends on the rate - which differs for replaced orders.
+            min_stake_amount = (
+                self.exchange.get_min_pair_stake_amount(
+                    pair, requested_rate, -0.05, leverage=leverage, for_entry=True
+                )
+                or 0
+            )
+            if stake_amount < min_stake_amount:
+                stake_released = not trade.has_open_position
+                if stake_released:
+                    # The stake of the replaced order is available again.
+                    trade.stake_amount = 0.0
+                    self.wallets.update()
+                stake_amount = self.wallets.validate_stake_amount(
+                    pair=pair,
+                    stake_amount=stake_amount,
+                    min_stake_amount=min_stake_amount,
+                    max_stake_amount=self.exchange.get_max_pair_stake_amount(
+                        pair, requested_rate, leverage=leverage
+                    ),
+                    trade_amount=trade.stake_amount,
+                )
 
         if not stake_amount:
             # In case of pos adjust, still return the original trade
@@ -1196,7 +1228,7 @@ class Backtesting:
             contract_size = self.exchange.get_contract_size(pair)
             precision_amount = self.exchange.get_precision_amount(pair)
             amount = amount_to_contract_precision(
-                amount_p, precision_amount, self.precision_mode, contract_size
+                amount_p, precision_amount, self.exchange.precisionMode, contract_size
             )
             if not amount:
                 # No amount left after truncating to precision.
@@ -1249,7 +1281,7 @@ class Backtesting:
                     # interest_rate=interest_rate,
                     amount_precision=precision_amount,
                     price_precision=precision_price,
-                    precision_mode=self.precision_mode,
+                    precision_mode=self.exchange.precisionMode,
                     precision_mode_price=precision_mode_price,
                     contract_size=contract_size,
                     orders=[],
@@ -1260,6 +1292,9 @@ class Backtesting:
             ):
                 return None
 
+            if stake_released:
+                # Reserve the stake of the new order - it's only recalculated once an order fills.
+                trade.stake_amount = stake_amount
             trade.adjust_stop_loss(trade.open_rate, self.strategy.stoploss, initial=True)
 
             order = Order(
@@ -1288,6 +1323,8 @@ class Backtesting:
             trade.orders.append(order)
             self._try_close_open_order(order, trade, current_time, row)
             trade.recalc_trade_from_orders()
+            if stake_released:
+                self.wallets.update()
 
         return trade
 

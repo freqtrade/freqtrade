@@ -329,6 +329,8 @@ With a reserve of 5%, the minimum stake amount would be ~12.6\$ (`12 * (1 + 0.05
 
 To limit this calculation in case of large stoploss values, the calculated minimum stake-limit will never be more than 50% above the real limit.
 
+Amounts are rounded down to the exchange's precision. The minimum stake is raised where this would otherwise bring the order below the limit.
+
 !!! Warning
     Since the limits on exchanges are usually stable and are not updated often, some pairs can show pretty high minimum limits, simply because the price increased a lot since the last limit adjustment by the exchange. Freqtrade adjusts the stake-amount to this value, unless it's > 30% more than the calculated/desired stake-amount - in which case the trade is rejected.
 
