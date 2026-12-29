@@ -269,7 +269,7 @@ $ freqtrade list-markets --exchange kraken --all
 
 ## Test pairlist
 
-Use the `test-pairlist` subcommand to test the configuration of [dynamic pairlists](plugins.md#pairlists).
+Use the `test-pairlist` subcommand to test the configuration of [dynamic pairlists](plugins.md#pairlists-and-pairlist-handlers).
 
 Requires a configuration with specified `pairlists` attribute.
 Can be used to generate static pairlists to be used during backtesting / hyperopt.
@@ -278,7 +278,7 @@ Can be used to generate static pairlists to be used during backtesting / hyperop
 
 ### Examples
 
-Show whitelist when using a [dynamic pairlist](plugins.md#pairlists).
+Show whitelist when using a [dynamic pairlist](plugins.md#pairlists-and-pairlist-handlers).
 
 ```
 freqtrade test-pairlist --config config.json --quote USDT BTC
