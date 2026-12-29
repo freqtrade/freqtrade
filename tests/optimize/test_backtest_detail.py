@@ -1258,6 +1258,54 @@ tc59 = BTContainer(
 )
 
 
+# Test 60: Entry fills after the open of the candle with the exit
+# Exit happens at the entry price - not at open
+tc60 = BTContainer(
+    data=[
+        # D   O     H     L     C    V    EL XL ES Xs  BT
+        [0, 5000, 5050, 4950, 5000, 6172, 1, 0],
+        [1, 5000, 5050, 4950, 5000, 6172, 0, 1],
+        [2, 5000, 5050, 4850, 4900, 6172, 0, 0],  # entry fills, exit
+        [3, 4900, 4950, 4850, 4900, 6172, 0, 0],
+    ],
+    stop_loss=-0.10,
+    roi={"0": 0.10},
+    profit_perc=0.0,
+    use_exit_signal=True,
+    custom_entry_price=4900,
+    timeout=1000,
+    trades=[BTrade(exit_reason=ExitType.EXIT_SIGNAL, open_tick=1, close_tick=2)],
+)
+
+# Test 61: (Short of tc60) Entry fills after the open of the candle with the exit
+tc61 = BTContainer(
+    data=[
+        # D   O     H     L     C    V    EL XL ES Xs  BT
+        [0, 5000, 5050, 4950, 5000, 6172, 0, 0, 1, 0],
+        [1, 5000, 5050, 4950, 5000, 6172, 0, 0, 0, 1],
+        [2, 5000, 5150, 4950, 5100, 6172, 0, 0, 0, 0],  # entry fills, exit
+        [3, 5100, 5150, 5050, 5100, 6172, 0, 0, 0, 0],
+    ],
+    stop_loss=-0.10,
+    roi={"0": 0.10},
+    profit_perc=0.0,
+    use_exit_signal=True,
+    custom_entry_price=5100,
+    timeout=1000,
+    trades=[BTrade(exit_reason=ExitType.EXIT_SIGNAL, open_tick=1, close_tick=2, is_short=True)],
+)
+
+# Test 62: tc60, but open is below the entry price - so the entry fills at open
+tc62 = tc60._replace(
+    data=[
+        [0, 5000, 5050, 4950, 5000, 6172, 1, 0],
+        [1, 5000, 5050, 4950, 5000, 6172, 0, 1],
+        [2, 4851, 5050, 4850, 4900, 6172, 0, 0],  # entry fills, exit
+        [3, 4900, 4950, 4850, 4900, 6172, 0, 0],
+    ],
+    profit_perc=-0.01,
+)
+
 TESTS = [
     tc0,
     tc1,
@@ -1319,6 +1367,9 @@ TESTS = [
     tc57,
     tc58,
     tc59,
+    tc60,
+    tc61,
+    tc62,
 ]
 
 
