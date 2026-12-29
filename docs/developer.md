@@ -424,18 +424,17 @@ jupyter nbconvert --ClearOutputPreprocessor.enabled=True --to markdown freqtrade
 
 ## Backtest documentation results
 
-To generate backtest outputs, please use the following commands:
+The backtest output in the [backtesting documentation](backtesting.md#understand-the-backtesting-result) is included from partial files (`docs/includes/backtesting-report*.md`), which should not be edited manually.
+
+To regenerate them, please run the following command from the root of the repository:
 
 ``` bash
-# Assume a dedicated user directory for this output
-freqtrade create-userdir --userdir user_data_bttest/
-# set can_short = True
-sed -i "s/can_short: bool = False/can_short: bool = True/" user_data_bttest/strategies/sample_strategy.py
-
-freqtrade download-data --timerange 20250625-20250801 --config tests/testdata/config.tests.usdt.json --userdir user_data_bttest/ -t 5m
-
-freqtrade backtesting --config tests/testdata/config.tests.usdt.json -s SampleStrategy --userdir user_data_bttest/ --cache none --timerange 20250701-20250801
+python build_helpers/create_backtest_partials.py
 ```
+
+This downloads the necessary data and backtests the sample strategy in a temporary user directory, so it requires access to the exchange.
+
+Please review the resulting changes before committing them. Changed numbers should be explainable by a change to freqtrade (or to exchange data, like fees or leverage tiers) - otherwise they may point to a regression.
 
 ## Continuous integration
 
