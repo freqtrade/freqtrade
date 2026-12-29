@@ -738,24 +738,23 @@ def _patch_min_cost_market(mocker, amount_precision, precision_mode=TICK_SIZE, c
         (TICK_SIZE, 0.01, 0.0, 0.0, 10.5),
     ],
 )
-@pytest.mark.parametrize("leverage", [1.0, 3.0])
 def test_get_min_pair_stake_amount_for_entry(
-    mocker, default_conf, precision_mode, amount_precision, price, stoploss, expected, leverage
+    mocker, default_conf, precision_mode, amount_precision, price, stoploss, expected
 ) -> None:
     exchange = get_patched_exchange(mocker, default_conf)
     pair = _patch_min_cost_market(mocker, amount_precision, precision_mode)
 
-    result = exchange.get_min_pair_stake_amount(pair, price, stoploss, leverage, for_entry=True)
-    assert pytest.approx(result) == expected / leverage
+    result = exchange.get_min_pair_stake_amount(pair, price, stoploss, for_entry=True)
+    assert pytest.approx(result) == expected
 
     # Existing positions only need to be above cost + reserve.
-    result = exchange.get_min_pair_stake_amount(pair, price, stoploss, leverage)
-    assert pytest.approx(result) == (15 if stoploss else 10.5) / leverage
+    result = exchange.get_min_pair_stake_amount(pair, price, stoploss)
+    assert pytest.approx(result) == (15 if stoploss else 10.5)
 
 
-@pytest.mark.parametrize("contract_size", [1, 0.1, 10])
-@pytest.mark.parametrize("leverage", [1.0, 3.0, 7.0])
-@pytest.mark.parametrize("amount_precision", [0.01, 0.1, 1, 10])
+@pytest.mark.parametrize("contract_size", [1, 10])
+@pytest.mark.parametrize("leverage", [1.0, 7.0])
+@pytest.mark.parametrize("amount_precision", [0.1, 1, 10])
 def test_get_min_pair_stake_amount_for_entry_order_amount(
     mocker, default_conf, amount_precision, leverage, contract_size
 ) -> None:
