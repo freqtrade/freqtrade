@@ -307,3 +307,90 @@ def test_backtest_replace_order_min_cost(backtesting_min_cost, new_rate) -> None
     assert len(trade.orders) == 1
     assert trade.orders[0].ft_price == new_rate
     assert trade.orders[0].amount == 8
+
+
+@pytest.mark.parametrize(
+    "is_short,add_rate,high,low,expected_rate",
+    [
+        (False, 1.9, 2.2, 1.8, 1.9),  # Fills after open
+        (False, 2.1, 2.2, 1.8, 2.1),  # Fills at open
+        (True, 2.2, 2.3, 1.9, 2.2),  # Fills after open
+        (True, 2.1, 2.3, 1.9, 2.1),  # Fills at open
+    ],
+)
+def test_backtest_exit_rate_after_position_adjustment(
+    default_conf, fee, mocker, is_short, add_rate, high, low, expected_rate
+) -> None:
+    mocker.patch(f"{EXMS}.get_fee", fee)
+    mocker.patch(f"{EXMS}.get_min_pair_stake_amount", return_value=0.00001)
+    mocker.patch(f"{EXMS}.get_max_pair_stake_amount", return_value=float("inf"))
+    patch_exchange(mocker)
+    default_conf.update(
+        {"stake_amount": 100.0, "dry_run_wallet": 1000.0, "strategy": "StrategyTestV3"}
+    )
+    backtesting = Backtesting(default_conf)
+    backtesting._can_short = True
+    backtesting._set_strategy(backtesting.strategylist[0])
+    strategy = backtesting.strategy
+    strategy.position_adjustment_enable = True
+
+    def row(hour):
+        date = pd.Timestamp(year=2020, month=1, day=1, hour=hour, tz="UTC")
+        return [date, 2.1, high, low, 2.1, 0, 0, 0, 0, "", ""]
+
+    trade = backtesting._enter_trade(
+        "UNITTEST/BTC", row=row(4), direction="short" if is_short else "long"
+    )
+    assert trade.open_rate == 2.1
+
+    strategy.custom_entry_price = MagicMock(return_value=add_rate)
+    strategy.adjust_trade_position = MagicMock(return_value=300)
+    strategy.custom_exit = MagicMock(return_value="exit")
+    backtesting._check_trade_exit(trade, row(5), row(5)[0].to_pydatetime())
+
+    assert trade.nr_of_successful_entries == 2
+    # Position adjustment happens at open, the exit after the entry filled
+    assert strategy.adjust_trade_position.call_args.kwargs["current_rate"] == 2.1
+    assert strategy.custom_exit.call_args.kwargs["current_rate"] == expected_rate
+    assert trade.orders[-1].ft_order_side == trade.exit_side
+    assert trade.orders[-1].ft_price == expected_rate
+
+    # Next candle uses open again
+    assert backtesting._get_current_rate(row(6), trade, row(6)[0].to_pydatetime()) == 2.1
+
+
+@pytest.mark.parametrize("is_short,entry_rate", [(False, 1.9), (True, 2.2)])
+def test_backtest_position_adjustment_rate_after_entry(
+    default_conf, fee, mocker, is_short, entry_rate
+) -> None:
+    mocker.patch(f"{EXMS}.get_fee", fee)
+    mocker.patch(f"{EXMS}.get_min_pair_stake_amount", return_value=0.00001)
+    mocker.patch(f"{EXMS}.get_max_pair_stake_amount", return_value=float("inf"))
+    patch_exchange(mocker)
+    default_conf.update(
+        {"stake_amount": 100.0, "dry_run_wallet": 1000.0, "strategy": "StrategyTestV3"}
+    )
+    backtesting = Backtesting(default_conf)
+    backtesting._can_short = True
+    backtesting._set_strategy(backtesting.strategylist[0])
+    strategy = backtesting.strategy
+    date = pd.Timestamp(year=2020, month=1, day=1, hour=4, tz="UTC")
+    row = [date, 2.1, 2.3, 1.8, 2.1, 0, 0, 0, 0, "", ""]
+
+    # Entry fills after open
+    strategy.custom_entry_price = MagicMock(return_value=entry_rate)
+    trade = backtesting._enter_trade(
+        "UNITTEST/BTC", row=row, direction="short" if is_short else "long"
+    )
+    assert trade.open_rate == entry_rate
+
+    # Adjustment on the same candle is proposed at the entry price - not at open
+    strategy.custom_entry_price = MagicMock(
+        side_effect=lambda proposed_rate, **kwargs: proposed_rate
+    )
+    strategy.adjust_trade_position = MagicMock(return_value=100)
+    backtesting._check_adjust_trade_for_candle(trade, row, date.to_pydatetime())
+
+    assert strategy.adjust_trade_position.call_args.kwargs["current_rate"] == entry_rate
+    assert trade.nr_of_successful_entries == 2
+    assert trade.orders[-1].ft_price == entry_rate

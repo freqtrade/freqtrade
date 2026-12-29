@@ -392,7 +392,9 @@ def generate_periodic_breakdown_stats(
                 stats.append({"date": day_names[day_num], "date_ts": day_num, **period_stats})
     else:
         resample_period = _get_resample_from_period(period)
-        resampled = results.resample(resample_period, on="close_date")
+        # Weeks start on Monday - pandas defaults to weeks ending on Monday.
+        week_args = {"closed": "left", "label": "left"} if period == "week" else {}
+        resampled = results.resample(resample_period, on="close_date", **week_args)
 
         stats = []
         for name, period_data in resampled:

@@ -759,6 +759,23 @@ def test_backtest__check_trade_exit(default_conf, mocker) -> None:
     res = backtesting._check_trade_exit(trade, row, row[0].to_pydatetime())
     assert res is None
 
+    # Tick size changes while the trade is open - exit must use the exit candle's precision.
+    backtesting.price_pair_prec[pair] = pd.Series(
+        [1.0, 0.01], index=pd.to_datetime(["2020-01-01", "2020-02-01"], utc=True)
+    )
+    trade = backtesting._enter_trade(pair, row=row, direction="long")
+    assert isinstance(trade, LocalTrade)
+    assert trade.price_precision == 1.0
+
+    row_sell[0] = pd.Timestamp(year=2020, month=2, day=1, tzinfo=UTC)
+    row_sell[1:5] = [205.42, 205.45, 205.38, 205.41]
+    res = backtesting._check_trade_exit(trade, row_sell, row_sell[0].to_pydatetime())
+    assert res is not None
+    # With the entry precision, this would be 205.0 - which is outside of the candle.
+    assert res.orders[-1].ft_price == 205.38
+    # Entry precision remains unchanged
+    assert res.price_precision == 1.0
+
 
 def test_get_detail_data(default_conf, mocker) -> None:
     # get_detail_data returns the detail candles whose "date" falls in the half-open

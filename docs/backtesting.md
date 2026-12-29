@@ -561,6 +561,9 @@ Since backtesting lacks some detailed information about what happens within a ca
 - Entries happen at open-price unless a custom price logic has been specified
 - All orders are filled at the requested price (no slippage) as long as the price is within the candle's high/low range
 - Exit-signal exits happen at open-price of the consecutive candle
+- `custom_exit()` is evaluated on every (detail) candle, and exits at the open-price of that same candle
+- If an entry order fills at a better price than open, it must have filled after open. Exit-signals, `custom_exit()` and position adjustments on that candle will therefore use the price of this order instead of open
+  - This assumes that price does not get back to open after the entry (for long trades, high happens before the entry). This is pessimistic, especially for candles closing above open (below open for short trades), where price must have returned to open
 - Exits free their trade slot for a new trade with a different pair
 - Exit-signal is favored over Stoploss, because exit-signals are assumed to trigger on candle's open
 - ROI

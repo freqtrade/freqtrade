@@ -181,7 +181,8 @@ def date_minus_candles(timeframe: str, candle_count: int, date: datetime | None 
 
     tf_min = timeframe_to_minutes(timeframe)
     new_date = timeframe_to_prev_date(timeframe, date) - timedelta(minutes=tf_min * candle_count)
-    return new_date
+    # Monthly/yearly candles vary in length - round again to align with the candle start.
+    return timeframe_to_prev_date(timeframe, new_date)
 
 
 def market_is_active(market: dict) -> bool:

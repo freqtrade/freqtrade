@@ -563,6 +563,25 @@ class Backtesting:
             data[pair] = df_analyzed[HEADERS].values.tolist() if not df_analyzed.empty else []
         return data
 
+    @staticmethod
+    def _get_current_rate(row: tuple, trade: LocalTrade, current_time: datetime) -> float:
+        """
+        Rate at which exits can happen: the candle's open, unless an entry filled later in this
+        candle, at a better rate than open.
+        Assumes that price does not get back to open after the entry filled.
+        """
+        rate = row[OPEN_IDX]
+        for order in reversed(trade.orders):
+            if order.ft_is_open or order.ft_order_side != trade.entry_side:
+                continue
+            if order.order_filled_date is None:
+                # Closed without being filled
+                continue
+            if order.order_filled_date < current_time:
+                break
+            rate = max(rate, order.ft_price) if trade.is_short else min(rate, order.ft_price)
+        return rate
+
     def _get_close_rate(
         self,
         row: tuple,
@@ -582,7 +601,7 @@ class Backtesting:
         elif exit_.exit_type == (ExitType.ROI):
             return self._get_close_rate_for_roi(row, trade, current_time, exit_, trade_dur)
         else:
-            return row[OPEN_IDX]
+            return self._get_current_rate(row, trade, current_time)
 
     def _get_close_rate_for_stoploss(
         self, row: tuple, trade: LocalTrade, exit_: ExitCheckTuple, trade_dur: int
@@ -708,7 +727,7 @@ class Backtesting:
     def _check_adjust_trade_for_candle(
         self, trade: LocalTrade, row: tuple, current_time: datetime
     ) -> LocalTrade:
-        current_rate: float = row[OPEN_IDX]
+        current_rate = self._get_current_rate(row, trade, current_time)
         current_profit = trade.calc_profit_ratio(current_rate)
         min_stake = self.exchange.get_min_pair_stake_amount(
             trade.pair, current_rate, 0.0, trade.leverage, for_entry=True
@@ -935,9 +954,11 @@ class Backtesting:
         self.order_id_counter += 1
         exit_candle_time = sell_row[DATE_IDX].to_pydatetime()
         order_type = self.strategy.order_types["exit"]
-        close_rate = price_to_precision(
-            close_rate, trade.price_precision, trade.precision_mode_price
+        # Precision may have changed since the trade was opened
+        precision_price, precision_mode_price = self.get_pair_precision(
+            trade.pair, exit_candle_time
         )
+        close_rate = price_to_precision(close_rate, precision_price, precision_mode_price)
         # amount = amount or trade.amount
         amount = amount_to_contract_precision(
             amount or trade.amount, trade.amount_precision, self.precision_mode, trade.contract_size
@@ -986,7 +1007,7 @@ class Backtesting:
             exit_sig = row[ESHORT_IDX] if trade.is_short else row[ELONG_IDX]
             exits = self.strategy.should_exit(
                 trade,  # type: ignore
-                row[OPEN_IDX],
+                self._get_current_rate(row, trade, current_time),
                 row[DATE_IDX].to_pydatetime(),
                 enter=enter,
                 exit_=exit_sig,
@@ -1141,12 +1162,18 @@ class Backtesting:
 
         stake_amount_ = stake_amount or (trade.stake_amount if trade else 0.0)
         precision_price, precision_mode_price = self.get_pair_precision(pair, current_time)
+        # Position adjustments must use the same rate adjust_trade_position() was called with.
+        current_rate = (
+            self._get_current_rate(row, trade, current_time)
+            if trade and pos_adjust
+            else row[OPEN_IDX]
+        )
 
         propose_rate, stake_amount, leverage, min_stake_amount = (
             self.get_valid_entry_price_and_stake(
                 pair,
                 row,
-                row[OPEN_IDX],
+                current_rate,
                 stake_amount_,
                 direction,
                 current_time,
