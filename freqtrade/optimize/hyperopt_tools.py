@@ -330,10 +330,10 @@ class HyperoptTools:
             f"{results_metrics['total_trades']:6d} trades. "
             f"{results_metrics['wins']}/{results_metrics['draws']}"
             f"/{results_metrics['losses']} Wins/Draws/Losses. "
-            f"Avg profit {results_metrics['profit_mean']:7.2%}. "
-            f"Median profit {results_metrics['profit_median']:7.2%}. "
+            f"Avg profit {results_metrics['profit_mean']:z7.2%}. "
+            f"Median profit {results_metrics['profit_median']:z7.2%}. "
             f"Total profit {results_metrics['profit_total_abs']:11.8f} {stake_currency} "
-            f"({results_metrics['profit_total']:8.2%}). "
+            f"({results_metrics['profit_total']:z8.2%}). "
             f"Avg duration {results_metrics['holding_avg']} min."
         )
 
@@ -424,7 +424,7 @@ class HyperoptTools:
         )
         trials["Profit"] = trials["Profit"].apply(lambda x: f"{x:,.2f}" if not isna(x) else "")
         trials["Avg profit"] = trials["Avg profit"].apply(
-            lambda x: f"{x * perc_multi:,.2f}%" if not isna(x) else ""
+            lambda x: f"{x * perc_multi:z,.2f}%" if not isna(x) else ""
         )
         trials["Max drawdown percent"] = trials["Max drawdown percent"].apply(
             lambda x: f"{x * perc_multi:,.2f}%" if not isna(x) else ""

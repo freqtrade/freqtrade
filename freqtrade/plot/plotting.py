@@ -29,7 +29,7 @@ from freqtrade.plugins.pairlist.pairlist_helpers import expand_pairlist
 from freqtrade.resolvers import ExchangeResolver, StrategyResolver
 from freqtrade.strategy import IStrategy
 from freqtrade.strategy.strategy_wrapper import strategy_safe_wrapper
-from freqtrade.util import get_dry_run_wallet
+from freqtrade.util import format_pct, get_dry_run_wallet
 
 
 logger = logging.getLogger(__name__)
@@ -256,7 +256,7 @@ def plot_trades(fig, trades: pd.DataFrame) -> make_subplots:
         # Create description for exit summarizing the trade
         trades["desc"] = trades.apply(
             lambda row: (
-                f"{row['profit_ratio']:.2%}, "
+                f"{format_pct(row['profit_ratio'])}, "
                 + (f"{row['enter_tag']}, " if pd.notna(row["enter_tag"]) else "")
                 + f"{row['exit_reason']}, "
                 + f"{row['trade_duration']} min"

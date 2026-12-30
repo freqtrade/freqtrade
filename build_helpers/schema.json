@@ -151,7 +151,7 @@
               "Profit": "{profit_amount} {stake_currency}"
             },
             {
-              "Profitability": "{profit_ratio:.2%}"
+              "Profitability": "{profit_ratio:z.2%}"
             },
             {
               "Enter tag": "{enter_tag}"

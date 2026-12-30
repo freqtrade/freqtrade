@@ -771,7 +771,7 @@ class DiscordConfig(_ConfigModel):
             {"Open date": "{open_date:%Y-%m-%d %H:%M:%S}"},
             {"Close date": "{close_date:%Y-%m-%d %H:%M:%S}"},
             {"Profit": "{profit_amount} {stake_currency}"},
-            {"Profitability": "{profit_ratio:.2%}"},
+            {"Profitability": "{profit_ratio:z.2%}"},
             {"Enter tag": "{enter_tag}"},
             {"Exit Reason": "{exit_reason}"},
             {"Strategy": "{strategy}"},

@@ -9,7 +9,7 @@ from rich.text import Text
 
 from freqtrade.constants import Config
 from freqtrade.optimize.optimize_reports import generate_wins_draws_losses
-from freqtrade.util import fmt_coin
+from freqtrade.util import fmt_coin, format_pct
 
 
 class HyperoptOutput:
@@ -95,7 +95,7 @@ class HyperoptOutput:
                         r["results_metrics"]["losses"],
                     ),
                     # "Avg profit":
-                    f"{r['results_metrics']['profit_mean']:.2%}"
+                    format_pct(r["results_metrics"]["profit_mean"])
                     if r["results_metrics"]["profit_mean"] is not None
                     else "--",
                     # "Profit":
@@ -106,7 +106,7 @@ class HyperoptOutput:
                                 stake_currency,
                                 keep_trailing_zeros=True,
                             ),
-                            f"({r['results_metrics']['profit_total']:,.2%})".rjust(10, " "),
+                            f"({r['results_metrics']['profit_total']:z,.2%})".rjust(10, " "),
                         )
                         if r["results_metrics"].get("profit_total_abs", 0) != 0.0
                         else "--",

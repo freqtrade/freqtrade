@@ -102,6 +102,28 @@ def test_text_table_bt_results(capsys):
     )
 
 
+def test_text_table_negative_zero(capsys):
+    result = {
+        "key": "ETH/BTC",
+        "trades": 1,
+        "profit_mean_pct": -0.0,
+        "profit_total_abs": 0.0,
+        "profit_total_pct": -0.0,
+        "duration_avg": "0:20:00",
+        "wins": 0,
+        "draws": 0,
+        "losses": 1,
+        "max_drawdown_account": 0.0,
+        "max_drawdown_abs": "0.0",
+    }
+    text_table_bt_results([result], stake_currency="BTC", title="title")
+    text_table_tags("enter_tag", [result], stake_currency="BTC")
+    text_table_strategy([result], stake_currency="BTC", title="title")
+    text = capsys.readouterr().out
+    assert text.count("ETH/BTC") == 3
+    assert "-0.0" not in text
+
+
 def test_generate_backtest_stats(default_conf, testdatadir, tmp_path):
     default_conf.update({"strategy": CURRENT_TEST_STRATEGY})
     StrategyResolver.load_strategy(default_conf)
