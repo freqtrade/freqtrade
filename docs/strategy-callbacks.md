@@ -62,8 +62,13 @@ A simple callback which is called once at the start of every bot throttling iter
 seconds, unless configured differently) or once per candle in backtest/hyperopt mode.
 This can be used to perform calculations which are pair independent (apply to all pairs), loading of external data, etc.
 
+The example below reads the USDC reference price from [Bitpont's public funding response](https://www.bitpont.com/api/v1/read/options.funding) at most once a minute. The request blocks the loop while it runs. Treat `None` as unavailable and skip live requests in backtests and hyperopt.
+
 ``` python
 # Default imports
+import logging
+from datetime import timedelta
+
 import requests
 
 class AwesomeStrategy(IStrategy):
@@ -78,11 +83,24 @@ class AwesomeStrategy(IStrategy):
         :param current_time: datetime object, containing the current datetime
         :param **kwargs: Ensure to keep this here so updates to this won't break your strategy.
         """
-        if self.config["runmode"].value in ("live", "dry_run"):
-            # Assign this to the class by using self.*
-            # can then be used by populate_* methods
-            self.remote_data = requests.get("https://some_remote_source.example.com")
+        if self.config["runmode"].value not in ("live", "dry_run"):
+            return
+        if current_time < getattr(self, "next_fetch", current_time):
+            return
+        self.next_fetch = current_time + timedelta(minutes=1)
+        self.remote_data = None
+        try:
+            url = "https://www.bitpont.com/api/v1/read/options.funding"
+            response = requests.get(url, timeout=3)
+            response.raise_for_status()
+            payload = response.json()
+        except requests.RequestException:
+            logging.warning("Could not refresh the USDC reference price")
+            return
 
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if isinstance(data, dict) and data.get("state") == "available" and data.get("token") == "USDC":
+            self.remote_data = data.get("referencePriceUSD")
 ```
 
 ## Stake size management
