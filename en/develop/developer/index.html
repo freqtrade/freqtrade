@@ -3151,11 +3151,12 @@ This workflow will:</p>
 <li>Merge <code>stable</code> into this branch.</li>
 <li>Remove the <code>-dev</code> suffix from the version in <code>freqtrade/__init__.py</code> and <code>ft_client/freqtrade_client/__init__.py</code>, and commit this change.</li>
 <li>Push the branch and create a PR against the <strong>stable branch</strong>, using the release template (<code>docs/includes/release_template.md</code>) including the full changelog as description.</li>
+<li>Create a second PR against <code>develop</code>, bumping the version to the next month (<code>2026.11</code> -&gt; <code>2026.12-dev</code>, <code>2026.12</code> -&gt; <code>2027.1-dev</code>).</li>
 </ul>
 <p>Once the PR is created:</p>
 <ul>
 <li>Fill in the "Highlighted changes" section of the PR description - this description will become the release text.</li>
-<li>Update develop version to next version following the pattern <code>2025.8-dev</code>.</li>
+<li>Merge the version bump PR into <code>develop</code>.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
