@@ -89,6 +89,44 @@ jobs:
             --assignee "$GITHUB_ACTOR" \
             --body-file "$RUNNER_TEMP/pr_body.md"
 
+      - name: Create develop version bump PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          FT_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # 2026.11 -> 2026.12-dev, 2026.12 -> 2027.1-dev. Point releases (2026.11.1) behave like 2026.11.
+          IFS=. read -r year month _ <<< "$FT_VERSION"
+          if (( month == 12 )); then
+            NEXT_VERSION="$(( year + 1 )).1-dev"
+          else
+            NEXT_VERSION="${year}.$(( month + 1 ))-dev"
+          fi
+          branch="maint/bump-${NEXT_VERSION}"
+          echo "Next develop version: ${NEXT_VERSION}"
+
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch ${branch} already exists on origin - skipping."
+            exit 0
+          fi
+
+          git checkout --no-track -b "$branch" origin/develop
+          sed -i -E "s/^__version__ = \"[^\"]+\"/__version__ = \"${NEXT_VERSION}\"/" freqtrade/__init__.py ft_client/freqtrade_client/__init__.py
+          if git diff --quiet; then
+            echo "develop is already at ${NEXT_VERSION} - skipping."
+            exit 0
+          fi
+          git commit -m "chore: bump version to $NEXT_VERSION" freqtrade/__init__.py ft_client/freqtrade_client/__init__.py
+          git push origin "$branch"
+
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base develop \
+            --head "$branch" \
+            --title "chore: bump version to ${NEXT_VERSION}" \
+            --assignee "$GITHUB_ACTOR" \
+            --label "Tech maintenance" \
+            --body "Bump the develop version after creating the ${FT_VERSION} release PR."
+
       # Remove the pushed branch if PR creation failed, so the workflow can simply be re-run.
       - name: Delete release branch on failure
         if: failure() && steps.push.outcome == 'success'

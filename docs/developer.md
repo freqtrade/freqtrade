@@ -465,11 +465,12 @@ This workflow will:
 * Merge `stable` into this branch.
 * Remove the `-dev` suffix from the version in `freqtrade/__init__.py` and `ft_client/freqtrade_client/__init__.py`, and commit this change.
 * Push the branch and create a PR against the **stable branch**, using the release template (`docs/includes/release_template.md`) including the full changelog as description.
+* Create a second PR against `develop`, bumping the version to the next month (`2026.11` -> `2026.12-dev`, `2026.12` -> `2027.1-dev`).
 
 Once the PR is created:
 
 * Fill in the "Highlighted changes" section of the PR description - this description will become the release text.
-* Update develop version to next version following the pattern `2025.8-dev`.
+* Merge the version bump PR into `develop`.
 
 !!! Note
     The workflow runs in the protected `release` environment, so only approved maintainers can run it.
