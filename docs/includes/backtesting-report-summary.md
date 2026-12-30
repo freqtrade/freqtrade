@@ -16,7 +16,7 @@
 │ CAGR %                                 │ 92.41%                                    │
 │ Sharpe (closed trades)                 │ 3.89                                      │
 │ Sortino (closed trades)                │ 2.57                                      │
-│ Calmar (closed trades)                 │ 43.03                                     │
+│ Calmar (closed trades)                 │ 8.22                                      │
 │ SQN                                    │ 0.71                                      │
 │ Mean profit p-value                    │ 0.4768                                    │
 │ Profit factor                          │ 1.30                                      │
@@ -64,6 +64,6 @@
 │ Drawdown end                           │ 2025-08-01 00:00:00                       │
 │ Sharpe (daily wallet balance)          │ 2.89                                      │
 │ Sortino (daily wallet balance)         │ 3.55                                      │
-│ Calmar (daily wallet balance)          │ 45.40                                     │
+│ Calmar (daily wallet balance)          │ 8.67                                      │
 └────────────────────────────────────────┴───────────────────────────────────────────┘
 ```
