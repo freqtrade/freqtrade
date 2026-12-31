@@ -1,5 +1,13 @@
 {% extends "base.html" %}
 
+{% block htmltitle %}
+  {# page.is_homepage is not set by zensical (https://github.com/zensical/zensical/issues/1284) #}
+  {% if page.url == "" %}
+    <title>{{ config.site_name }}</title>
+  {% else %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
 
 <!-- Navigation -->
 {% block site_nav %}
