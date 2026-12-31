@@ -12,6 +12,7 @@ import pytest
 from freqtrade.commands import Arguments
 from freqtrade.configuration import (
     Configuration,
+    get_informative_candle_type_def,
     remove_exchange_credentials,
     sanitize_config,
     validate_config_consistency,
@@ -31,7 +32,7 @@ from freqtrade.configuration.load_config import (
     log_config_error_range,
 )
 from freqtrade.constants import DEFAULT_DB_DRYRUN_URL, DEFAULT_DB_PROD_URL, ENV_VAR_PREFIX
-from freqtrade.enums import RunMode
+from freqtrade.enums import CandleType, RPCMessageType, RunMode
 from freqtrade.exceptions import ConfigurationError, OperationalException
 from tests.conftest import (
     CURRENT_TEST_STRATEGY,
@@ -52,20 +53,20 @@ def test_load_config_missing_attributes(default_conf) -> None:
     conf = deepcopy(default_conf)
     conf.pop("exchange")
 
-    with pytest.raises(ConfigurationError, match=r".*'exchange' is a required property.*"):
+    with pytest.raises(ConfigurationError, match=r"Missing required setting\(s\): exchange"):
         validate_config_schema(conf)
 
     conf = deepcopy(default_conf)
     conf.pop("stake_currency")
     conf["runmode"] = RunMode.DRY_RUN
-    with pytest.raises(ConfigurationError, match=r".*'stake_currency' is a required property.*"):
+    with pytest.raises(ConfigurationError, match=r"Missing required setting\(s\): stake_currency"):
         validate_config_schema(conf)
 
 
 def test_load_config_incorrect_stake_amount(default_conf) -> None:
     default_conf["stake_amount"] = "fake"
 
-    with pytest.raises(ConfigurationError, match=r".*'fake' does not match 'unlimited'.*"):
+    with pytest.raises(ConfigurationError, match=r"stake_amount: .*Input should be 'unlimited'"):
         validate_config_schema(default_conf)
 
 
@@ -532,9 +533,7 @@ def test_setup_configuration_with_arguments(mocker, default_conf, caplog, tmp_pa
 
 
 def test_setup_configuration_with_stratlist(mocker, default_conf, caplog) -> None:
-    """
-    Test setup_configuration() function
-    """
+    """Test setup_configuration() function"""
     patched_configuration_load_config_file(mocker, default_conf)
 
     arglist = [
@@ -657,6 +656,89 @@ def test_load_config_warn_forcebuy(default_conf, mocker, caplog) -> None:
 def test_validate_default_conf(default_conf) -> None:
     # Validate via our validator - we allow setting defaults!
     validate_config_schema(default_conf)
+
+
+def test_validate_informative_exchanges(default_conf) -> None:
+    default_conf["informative_exchanges"] = {
+        "kraken": {"trading_mode": "spot", "ccxt_config": {"timeout": 1000}},
+        "coinbase": {},
+    }
+    validate_config_schema(default_conf)
+
+    # Informative exchanges are read-only - credentials are not allowed.
+    default_conf["informative_exchanges"]["kraken"]["secret"] = "secret"
+    with pytest.raises(
+        ConfigurationError,
+        match=r"informative_exchanges.kraken.secret: Extra inputs are not permitted",
+    ):
+        validate_config_schema(default_conf)
+
+
+def test_validate_config_schema_defaults_and_unknown_keys(default_conf) -> None:
+    default_conf["telegram"] = {"enabled": False, "token": "", "chat_id": ""}
+    default_conf["my_strategy_setting"] = {"value": 5}
+    del default_conf["internals"]
+
+    assert validate_config_schema(default_conf) is default_conf
+    # Unknown keys are kept as they are
+    assert default_conf["my_strategy_setting"] == {"value": 5}
+    # Defaults are added - including nested ones of the added default.
+    assert default_conf["internals"] == {}
+    assert default_conf["spaces"] == ["default"]
+    assert default_conf["telegram"]["notification_settings"]["entry_fill"] == "off"
+    assert default_conf["exchange"]["markets_refresh_interval"] == 60
+    # Settings without default are not added.
+    assert "webhook" not in default_conf
+    assert "uid" not in default_conf["exchange"]
+
+    # Mutable defaults are not shared between configurations.
+    default_conf["spaces"].append("buy")
+    conf2 = {"exchange": {"name": "binance"}, "dry_run": True}
+    validate_config_schema(conf2)
+    assert conf2["spaces"] == ["default"]
+
+
+@pytest.mark.parametrize(
+    "key,value,match",
+    [
+        ("max_open_trades", "5", r"max_open_trades: Input should be a valid number"),
+        ("dry_run", "true", r"dry_run: Input should be a valid boolean"),
+        ("stake_amount", 0, r"stake_amount: Input should be greater than or equal to 0.0001"),
+        ("pairlists", [{"method": "Foo"}], r"pairlists\[0\].method: Input should be"),
+        ("dry_run_wallet", {"USDT/BTC": 5}, r"dry_run_wallet.USDT/BTC: String should match"),
+    ],
+)
+def test_validate_config_schema_errors(default_conf, key, value, match) -> None:
+    # Values are validated strictly - without type coercion.
+    default_conf[key] = value
+    with pytest.raises(ConfigurationError, match=match):
+        validate_config_schema(default_conf)
+
+
+def test_config_schema_webhook_message_types() -> None:
+    from freqtrade.config_schema.config_schema import WebhookConfig
+
+    assert {m.value for m in RPCMessageType} <= set(WebhookConfig.model_fields)
+
+
+def test_load_config_informative_exchanges_lowercase(default_conf, mocker) -> None:
+    default_conf["informative_exchanges"] = {
+        "Kraken": {"trading_mode": "spot"},
+        "coinbase": {},
+    }
+    patched_configuration_load_config_file(mocker, default_conf)
+    args = Arguments(["trade"]).get_parsed_arg()
+
+    validated_conf = Configuration(args).load_config()
+    assert validated_conf["informative_exchanges"] == {
+        "kraken": {"trading_mode": "spot"},
+        "coinbase": {},
+    }
+
+    default_conf["informative_exchanges"]["kraken"] = {}
+    patched_configuration_load_config_file(mocker, default_conf)
+    with pytest.raises(ConfigurationError, match=r"contains kraken more than once"):
+        Configuration(args).load_config()
 
 
 @pytest.mark.parametrize("fiat", ["EUR", "USD", "", None])
@@ -940,6 +1022,7 @@ def test__validate_freqai_include_timeframes(default_conf, caplog) -> None:
         {
             "freqai": {
                 "enabled": True,
+                "identifier": "test-identifier",
                 "feature_parameters": {
                     "include_timeframes": ["1m", "5m"],
                     "include_corr_pairlist": [],
@@ -1075,9 +1158,7 @@ def test_validate_edge_removal(default_conf):
 
 
 def test_load_config_test_comments() -> None:
-    """
-    Load config with comments
-    """
+    """Load config with comments"""
     config_file = Path(__file__).parents[0] / "config_test_comments.json"
     conf = load_config_file(str(config_file))
 
@@ -1093,7 +1174,7 @@ def test_load_config_default_exchange(all_conf) -> None:
 
     assert "exchange" not in all_conf
 
-    with pytest.raises(ConfigurationError, match=r"'exchange' is a required property"):
+    with pytest.raises(ConfigurationError, match=r"Missing required setting\(s\): exchange"):
         validate_config_schema(all_conf)
 
 
@@ -1106,14 +1187,17 @@ def test_load_config_default_exchange_name(all_conf) -> None:
 
     assert "name" not in all_conf["exchange"]
 
-    with pytest.raises(ConfigurationError, match=r"'name' is a required property"):
+    with pytest.raises(ConfigurationError, match=r"exchange.name: Field required"):
         validate_config_schema(all_conf)
 
 
 def test_load_config_stoploss_exchange_limit_ratio(all_conf) -> None:
     all_conf["order_types"]["stoploss_on_exchange_limit_ratio"] = 1.15
 
-    with pytest.raises(ConfigurationError, match=r"1.15 is greater than the maximum"):
+    with pytest.raises(
+        ConfigurationError,
+        match=r"stoploss_on_exchange_limit_ratio: Input should be less than or equal to 1",
+    ):
         validate_config_schema(all_conf)
 
 
@@ -1699,3 +1783,23 @@ def test_remove_exchange_credentials_ccxt_config() -> None:
     assert exchange_config["ccxt_async_config"] == {"password": None}
     # Didn't add non-existing sections
     assert "ccxt_sync_config" not in exchange_config
+
+
+@pytest.mark.parametrize(
+    "trading_mode,informative_exchanges,expected",
+    [
+        ("futures", {}, CandleType.FUTURES),
+        ("futures", {"coinbase": {"trading_mode": "spot"}}, CandleType.SPOT),
+        ("spot", {"coinbase": {"trading_mode": "futures"}}, CandleType.FUTURES),
+        # Settings for other exchanges don't apply
+        ("futures", {"kraken": {"trading_mode": "spot"}}, CandleType.FUTURES),
+        ("futures", {"coinbase": {"ccxt_config": {}}}, CandleType.FUTURES),
+        ("margin", {}, CandleType.SPOT),
+        (None, {}, CandleType.SPOT),
+    ],
+)
+def test_get_informative_candle_type_def(trading_mode, informative_exchanges, expected) -> None:
+    config = {"informative_exchanges": informative_exchanges}
+    if trading_mode:
+        config["trading_mode"] = trading_mode
+    assert get_informative_candle_type_def(config, "coinbase") == expected

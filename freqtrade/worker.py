@@ -1,6 +1,4 @@
-"""
-Main Freqtrade worker class.
-"""
+"""Main Freqtrade worker class."""
 
 import logging
 import time
@@ -24,14 +22,10 @@ logger = logging.getLogger(__name__)
 
 
 class Worker:
-    """
-    Freqtradebot worker class
-    """
+    """Freqtradebot worker class"""
 
     def __init__(self, args: dict[str, Any], config: Config | None = None) -> None:
-        """
-        Init all variables and objects the bot needs to work
-        """
+        """Init all variables and objects the bot needs to work"""
         logger.info(f"Starting worker {__version__}")
 
         self._args = args
@@ -44,9 +38,7 @@ class Worker:
         self._notify("READY=1")
 
     def _init(self, reconfig: bool) -> None:
-        """
-        Also called from the _reconfigure() method (with reconfig=True).
-        """
+        """Also called from the _reconfigure() method (with reconfig=True)."""
         if reconfig or self._config is None:
             # Load configuration
             self._config = Configuration(self._args, None).get_config()

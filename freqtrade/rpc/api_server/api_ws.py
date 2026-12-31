@@ -29,9 +29,7 @@ router = APIRouter()
 
 
 async def channel_reader(channel: WebSocketChannel, rpc: RPC):
-    """
-    Iterate over the messages from the channel and process the request
-    """
+    """Iterate over the messages from the channel and process the request"""
     async for message in channel:
         try:
             await _process_consumer_request(message, channel, rpc)
@@ -53,9 +51,7 @@ def _full_analyzed_df_message(message: dict[str, Any], rpc: RPC) -> dict[str, An
 
 
 async def channel_broadcaster(channel: WebSocketChannel, message_stream: MessageStream, rpc: RPC):
-    """
-    Iterate over messages in the message stream and send them
-    """
+    """Iterate over messages in the message stream and send them"""
     async for message, ts in message_stream:
         msg_type = message.get("type")
         if msg_type == RPCMessageType.ANALYZED_DF and channel.subscribed_to(
@@ -85,9 +81,7 @@ async def channel_broadcaster(channel: WebSocketChannel, message_stream: Message
 
 
 async def _process_consumer_request(request: dict[str, Any], channel: WebSocketChannel, rpc: RPC):
-    """
-    Validate and handle a request from a websocket consumer
-    """
+    """Validate and handle a request from a websocket consumer"""
     # Validate the request, makes sure it matches the schema
     response: WSMessageSchema
     try:

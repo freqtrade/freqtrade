@@ -21,9 +21,7 @@ KRAKEN_CSV_TRADE_COLUMNS = ["timestamp", "price", "amount"]
 
 
 def import_kraken_trades_from_csv(config: Config, convert_to: str):
-    """
-    Import kraken trades from csv
-    """
+    """Import kraken trades from csv"""
     if config["exchange"]["name"] != "kraken":
         raise OperationalException("This function is only for the kraken exchange.")
 

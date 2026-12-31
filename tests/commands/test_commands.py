@@ -1,6 +1,7 @@
 import json
 import re
 import shutil
+import signal
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
@@ -126,6 +127,24 @@ def test_start_trading_fail(mocker, caplog):
     assert exitmock.call_count == 0
 
 
+def test_start_trading_sigterm(mocker):
+    mocker.patch(
+        "freqtrade.worker.Worker.run",
+        MagicMock(side_effect=lambda: signal.raise_signal(signal.SIGTERM)),
+    )
+    mocker.patch("freqtrade.worker.Worker.__init__", MagicMock(return_value=None))
+    exitmock = mocker.patch("freqtrade.worker.Worker.exit", MagicMock())
+    args = ["trade", "-c", "tests/testdata/testconfigs/main_test_config.json"]
+
+    original_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            start_trading(get_args(args))
+    finally:
+        signal.signal(signal.SIGTERM, original_handler)
+    assert exitmock.call_count == 1
+
+
 def test_start_webserver(mocker, caplog):
     api_server_mock = mocker.patch(
         "freqtrade.rpc.api_server.ApiServer",
@@ -211,7 +230,33 @@ def test_list_exchanges(capsys):
     assert re.search(r"Exchanges available for Freqtrade.*", captured.out)
     assert re.search(r".*binance.*", captured.out)
     assert re.search(r"\bkrakenfutures\b", captured.out)
-    assert not re.search(r"\bmyokx\b", captured.out)
+    assert not re.search(r"\bokxus\b", captured.out)
+
+    # Search - case-insensitive, matching exchange name or class name
+    args = [
+        "list-exchanges",
+        "--search",
+        "BIN",
+    ]
+
+    start_list_exchanges(get_args(args))
+    captured = capsys.readouterr()
+    assert re.search(r"Exchanges available for Freqtrade.*", captured.out)
+    assert re.search(r"\bbinance\b", captured.out)
+    assert re.search(r"\bbingx\b", captured.out)
+    assert not re.search(r"\bbybit\b", captured.out)
+
+    args = [
+        "list-exchanges",
+        "--one-column",
+        "--search",
+        "Binance US",
+    ]
+
+    start_list_exchanges(get_args(args))
+    captured = capsys.readouterr()
+    # Only matches the exchange name ("Binance US", "Binance USDⓈ-M"), not the class name
+    assert captured.out.splitlines() == ["binanceus", "binanceusdm"]
 
 
 def test_list_timeframes(mocker, capsys):
@@ -2135,7 +2180,7 @@ def test_start_strategy_updater(mocker, tmp_path):
     pargs["config"] = None
     start_strategy_update(pargs)
     # Number of strategies in the test directory
-    assert sc_mock.call_count == 13
+    assert sc_mock.call_count == 14
 
     sc_mock.reset_mock()
     args = [

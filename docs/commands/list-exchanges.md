@@ -2,7 +2,7 @@
 usage: freqtrade list-exchanges [-h] [-v] [--no-color] [--logfile FILE] [-V]
                                 [-c PATH] [-d PATH] [--userdir PATH] [-1] [-a]
                                 [--trading-mode {spot,margin,futures}]
-                                [--dex-exchanges]
+                                [--dex-exchanges] [--search TEXT]
 
 options:
   -h, --help            show this help message and exit
@@ -11,6 +11,8 @@ options:
   --trading-mode, --tradingmode {spot,margin,futures}
                         Select Trading mode
   --dex-exchanges       Print only DEX exchanges.
+  --search TEXT         Only show exchanges whose name or class name contains
+                        this text (case-insensitive).
 
 Common arguments:
   -v, --verbose         Verbose mode (-vv for more, -vvv to get all messages).

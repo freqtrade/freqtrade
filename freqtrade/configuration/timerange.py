@@ -1,6 +1,4 @@
-"""
-This module contains the argument manager class
-"""
+"""This module contains the argument manager class"""
 
 import logging
 import re
@@ -31,6 +29,8 @@ class TimeRange:
     object defining timerange inputs.
     [start/stop]type defines if [start/stop]ts shall be used.
     if *type is None, don't use corresponding startvalue.
+    startts and stopts are timestamps in seconds - 0 means unbounded.
+    Use startts_ms / stopts_ms where milliseconds are needed.
     """
 
     def __init__(
@@ -66,6 +66,16 @@ class TimeRange:
             return dt_from_ts(self.stopts)
         return None
 
+    @property
+    def startts_ms(self) -> int | None:
+        """Start timestamp in milliseconds - None if unbounded"""
+        return self.startts * 1000 if self.startts else None
+
+    @property
+    def stopts_ms(self) -> int | None:
+        """Stop timestamp in milliseconds - None if unbounded"""
+        return self.stopts * 1000 if self.stopts else None
+
     @staticmethod
     def _format_dt(dt: datetime) -> str:
         """
@@ -95,9 +105,7 @@ class TimeRange:
 
     @property
     def start_fmt(self) -> str:
-        """
-        Returns a string representation of the start date
-        """
+        """Returns a string representation of the start date"""
         val = "unbounded"
         if (startdt := self.startdt) is not None:
             val = startdt.strftime(DATETIME_PRINT_FORMAT)
@@ -105,9 +113,7 @@ class TimeRange:
 
     @property
     def stop_fmt(self) -> str:
-        """
-        Returns a string representation of the stop date
-        """
+        """Returns a string representation of the stop date"""
         val = "unbounded"
         if (stopdt := self.stopdt) is not None:
             val = stopdt.strftime(DATETIME_PRINT_FORMAT)

@@ -83,9 +83,7 @@ def test_analyze_trade_parallelism_candle_open(timeframe, open_date, close_date,
 
 @pytest.mark.parametrize("is_short", [False, True])
 def test_balance_distribution_over_time(is_short):
-    """
-    Test balance_distribution_over_time for both long and short trades.
-    """
+    """Test balance_distribution_over_time for both long and short trades."""
     # Create a minimal trades DataFrame with 4 trades over time
     # Base dates for trades
     start_date = dt_utc(2023, 1, 1)

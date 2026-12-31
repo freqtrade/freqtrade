@@ -1,6 +1,4 @@
-"""
-Functions to convert data from one format to another
-"""
+"""Functions to convert data from one format to another"""
 
 import logging
 

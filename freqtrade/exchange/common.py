@@ -14,9 +14,7 @@ __logging_mixin = None
 
 
 def _reset_logging_mixin():
-    """
-    Reset global logging mixin - used in tests only.
-    """
+    """Reset global logging mixin - used in tests only."""
     global __logging_mixin
     __logging_mixin = LoggingMixin(logger)
 

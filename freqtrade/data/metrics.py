@@ -556,7 +556,7 @@ def calculate_calmar(
 
     # adding slippage of 0.1% per trade
     # total_profit = total_profit - 0.0005
-    expected_returns_mean = total_profit / days_period * 100
+    annual_return = total_profit / days_period * 365
 
     # calculate max drawdown
     try:
@@ -567,7 +567,8 @@ def calculate_calmar(
     except ValueError:
         return 0.0
 
-    return _calculate_annualized_ratio(expected_returns_mean, max_drawdown)
+    # The return is annualized above, so no further factor is needed.
+    return _calculate_annualized_ratio(annual_return, max_drawdown, annualization_factor=1)
 
 
 def calculate_calmar_from_balance(
@@ -597,7 +598,7 @@ def calculate_calmar_from_balance(
     days_period = max(1, (wallet[date_col].iloc[-1] - wallet[date_col].iloc[0]).days)
 
     total_profit = (final_balance - starting_balance) / starting_balance
-    expected_returns_mean = total_profit / days_period * 100
+    annual_return = total_profit / days_period * 365
 
     try:
         drawdown = calculate_max_drawdown_from_balance(
@@ -609,7 +610,8 @@ def calculate_calmar_from_balance(
     except ValueError:
         return 0.0
 
-    return _calculate_annualized_ratio(expected_returns_mean, max_drawdown)
+    # The return is annualized above, so no further factor is needed.
+    return _calculate_annualized_ratio(annual_return, max_drawdown, annualization_factor=1)
 
 
 def calculate_sqn(trades: pd.DataFrame, starting_balance: float) -> float:

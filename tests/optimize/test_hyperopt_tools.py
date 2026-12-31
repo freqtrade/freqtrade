@@ -458,3 +458,21 @@ def test_hyperopt_serializer():
     assert isinstance(hyperopt_serializer(np.int_(5)), int)
     assert isinstance(hyperopt_serializer(np.bool_(True)), bool)
     assert isinstance(hyperopt_serializer(np.bool_(False)), bool)
+
+
+def test_format_results_explanation_string_negative_zero():
+    metrics = {
+        "total_trades": 1,
+        "wins": 0,
+        "draws": 0,
+        "losses": 1,
+        "profit_mean": -0.00001,
+        "profit_median": -0.00006,
+        "profit_total_abs": -0.1,
+        "profit_total": -0.00001,
+        "holding_avg": "0:20:00",
+    }
+    result = HyperoptTools.format_results_explanation_string(metrics, "BTC")
+    assert "Avg profit   0.00%." in result
+    assert "Median profit  -0.01%." in result
+    assert "(   0.00%)" in result

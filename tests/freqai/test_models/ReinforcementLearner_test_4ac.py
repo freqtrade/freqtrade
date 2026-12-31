@@ -10,9 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class ReinforcementLearner_test_4ac(ReinforcementLearner):
-    """
-    User created Reinforcement Learning Model prediction model.
-    """
+    """User created Reinforcement Learning Model prediction model."""
 
     class MyRLEnv(Base4ActionRLEnv):
         """

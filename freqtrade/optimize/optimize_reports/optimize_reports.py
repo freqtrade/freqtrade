@@ -115,7 +115,7 @@ def generate_wallet_stats(wallet_df: DataFrame, stake_currency: str) -> dict[str
             if drawdown and drawdown.low_date is not None
             else None
         ),
-        "drawdown_duration": drawdown_duration,
+        "drawdown_duration": str(drawdown_duration),
         "drawdown_duration_s": drawdown_duration.total_seconds(),
         "max_drawdown_low": drawdown.low_value if drawdown else 0.0,
         "max_drawdown_high": drawdown.high_value if drawdown else 0.0,
@@ -170,9 +170,7 @@ def _generate_result_line(
     starting_balance: float,
     first_column: str | list[str],
 ) -> dict:
-    """
-    Generate one result dict, with "first_column" as key.
-    """
+    """Generate one result dict, with "first_column" as key."""
     # (end-capital - starting capital) / starting capital
     profit_total = result["profit_abs"].sum() / starting_balance
     backtest_days = (max_date - min_date).days or 1
@@ -394,7 +392,9 @@ def generate_periodic_breakdown_stats(
                 stats.append({"date": day_names[day_num], "date_ts": day_num, **period_stats})
     else:
         resample_period = _get_resample_from_period(period)
-        resampled = results.resample(resample_period, on="close_date")
+        # Weeks start on Monday - pandas defaults to weeks ending on Monday.
+        week_args = {"closed": "left", "label": "left"} if period == "week" else {}
+        resampled = results.resample(resample_period, on="close_date", **week_args)
 
         stats = []
         for name, period_data in resampled:
@@ -441,9 +441,9 @@ def generate_trading_stats(results: DataFrame) -> dict[str, Any]:
             "losses": 0,
             "draws": 0,
             "winrate": 0,
-            "holding_avg": timedelta(),
-            "winner_holding_avg": timedelta(),
-            "loser_holding_avg": timedelta(),
+            "holding_avg": str(timedelta()),
+            "winner_holding_avg": str(timedelta()),
+            "loser_holding_avg": str(timedelta()),
             "max_consecutive_wins": 0,
             "max_consecutive_losses": 0,
         }
@@ -496,7 +496,7 @@ def generate_trading_stats(results: DataFrame) -> dict[str, Any]:
         "losses": len(losing_trades),
         "draws": len(draw_trades),
         "winrate": len(winning_trades) / len(results) if len(results) else 0.0,
-        "holding_avg": holding_avg,
+        "holding_avg": str(holding_avg),
         "holding_avg_s": holding_avg.total_seconds(),
         "winner_holding_min": format_duration(winner_holding_min),
         "winner_holding_min_s": winner_holding_min.total_seconds(),
@@ -756,7 +756,7 @@ def generate_strategy_stats(
                 "drawdown_start_ts": drawdown.high_date.timestamp() * 1000,
                 "drawdown_end": drawdown.low_date.strftime(DATETIME_PRINT_FORMAT),
                 "drawdown_end_ts": drawdown.low_date.timestamp() * 1000,
-                "drawdown_duration": drawdown_duration,
+                "drawdown_duration": str(drawdown_duration),
                 "drawdown_duration_s": drawdown_duration.total_seconds(),
                 "max_drawdown_low": drawdown.low_value,
                 "max_drawdown_high": drawdown.high_value,

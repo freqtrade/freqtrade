@@ -5,6 +5,8 @@ import time
 from collections import deque
 from unittest.mock import MagicMock
 
+import pytest
+
 from freqtrade.enums import RPCMessageType
 from freqtrade.rpc import RPCManager
 from freqtrade.rpc.api_server.webserver import ApiServer
@@ -215,6 +217,7 @@ def test_init_apiserver_enabled(mocker, default_conf, caplog) -> None:
         "listen_port": 8080,
         "username": "TestUser",
         "password": "TestPass",
+        "jwt_secret_key": "super-secret-key-for-testing-purposes-only",
     }
     rpc_manager = RPCManager(get_patched_freqtradebot(mocker, default_conf))
 
@@ -320,7 +323,7 @@ def test_cleanup_timeout(mocker, default_conf, caplog) -> None:
     rpc_manager.cleanup()
 
     assert worker_mock.join.call_count == 2
-    assert 9 < worker_mock.join.call_args_list[0][1]["timeout"] <= 10
+    assert worker_mock.join.call_args_list[0][1]["timeout"] == pytest.approx(10, abs=1)
     assert worker_mock.join.call_args_list[1][1]["timeout"] == 10
     assert log_has(
         "RPC module telegram did not finish sending pending messages - discarding 1 messages.",
@@ -359,6 +362,7 @@ def test_send_msg_apiserver_inline(mocker, default_conf) -> None:
         "listen_port": 8080,
         "username": "TestUser",
         "password": "TestPass",
+        "jwt_secret_key": "super-secret-key-for-testing-purposes-only",
     }
     send_mock = mocker.patch("freqtrade.rpc.api_server.ApiServer.send_msg")
     rpc_manager = RPCManager(get_patched_freqtradebot(mocker, default_conf))

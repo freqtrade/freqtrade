@@ -47,9 +47,7 @@ def mock_order_usdt_1_exit(is_short: bool):
 
 
 def mock_trade_usdt_1(fee, is_short: bool):
-    """
-    Simulate prod entry with open sell order
-    """
+    """Simulate prod entry with open sell order"""
     trade = Trade(
         pair="LTC/USDT",
         stake_amount=20.0,
@@ -107,9 +105,7 @@ def mock_order_usdt_2_exit(is_short: bool):
 
 
 def mock_trade_usdt_2(fee, is_short: bool):
-    """
-    Closed trade...
-    """
+    """Closed trade"""
     trade = Trade(
         pair="NEO/USDT",
         stake_amount=200.0,
@@ -170,9 +166,7 @@ def mock_order_usdt_3_exit(is_short: bool):
 
 
 def mock_trade_usdt_3(fee, is_short: bool):
-    """
-    Closed trade
-    """
+    """Closed trade"""
     trade = Trade(
         pair="XRP/USDT",
         stake_amount=30.0,
@@ -218,9 +212,7 @@ def mock_order_usdt_4(is_short: bool):
 
 
 def mock_trade_usdt_4(fee, is_short: bool):
-    """
-    Simulate prod entry
-    """
+    """Simulate prod entry"""
     trade = Trade(
         pair="NEO/USDT",
         stake_amount=20.0,
@@ -270,9 +262,7 @@ def mock_order_usdt_5_stoploss(is_short: bool):
 
 
 def mock_trade_usdt_5(fee, is_short: bool):
-    """
-    Simulate prod entry with stoploss
-    """
+    """Simulate prod entry with stoploss"""
     trade = Trade(
         pair="XRP/USDT",
         stake_amount=20.0,
@@ -326,9 +316,7 @@ def mock_order_usdt_6_exit(is_short: bool):
 
 
 def mock_trade_usdt_6(fee, is_short: bool):
-    """
-    Simulate prod entry with open sell order
-    """
+    """Simulate prod entry with open sell order"""
     trade = Trade(
         pair="LTC/USDT",
         stake_amount=20.0,

@@ -1,8 +1,6 @@
 # pragma pylint: disable=missing-docstring, W0212, too-many-arguments
 
-"""
-This module contains the backtesting logic
-"""
+"""This module contains the backtesting logic"""
 
 from __future__ import annotations
 
@@ -211,8 +209,6 @@ class Backtesting:
         if len(self.pairlists.whitelist) == 0:
             raise OperationalException("No pair in whitelist.")
         self.set_fee()
-        self.precision_mode = self.exchange.precisionMode
-        self.precision_mode_price = self.exchange.precision_mode_price
 
         if self.config.get("freqai_backtest_live_models", False):
             from freqtrade.freqai.utils import get_timerange_backtest_live_models
@@ -334,9 +330,7 @@ class Backtesting:
         self.progress.update(self._progress_task, advance=advance)
 
     def _set_strategy(self, strategy: IStrategy):
-        """
-        Load strategy into backtesting
-        """
+        """Load strategy into backtesting"""
         self.strategy: IStrategy = strategy
         strategy.dp = self.dataprovider
         # Attach Wallets to Strategy baseclass
@@ -397,9 +391,7 @@ class Backtesting:
         return data, self.timerange
 
     def _load_bt_data_detail(self) -> None:
-        """
-        Loads backtest detail data (smaller timeframe) if necessary.
-        """
+        """Loads backtest detail data (smaller timeframe) if necessary."""
         if self.timeframe_detail:
             self.detail_data = history.load_data(
                 datadir=self.config["datadir"],
@@ -478,15 +470,13 @@ class Backtesting:
             if not isnan(precision):
                 # Force tick size if we define the precision
                 return precision, TICK_SIZE
-        return self.exchange.get_precision_price(pair), self.precision_mode_price
+        return self.exchange.get_precision_price(pair), self.exchange.precision_mode_price
 
     def disable_database_use(self):
         disable_database_use(self.timeframe)
 
     def reset_backtest(self, enable_protections: bool = False):
-        """
-        Backtesting setup method - called once for every call to "backtest()".
-        """
+        """Backtesting setup method - called once for every call to "backtest()"."""
         self.disable_database_use()
         PairLocks.reset_locks()
         Trade.reset_trades()
@@ -571,6 +561,25 @@ class Backtesting:
             data[pair] = df_analyzed[HEADERS].values.tolist() if not df_analyzed.empty else []
         return data
 
+    @staticmethod
+    def _get_current_rate(row: tuple, trade: LocalTrade, current_time: datetime) -> float:
+        """
+        Rate at which exits can happen: the candle's open, unless an entry filled later in this
+        candle, at a better rate than open.
+        Assumes that price does not get back to open after the entry filled.
+        """
+        rate = row[OPEN_IDX]
+        for order in reversed(trade.orders):
+            if order.ft_is_open or order.ft_order_side != trade.entry_side:
+                continue
+            if order.order_filled_date is None:
+                # Closed without being filled
+                continue
+            if order.order_filled_date < current_time:
+                break
+            rate = max(rate, order.ft_price) if trade.is_short else min(rate, order.ft_price)
+        return rate
+
     def _get_close_rate(
         self,
         row: tuple,
@@ -579,9 +588,7 @@ class Backtesting:
         exit_: ExitCheckTuple,
         trade_dur: int,
     ) -> float:
-        """
-        Get close rate for backtesting result
-        """
+        """Get close rate for backtesting result"""
         # Special handling if high or low hit STOP_LOSS or ROI
         if exit_.exit_type in (
             ExitType.STOP_LOSS,
@@ -592,7 +599,7 @@ class Backtesting:
         elif exit_.exit_type == (ExitType.ROI):
             return self._get_close_rate_for_roi(row, trade, current_time, exit_, trade_dur)
         else:
-            return row[OPEN_IDX]
+            return self._get_current_rate(row, trade, current_time)
 
     def _get_close_rate_for_stoploss(
         self, row: tuple, trade: LocalTrade, exit_: ExitCheckTuple, trade_dur: int
@@ -718,10 +725,10 @@ class Backtesting:
     def _check_adjust_trade_for_candle(
         self, trade: LocalTrade, row: tuple, current_time: datetime
     ) -> LocalTrade:
-        current_rate: float = row[OPEN_IDX]
+        current_rate = self._get_current_rate(row, trade, current_time)
         current_profit = trade.calc_profit_ratio(current_rate)
         min_stake = self.exchange.get_min_pair_stake_amount(
-            trade.pair, current_rate, 0.0, trade.leverage
+            trade.pair, current_rate, 0.0, trade.leverage, for_entry=True
         )
         max_stake = self.exchange.get_max_pair_stake_amount(
             trade.pair, current_rate, trade.leverage
@@ -769,13 +776,16 @@ class Backtesting:
                     )
                 ),
                 trade.amount_precision,
-                self.precision_mode,
+                self.exchange.precisionMode,
                 trade.contract_size,
             )
             if amount == 0.0:
                 return trade
             remaining = (trade.amount - amount) * current_rate
-            if min_stake and remaining != 0 and remaining < min_stake:
+            min_exit_stake = self.exchange.get_min_pair_stake_amount(
+                trade.pair, current_rate, 0.0, trade.leverage
+            )
+            if min_exit_stake and remaining != 0 and remaining < min_exit_stake:
                 # Remaining stake is too low to be sold.
                 return trade
             exit_ = ExitCheckTuple(ExitType.PARTIAL_EXIT, order_tag)
@@ -840,9 +850,7 @@ class Backtesting:
     def _process_exit_order(
         self, order: Order, trade: LocalTrade, current_time: datetime, row: tuple, pair: str
     ):
-        """
-        Takes an exit order and processes it, potentially closing the trade.
-        """
+        """Takes an exit order and processes it, potentially closing the trade."""
         if self._try_close_open_order(order, trade, current_time, row):
             sub_trade = order.safe_amount_after_fee != trade.amount
             if sub_trade:
@@ -944,12 +952,17 @@ class Backtesting:
         self.order_id_counter += 1
         exit_candle_time = sell_row[DATE_IDX].to_pydatetime()
         order_type = self.strategy.order_types["exit"]
-        close_rate = price_to_precision(
-            close_rate, trade.price_precision, trade.precision_mode_price
+        # Precision may have changed since the trade was opened
+        precision_price, precision_mode_price = self.get_pair_precision(
+            trade.pair, exit_candle_time
         )
+        close_rate = price_to_precision(close_rate, precision_price, precision_mode_price)
         # amount = amount or trade.amount
         amount = amount_to_contract_precision(
-            amount or trade.amount, trade.amount_precision, self.precision_mode, trade.contract_size
+            amount or trade.amount,
+            trade.amount_precision,
+            self.exchange.precisionMode,
+            trade.contract_size,
         )
 
         if self.handle_similar_order(trade, close_rate, amount, trade.exit_side, exit_candle_time):
@@ -995,7 +1008,7 @@ class Backtesting:
             exit_sig = row[ESHORT_IDX] if trade.is_short else row[ELONG_IDX]
             exits = self.strategy.should_exit(
                 trade,  # type: ignore
-                row[OPEN_IDX],
+                self._get_current_rate(row, trade, current_time),
                 row[DATE_IDX].to_pydatetime(),
                 enter=enter,
                 exit_=exit_sig,
@@ -1009,9 +1022,7 @@ class Backtesting:
         return None
 
     def _run_funding_fees(self, trade: LocalTrade, current_time: datetime, force: bool = False):
-        """
-        Calculate funding fees if necessary and add them to the trade.
-        """
+        """Calculate funding fees if necessary and add them to the trade."""
         if self.trading_mode == TradingMode.FUTURES and (
             force or (current_time.timestamp() % self.funding_fee_timeframe_secs) == 0
         ):
@@ -1089,7 +1100,11 @@ class Backtesting:
 
         min_stake_amount = (
             self.exchange.get_min_pair_stake_amount(
-                pair, propose_rate, -0.05 if not pos_adjust else 0.0, leverage=leverage
+                pair,
+                propose_rate,
+                -0.05 if not pos_adjust else 0.0,
+                leverage=leverage,
+                for_entry=True,
             )
             or 0
         )
@@ -1148,12 +1163,18 @@ class Backtesting:
 
         stake_amount_ = stake_amount or (trade.stake_amount if trade else 0.0)
         precision_price, precision_mode_price = self.get_pair_precision(pair, current_time)
+        # Position adjustments must use the same rate adjust_trade_position() was called with.
+        current_rate = (
+            self._get_current_rate(row, trade, current_time)
+            if trade and pos_adjust
+            else row[OPEN_IDX]
+        )
 
         propose_rate, stake_amount, leverage, min_stake_amount = (
             self.get_valid_entry_price_and_stake(
                 pair,
                 row,
-                row[OPEN_IDX],
+                current_rate,
                 stake_amount_,
                 direction,
                 current_time,
@@ -1168,6 +1189,30 @@ class Backtesting:
         # replace proposed rate if another rate was requested
         propose_rate = requested_rate if requested_rate else propose_rate
         stake_amount = requested_stake if requested_stake else stake_amount
+        stake_released = False
+        if requested_rate and trade:
+            # The minimum stake depends on the rate - which differs for replaced orders.
+            min_stake_amount = (
+                self.exchange.get_min_pair_stake_amount(
+                    pair, requested_rate, -0.05, leverage=leverage, for_entry=True
+                )
+                or 0
+            )
+            if stake_amount < min_stake_amount:
+                stake_released = not trade.has_open_position
+                if stake_released:
+                    # The stake of the replaced order is available again.
+                    trade.stake_amount = 0.0
+                    self.wallets.update()
+                stake_amount = self.wallets.validate_stake_amount(
+                    pair=pair,
+                    stake_amount=stake_amount,
+                    min_stake_amount=min_stake_amount,
+                    max_stake_amount=self.exchange.get_max_pair_stake_amount(
+                        pair, requested_rate, leverage=leverage
+                    ),
+                    trade_amount=trade.stake_amount,
+                )
 
         if not stake_amount:
             # In case of pos adjust, still return the original trade
@@ -1183,7 +1228,7 @@ class Backtesting:
             contract_size = self.exchange.get_contract_size(pair)
             precision_amount = self.exchange.get_precision_amount(pair)
             amount = amount_to_contract_precision(
-                amount_p, precision_amount, self.precision_mode, contract_size
+                amount_p, precision_amount, self.exchange.precisionMode, contract_size
             )
             if not amount:
                 # No amount left after truncating to precision.
@@ -1236,7 +1281,7 @@ class Backtesting:
                     # interest_rate=interest_rate,
                     amount_precision=precision_amount,
                     price_precision=precision_price,
-                    precision_mode=self.precision_mode,
+                    precision_mode=self.exchange.precisionMode,
                     precision_mode_price=precision_mode_price,
                     contract_size=contract_size,
                     orders=[],
@@ -1247,6 +1292,9 @@ class Backtesting:
             ):
                 return None
 
+            if stake_released:
+                # Reserve the stake of the new order - it's only recalculated once an order fills.
+                trade.stake_amount = stake_amount
             trade.adjust_stop_loss(trade.open_rate, self.strategy.stoploss, initial=True)
 
             order = Order(
@@ -1261,7 +1309,6 @@ class Backtesting:
                 order_type=order_type,
                 status="open",
                 order_date=current_time,
-                order_filled_date=current_time,
                 order_update_date=current_time,
                 ft_price=propose_rate,
                 price=propose_rate,
@@ -1276,15 +1323,15 @@ class Backtesting:
             trade.orders.append(order)
             self._try_close_open_order(order, trade, current_time, row)
             trade.recalc_trade_from_orders()
+            if stake_released:
+                self.wallets.update()
 
         return trade
 
     def handle_left_open(
         self, open_trades: dict[str, list[LocalTrade]], data: dict[str, list[tuple]]
     ) -> None:
-        """
-        Handling of left open trades at the end of backtesting
-        """
+        """Handling of left open trades at the end of backtesting"""
         for pair, pair_trades in open_trades.items():
             for trade in list(pair_trades):
                 if (
@@ -1349,9 +1396,7 @@ class Backtesting:
         return False
 
     def cancel_open_orders(self, trade: LocalTrade, current_time: datetime):
-        """
-        Cancel all open orders for the given trade.
-        """
+        """Cancel all open orders for the given trade."""
         for order in [o for o in trade.orders if o.ft_is_open]:
             if order.side == trade.entry_side:
                 self.canceled_entry_orders += 1
@@ -1363,9 +1408,7 @@ class Backtesting:
     def handle_similar_order(
         self, trade: LocalTrade, price: float, amount: float, side: str, current_time: datetime
     ) -> bool:
-        """
-        Handle similar order for the given trade.
-        """
+        """Handle similar order for the given trade."""
         if trade.has_open_orders:
             oo = trade.select_order(side, True)
             if oo and (price == oo.price) and (side == oo.side) and (amount == oo.amount):
@@ -1510,9 +1553,7 @@ class Backtesting:
         return row_index
 
     def _collate_rejected(self, pair, row):
-        """
-        Temporarily store rejected signal information for downstream use in backtesting_analysis
-        """
+        """Temporarily store rejected signal info for downstream use in backtesting_analysis"""
         # It could be fun to enable hyperopt mode to write
         # a loss function to reduce rejected signals
         if self.config.get("export", "none") == "signals" and self._is_backtest_runmode:
@@ -1583,9 +1624,7 @@ class Backtesting:
         return None
 
     def get_detail_data(self, pair: str, row: tuple) -> list[tuple] | None:
-        """
-        Spread into detail data
-        """
+        """Spread into detail data"""
         current_detail_time: datetime = row[DATE_IDX]
         exit_candle_end = current_detail_time + self.timeframe_td
         detail_data = self.detail_data[pair]
@@ -1756,9 +1795,7 @@ class Backtesting:
             self._increment_progress()
 
     def _capture_wallet(self, current_time: datetime, currency: str, price: float) -> None:
-        """
-        Capture the current wallet state.
-        """
+        """Capture the current wallet state."""
         if not self._is_backtest_runmode:
             return
         if total := self.wallets.get_total(currency):
@@ -1924,9 +1961,7 @@ class Backtesting:
             )
 
     def start(self) -> None:
-        """
-        Run backtesting end-to-end
-        """
+        """Run backtesting end-to-end"""
         data: dict[str, DataFrame] = {}
 
         # Render the live progress bars for the duration of the run. The context must stop

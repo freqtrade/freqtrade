@@ -71,9 +71,7 @@ class MarketCapPairList(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         num = self._number_assets
         rank = self._max_rank
         mode = self._mode

@@ -4,8 +4,13 @@ from unittest.mock import AsyncMock, MagicMock, PropertyMock
 import ccxt
 import pytest
 
-from freqtrade.enums import CandleType, MarginMode, TradingMode
-from freqtrade.exceptions import RetryableOrderError, TemporaryError
+from freqtrade.enums import CandleType, MarginMode, RunMode, TradingMode
+from freqtrade.exceptions import (
+    ConfigurationError,
+    OperationalException,
+    RetryableOrderError,
+    TemporaryError,
+)
 from freqtrade.exchange.common import API_RETRY_COUNT
 from freqtrade.exchange.exchange import timeframe_to_minutes
 from tests.conftest import EXMS, get_markets, get_patched_exchange, log_has
@@ -510,8 +515,96 @@ def test__set_leverage_okx(mocker, default_conf):
         "posSide": "net",
     }
     api_mock.set_leverage = MagicMock(side_effect=ccxt.NetworkError())
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "3.2",
+                    "mgnMode": "isolated",
+                    "posSide": "net",
+                }
+            ],
+            "symbol": "BTC/USDT:USDT",
+            "marginMode": "isolated",
+            "longLeverage": 3,
+            "shortLeverage": 3,
+        }
+    )
     exchange._lev_prep("BTC/USDT:USDT", 3.2, "buy")
     assert api_mock.fetch_leverage.call_count == 1
+    assert api_mock.fetch_leverage.call_args_list[0][1] == {
+        "symbol": "BTC/USDT:USDT",
+        "params": {
+            "mgnMode": "isolated",
+            "posSide": "net",
+        },
+    }
+
+    # Mismatched leverage should raise TemporaryError
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "5.0",
+                    "mgnMode": "isolated",
+                    "posSide": "net",
+                }
+            ],
+            "symbol": "BTC/USDT:USDT",
+            "marginMode": "isolated",
+            "longLeverage": 5,
+            "shortLeverage": 5,
+        }
+    )
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 3.2, "buy")
+
+    # Empty info list must not be treated as "already set"
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [],
+            "symbol": None,
+            "marginMode": None,
+            "longLeverage": None,
+            "shortLeverage": None,
+        }
+    )
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 3.2, "buy")
+
+    # Hedge mode: OKX returns entries for both posSide="long" and posSide="short"
+    exchange.net_only = False
+    api_mock.fetch_leverage = MagicMock(
+        return_value={
+            "info": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "5.00000000",
+                    "mgnMode": "isolated",
+                    "posSide": "long",
+                },
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "lever": "3.00000000",
+                    "mgnMode": "isolated",
+                    "posSide": "short",
+                },
+            ],
+            "symbol": "BTC/USDT:USDT",
+            "marginMode": "isolated",
+            "longLeverage": 5,
+            "shortLeverage": 3,
+        }
+    )
+    exchange._lev_prep("BTC/USDT:USDT", 5.0, "buy")
+    exchange._lev_prep("BTC/USDT:USDT", 3.0, "sell")
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 5.0, "sell")
+    with pytest.raises(TemporaryError, match="Could not set leverage"):
+        exchange._lev_prep("BTC/USDT:USDT", 3.0, "buy")
+    exchange.net_only = True
 
     api_mock.fetch_leverage = MagicMock(side_effect=ccxt.NetworkError())
     ccxt_exceptionhandlers(
@@ -735,3 +828,160 @@ def test_fetch_orders_okx(default_conf, mocker, limit_order):
     assert api_mock.fetch_closed_orders.call_count == 2
     assert "params" not in api_mock.fetch_closed_orders.call_args_list[0][1]
     assert api_mock.fetch_closed_orders.call_args_list[1][1]["params"] == history_params
+
+
+def test_myokx_market_is_future(default_conf, mocker):
+    # Real myokx (EEA) markets, reduced to the fields relevant for market selection.
+    MYOKX_MARKETS = {
+        # X-Perp - the only futures available to EEA users
+        "BTC/USD:USD-310404": {
+            "symbol": "BTC/USD:USD-310404",
+            "type": "future",
+            "swap": False,
+            "future": True,
+            "linear": True,
+            "info": {"instId": "BTC-USD_UM_XPERP-310404", "ruleType": "xperp"},
+        },
+        # Regular (quarterly) USD-margined future
+        "BTC/USD:USD-261225": {
+            "symbol": "BTC/USD:USD-261225",
+            "type": "future",
+            "swap": False,
+            "future": True,
+            "linear": True,
+            "info": {"instId": "BTC-USD_UM-261225", "ruleType": "normal"},
+        },
+        # Global swap - listed, but not tradable in the EEA
+        "BTC/USDT:USDT": {
+            "symbol": "BTC/USDT:USDT",
+            "type": "swap",
+            "swap": True,
+            "future": False,
+            "linear": True,
+            "info": {"instId": "BTC-USDT-SWAP", "ruleType": "normal"},
+        },
+    }
+    default_conf["trading_mode"] = TradingMode.FUTURES
+    default_conf["margin_mode"] = MarginMode.ISOLATED
+    default_conf["stake_currency"] = "USD"
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False
+    )
+
+    assert exchange._ft_has["ccxt_futures_name"] == "future"
+    assert exchange.market_is_future(MYOKX_MARKETS["BTC/USD:USD-310404"])
+    assert not exchange.market_is_future(MYOKX_MARKETS["BTC/USD:USD-261225"])
+    assert not exchange.market_is_future(MYOKX_MARKETS["BTC/USDT:USDT"])
+
+    # okx keeps trading swaps
+    exchange = get_patched_exchange(mocker, default_conf, exchange="okx")
+    assert exchange.market_is_future(MYOKX_MARKETS["BTC/USDT:USDT"])
+    assert not exchange.market_is_future(MYOKX_MARKETS["BTC/USD:USD-310404"])
+
+
+def test_myokx_proxy_coin(default_conf, mocker):
+    default_conf["stake_currency"] = "USD"
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False
+    )
+    assert exchange.get_proxy_coin() == "USD"
+
+    default_conf["trading_mode"] = TradingMode.FUTURES
+    default_conf["margin_mode"] = MarginMode.ISOLATED
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False
+    )
+    assert exchange.get_proxy_coin() == "USDC"
+    assert exchange.get_conversion_rate("USD", "USDC") == 1.0
+
+    default_conf["proxy_coin"] = "USDG"
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False
+    )
+    assert exchange.get_proxy_coin() == "USDG"
+
+
+def test_myokx_validate_config(default_conf, mocker):
+    default_conf["trading_mode"] = TradingMode.FUTURES
+    default_conf["margin_mode"] = MarginMode.ISOLATED
+    default_conf["stake_currency"] = "USD"
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False
+    )
+    mocker.patch("freqtrade.exchange.exchange.Exchange.validate_config")
+    exchange.validate_config(default_conf)
+
+    default_conf["stake_currency"] = "USDT"
+    with pytest.raises(ConfigurationError, match=r"Please use `USD` as stake_currency"):
+        exchange.validate_config(default_conf)
+
+
+def test_additional_exchange_init_myokx(default_conf, mocker):
+    def _okx_account(acct_lv: str, settle_ccy: str | None = None) -> list[dict]:
+        info = {
+            "acctLv": acct_lv,
+            "autoLoan": False,
+            "ctIsoMode": "automatic",
+            "greeksType": "PA",
+            "level": "Lv1",
+            "levelTmp": "",
+            "mgnIsoMode": "automatic",
+            "posMode": "net_mode",
+            "uid": "2555",
+        }
+        if settle_ccy:
+            info["settleCcy"] = settle_ccy
+        return [{"id": "2555", "type": acct_lv, "currency": None, "info": info}]
+
+    api_mock = MagicMock()
+    default_conf["dry_run"] = False
+    default_conf["trading_mode"] = TradingMode.FUTURES
+    default_conf["margin_mode"] = MarginMode.ISOLATED
+    default_conf["stake_currency"] = "USD"
+    api_mock.fetch_accounts = MagicMock(return_value=_okx_account("2"))
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", api_mock=api_mock, mock_supported_modes=False
+    )
+    assert api_mock.fetch_accounts.call_count == 1
+    assert exchange.net_only
+    assert exchange.get_proxy_coin() == "USDC"
+
+    api_mock.fetch_accounts = MagicMock(return_value=_okx_account("2", "USDG"))
+    exchange.additional_exchange_init()
+    assert exchange.get_proxy_coin() == "USDG"
+
+    for acct_lv in ("1", "3", "4"):
+        api_mock.fetch_accounts = MagicMock(return_value=_okx_account(acct_lv, "USDC"))
+        with pytest.raises(OperationalException, match=rf"set to acctLv {acct_lv}\."):
+            exchange.additional_exchange_init()
+
+    default_conf["proxy_coin"] = "USDC"
+    api_mock.fetch_accounts = MagicMock(return_value=_okx_account("2", "USDG"))
+    with pytest.raises(OperationalException, match=r"proxy_coin USDC does not match"):
+        get_patched_exchange(
+            mocker, default_conf, exchange="myokx", api_mock=api_mock, mock_supported_modes=False
+        )
+
+
+def test_check_delisting_time_myokx(default_conf, mocker, time_machine):
+    default_conf["trading_mode"] = TradingMode.FUTURES
+    default_conf["margin_mode"] = MarginMode.ISOLATED
+    default_conf["stake_currency"] = "USD"
+    # expiry as reported by ccxt for the real market
+    markets = {"BTC/USD:USD-310404": {"symbol": "BTC/USD:USD-310404", "expiry": 1933056000000}}
+    exchange = get_patched_exchange(
+        mocker, default_conf, exchange="myokx", mock_supported_modes=False, mock_markets=markets
+    )
+    assert exchange._ft_has["has_delisting"] is True
+    expiry = datetime(2031, 4, 4, 8, tzinfo=UTC)
+
+    time_machine.move_to(expiry - timedelta(days=15))
+    assert exchange.check_delisting_time("BTC/USD:USD-310404") is None
+
+    time_machine.move_to(expiry - timedelta(days=13))
+    assert exchange.check_delisting_time("BTC/USD:USD-310404") == expiry
+    # Unknown pair
+    assert exchange.check_delisting_time("ETH/USD:USD-310404") is None
+
+    exchange._config["runmode"] = RunMode.BACKTEST
+    assert exchange.check_delisting_time("BTC/USD:USD-310404") is None

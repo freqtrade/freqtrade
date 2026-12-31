@@ -225,8 +225,8 @@ def patch_exchange(
     mocker.patch(f"{EXMS}.check_time_offset", MagicMock())
     mocker.patch(f"{EXMS}.id", PropertyMock(return_value=exchange))
     mocker.patch(f"{EXMS}.name", PropertyMock(return_value=exchange.title()))
-    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=2))
-    mocker.patch(f"{EXMS}.precision_mode_price", PropertyMock(return_value=2))
+    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=2), create=True)
+    mocker.patch(f"{EXMS}.precision_mode_price", PropertyMock(return_value=2), create=True)
     # Temporary patch ...
     mocker.patch("freqtrade.exchange.bybit.Bybit.cache_leverage_tiers")
 
@@ -399,9 +399,7 @@ def create_mock_trades(fee, is_short: bool | None = False, use_db: bool = True):
 
 
 def create_mock_trades_with_leverage(fee, use_db: bool = True):
-    """
-    Create some fake trades ...
-    """
+    """Create some fake trades ..."""
     if use_db:
         Trade.session.rollback()
 
@@ -441,9 +439,7 @@ def create_mock_trades_with_leverage(fee, use_db: bool = True):
 
 
 def create_mock_trades_usdt(fee, is_short: bool | None = False, use_db: bool = True):
-    """
-    Create some fake trades ...
-    """
+    """Create some fake trades ..."""
 
     def add_trade(trade):
         if use_db:
@@ -531,6 +527,15 @@ def user_dir(mocker, tmp_path) -> Path:
     user_dir = tmp_path / "user_data"
     mocker.patch("freqtrade.configuration.configuration.create_userdata_dir", return_value=user_dir)
     return user_dir
+
+
+@pytest.fixture(autouse=True)
+def hide_local_config(mocker) -> None:
+    """
+    Hide a local user_data/config.json or ./config.json from the default config lookup.
+    Otherwise, an existing user config leaks into tests.
+    """
+    mocker.patch("freqtrade.commands.arguments.Arguments._find_default_config", return_value=None)
 
 
 @pytest.fixture()
@@ -1613,9 +1618,7 @@ def markets_static():
 
 @pytest.fixture
 def shitcoinmarkets(markets_static):
-    """
-    Fixture with shitcoin markets - used to test filters in pairlists
-    """
+    """Fixture with shitcoin markets - used to test filters in pairlists"""
     shitmarkets = deepcopy(markets_static)
     shitmarkets.update(
         {

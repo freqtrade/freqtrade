@@ -28,9 +28,7 @@ error_console = get_rich_console(stderr=True, color_system=None)
 
 
 def get_existing_handlers(handlertype):
-    """
-    Returns Existing handler or None (if the handler has not yet been added to the root handlers).
-    """
+    """Returns existing handler or None (if not yet added to the root handlers)."""
     return next((h for h in logging.root.handlers if isinstance(h, handlertype)), None)
 
 
@@ -84,9 +82,7 @@ FT_LOGGING_CONFIG = {
 def _set_log_levels(
     log_config: dict[str, Any], verbosity: int = 0, api_verbosity: str = "info"
 ) -> None:
-    """
-    Set the logging level for the different loggers
-    """
+    """Set the logging level for the different loggers"""
     if "loggers" not in log_config:
         log_config["loggers"] = {}
 
@@ -204,9 +200,7 @@ def _create_log_config(config: Config) -> dict[str, Any]:
 
 
 def setup_logging(config: Config) -> None:
-    """
-    Process -v/--verbose, --logfile options
-    """
+    """Process -v/--verbose, --logfile options"""
     verbosity = config["verbosity"]
     if os.environ.get("PYTEST_VERSION") is None or config.get("ft_tests_force_logging"):
         log_config = _create_log_config(config)

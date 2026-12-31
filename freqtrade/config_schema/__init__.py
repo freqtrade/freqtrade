@@ -1,4 +1,4 @@
-from freqtrade.config_schema.config_schema import CONF_SCHEMA
+from freqtrade.config_schema.config_schema import FtConfig, get_config_json_schema
 
 
-__all__ = ["CONF_SCHEMA"]
+__all__ = ["FtConfig", "get_config_json_schema"]

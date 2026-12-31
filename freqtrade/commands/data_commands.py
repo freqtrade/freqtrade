@@ -26,9 +26,7 @@ def _check_data_config_download_sanity(config: Config) -> None:
 
 
 def start_download_data(args: dict[str, Any]) -> None:
-    """
-    Download data (former download_backtest_data.py script)
-    """
+    """Download data (former download_backtest_data.py script)"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.data.history import download_data_main
 
@@ -87,9 +85,7 @@ def start_convert_trades(args: dict[str, Any]) -> None:
 
 
 def start_convert_data(args: dict[str, Any], ohlcv: bool = True) -> None:
-    """
-    Convert data from one format to another
-    """
+    """Convert data from one format to another"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.data.converter import convert_ohlcv_format, convert_trades_format
     from freqtrade.util.migrations import migrate_data
@@ -113,9 +109,7 @@ def start_convert_data(args: dict[str, Any], ohlcv: bool = True) -> None:
 
 
 def start_list_data(args: dict[str, Any]) -> None:
-    """
-    List available OHLCV data
-    """
+    """List available OHLCV data"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.exchange import timeframe_to_minutes
     from freqtrade.util import print_rich_table
@@ -180,9 +174,7 @@ def start_list_data(args: dict[str, Any]) -> None:
 
 
 def start_list_trades_data(args: dict[str, Any]) -> None:
-    """
-    List available Trades data
-    """
+    """List available Trades data"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.misc import plural
     from freqtrade.util import print_rich_table

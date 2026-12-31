@@ -233,6 +233,7 @@ Mandatory parameters are marked as **Required**, which means that they are requi
 | `exchange.unknown_fee_rate` | Fallback value to use when calculating trading fees. This can be useful for exchanges which have fees in non-tradable currencies. The value provided here will be multiplied with the "fee cost".<br>*Defaults to `None`*<br> **Datatype:** float
 | `exchange.log_responses` | Log relevant exchange responses. For debug mode only - use with care.<br>*Defaults to `false`*<br> **Datatype:** Boolean
 | `exchange.only_from_ccxt` | Prevent data-download from data.binance.vision. Leaving this as false can greatly speed up downloads, but may be problematic if the site is not available.<br>*Defaults to `false`*<br> **Datatype:** Boolean
+| `informative_exchanges` | Optional settings for exchanges used for informative data via `@informative(..., exchange=...)`, keyed by exchange name. Supports `trading_mode`, `ccxt_config`, `ccxt_async_config`, `ccxt_sync_config`, `enable_ws` and `markets_refresh_interval`. Only needed to override defaults. [More information](strategy-customization.md#informative-data-from-other-exchanges).<br> **Datatype:** Dict
 | `experimental.block_bad_exchanges` | Block exchanges known to not work with freqtrade. Leave on default unless you want to test if that exchange works now. <br>*Defaults to `true`.* <br> **Datatype:** Boolean
 | | **Plugins**
 | `pairlists` | Define one or more pairlists to be used. [More information](plugins.md#pairlists-and-pairlist-handlers). <br>*Defaults to `StaticPairList`.*  <br> **Datatype:** List of Dicts
@@ -327,6 +328,8 @@ To guarantee safe execution, freqtrade will not allow buying with a stake-amount
 With a reserve of 5%, the minimum stake amount would be ~12.6\$ (`12 * (1 + 0.05)`). If we take into account a stoploss of 10% on top of that - we'd end up with a value of ~14\$ (`12.6 / (1 - 0.1)`).
 
 To limit this calculation in case of large stoploss values, the calculated minimum stake-limit will never be more than 50% above the real limit.
+
+Amounts are rounded down to the exchange's precision. The minimum stake is raised where this would otherwise bring the order below the limit.
 
 !!! Warning
     Since the limits on exchanges are usually stable and are not updated often, some pairs can show pretty high minimum limits, simply because the price increased a lot since the last limit adjustment by the exchange. Freqtrade adjusts the stake-amount to this value, unless it's > 30% more than the calculated/desired stake-amount - in which case the trade is rejected.
@@ -478,6 +481,7 @@ If it is not set in either Strategy or Configuration, a default of 1000% `{"0": 
 The `force_entry_enable` configuration parameter enables the usage of force-enter (`/forcelong`, `/forceshort`) commands via Telegram and REST API.
 For security reasons, it's disabled by default, and freqtrade will show a warning message on startup if enabled.
 For example, you can send `/forceenter ETH/BTC` to the bot, which will result in freqtrade buying the pair and holds it until a regular exit-signal (ROI, stoploss, /forceexit) appears.
+Force entries bypass the strategy's entry signals, but not its direction: short entries (`/forceshort`, or `side=short` via the REST API) require a strategy that can short (`can_short = True`).
 
 This can be dangerous with some strategies, so use with care.
 

@@ -40,9 +40,7 @@ class HyperStrategyMixin:
     """
 
     def __init__(self, config: Config, *args, **kwargs):
-        """
-        Initialize hyperoptable strategy mixin.
-        """
+        """Initialize hyperoptable strategy mixin."""
         self.config = config
         self._ft_hyper_params: AllSpaceParams = {}
         self._ft_copy_parameters()
@@ -245,9 +243,7 @@ class HyperStrategyMixin:
                 logger.info(f"Strategy Parameter(default): {param_name} = {param.value}")
 
     def get_no_optimize_params(self) -> dict[str, dict]:
-        """
-        Returns list of Parameters that are not part of the current optimize job
-        """
+        """Returns list of Parameters that are not part of the current optimize job"""
         params: dict[str, dict] = defaultdict(dict)
         for name, p in self.enumerate_parameters():
             if p.space and (not p.optimize or not p.in_space):

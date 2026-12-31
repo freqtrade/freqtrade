@@ -93,9 +93,7 @@ class RemotePairList(IPairList):
         return file_path
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return f"{self.name} - {self._number_pairs or 'all'} pairs from RemotePairlist."
 
     @staticmethod

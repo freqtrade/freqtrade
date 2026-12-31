@@ -1,6 +1,4 @@
-"""
-Protection manager class
-"""
+"""Protection manager class"""
 
 import logging
 from datetime import UTC, datetime
@@ -36,15 +34,11 @@ class ProtectionManager:
 
     @property
     def name_list(self) -> list[str]:
-        """
-        Get list of loaded Protection Handler names
-        """
+        """Get list of loaded Protection Handler names"""
         return [p.name for p in self._protection_handlers]
 
     def short_desc(self) -> list[dict]:
-        """
-        List of short_desc for each Pairlist Handler
-        """
+        """List of short_desc for each Protection Handler"""
         return [{p.name: p.short_desc()} for p in self._protection_handlers]
 
     def global_stop(
@@ -95,9 +89,7 @@ class ProtectionManager:
 
     @staticmethod
     def validate_protections(protections: list[dict[str, Any]]) -> None:
-        """
-        Validate protection setup validity
-        """
+        """Validate protection setup validity"""
 
         for prot in protections:
             parsed_unlock_at = None

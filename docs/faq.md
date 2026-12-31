@@ -150,6 +150,17 @@ This message is a warning that the candles had a price jump of > 30%.
 This might be a sign that the pair stopped trading, and some token exchange took place (e.g. COCOS in 2021 - where price jumped from 0.0000154 to 0.01621).
 This message is often accompanied by ["Missing data fillup"](#im-getting-missing-data-fillup-messages-in-the-log) - as trading on such pairs is often stopped for some time.
 
+### Does freqtrade support token splits, redenominations or contract changes?
+
+No. Freqtrade does not detect or handle splits, reverse splits, token swaps/redenominations or contract unit changes performed by the exchange.
+If such an event happens while a trade is open, the trade keeps its original pair, amount and open rate - while the exchange (and its prices) now use the new units.
+This may lead to wrong profit calculations - and in live mode, to exit orders with the wrong amount (or failing exit orders).
+
+In dry-run mode, the bot also does not know that the market was suspended - so simulated orders may fill during the period where the exchange did not allow trading.
+
+Exchanges usually announce such events in advance. We recommend to close affected trades before the event (e.g. using `/forceexit <tradeid>`), and to exclude the pair from trading until the event has completed (e.g. via blacklist).
+If a trade was already affected, you'll have to correct it manually - for example by deleting the trade (`/delete <tradeid>` or via FreqUI) and handling the position on the exchange directly.
+
 ### I want to reset the bot's database
 
 To reset the bot's database, you can either delete the database (by default `tradesv3.sqlite` or `tradesv3.dryrun.sqlite`), or use a different database url via `--db-url` (e.g. `sqlite:///mynewdatabase.sqlite`).

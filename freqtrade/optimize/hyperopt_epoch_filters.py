@@ -7,9 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 def hyperopt_filter_epochs(epochs: list, filteroptions: dict, log: bool = True) -> list:
-    """
-    Filter our items from the list of hyperopt results
-    """
+    """Filter our items from the list of hyperopt results"""
     if filteroptions["only_best"]:
         epochs = [x for x in epochs if x["is_best"]]
     if filteroptions["only_profitable"]:
@@ -33,9 +31,7 @@ def hyperopt_filter_epochs(epochs: list, filteroptions: dict, log: bool = True) 
 
 
 def _hyperopt_filter_epochs_trade(epochs: list, trade_count: int):
-    """
-    Filter epochs with trade-counts > trades
-    """
+    """Filter epochs with trade-counts > trades"""
     return [x for x in epochs if x["results_metrics"].get("total_trades", 0) > trade_count]
 
 

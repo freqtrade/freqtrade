@@ -17,9 +17,7 @@ from ft_client.test_client.test_rest_client import log_has_re
 
 @pytest.fixture
 def ws_loop():
-    """
-    A real event loop running in a background thread used for tests
-    """
+    """A real event loop running in a background thread used for tests"""
     loop = asyncio.new_event_loop()
     thread = threading.Thread(target=loop.run_forever, daemon=True, name="ws_loop_test")
     thread.start()

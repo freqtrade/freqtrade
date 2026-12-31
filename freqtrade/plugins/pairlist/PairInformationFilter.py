@@ -40,9 +40,7 @@ class PairInformationFilter(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return (
             f"{self.name} - Returns {self._selection_mode} pairs by comparing "
             f"{self._info_key} matches {self._info_compare_value}."

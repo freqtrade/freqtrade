@@ -1,6 +1,4 @@
-"""
-Precision pair list filter
-"""
+"""Precision pair list filter"""
 
 import logging
 
@@ -40,9 +38,7 @@ class PrecisionFilter(IPairList):
         return True
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return f"{self.name} - Filtering untradable pairs."
 
     @staticmethod

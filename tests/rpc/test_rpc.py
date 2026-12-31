@@ -6,7 +6,7 @@ import pytest
 from numpy import isnan
 from sqlalchemy import select
 
-from freqtrade.enums import SignalDirection, State, TradingMode
+from freqtrade.enums import ExitType, RunMode, SignalDirection, State, TradingMode
 from freqtrade.exceptions import ExchangeError, InvalidOrderException, TemporaryError
 from freqtrade.persistence import Order, Trade
 from freqtrade.persistence.key_value_store import set_startup_time
@@ -1110,6 +1110,36 @@ def test_rpc_force_exit(default_conf, ticker, fee, mocker) -> None:
     assert cancel_order_mock.call_count == 0
     assert pytest.approx(trade.amount) == amount
 
+    # Trade 3 has an open exit order, which filled in the meantime.
+    # The trade is closed with its exit reason intact - and no new exit order is placed.
+    trade = Trade.session.scalars(select(Trade).filter(Trade.id == "3")).first()
+    exit_order = trade.open_orders[-1]
+    assert exit_order.ft_order_side == "sell"
+    assert trade.exit_reason == ExitType.FORCE_EXIT.value
+    order_count = len(trade.orders)
+    mocker.patch(
+        f"{EXMS}.fetch_order",
+        return_value={
+            "id": exit_order.order_id,
+            "status": "closed",
+            "type": "limit",
+            "side": "sell",
+            "amount": exit_order.amount,
+            "remaining": 0.0,
+            "filled": exit_order.amount,
+            "price": exit_order.price,
+            "average": exit_order.price,
+        },
+    )
+    cancel_order_4.reset_mock()
+    with pytest.raises(RPCException, match=r"Failed to exit trade\."):
+        rpc._rpc_force_exit("3")
+    assert cancel_order_4.call_count == 0
+    assert not trade.is_open
+    assert trade.exit_reason == ExitType.FORCE_EXIT.value
+    assert exit_order.ft_cancel_reason is None
+    assert len(trade.orders) == order_count
+
 
 def test_rpc_force_exit_cancels_dca_entry(default_conf, ticker, fee, mocker) -> None:
     mocker.patch("freqtrade.rpc.telegram.Telegram", MagicMock())
@@ -1513,7 +1543,8 @@ def test_rpc_force_entry_disabled(mocker, default_conf) -> None:
         rpc._rpc_force_entry(pair, None)
 
 
-def test_rpc_force_entry_wrong_mode(mocker, default_conf) -> None:
+@pytest.mark.usefixtures("init_persistence")
+def test_rpc_force_entry_wrong_mode(mocker, default_conf, fee) -> None:
     default_conf["force_entry_enable"] = True
     mocker.patch("freqtrade.rpc.telegram.Telegram", MagicMock())
 
@@ -1523,6 +1554,39 @@ def test_rpc_force_entry_wrong_mode(mocker, default_conf) -> None:
     pair = "ETH/BTC"
     with pytest.raises(RPCException, match=r"Can't go short on Spot markets\."):
         rpc._rpc_force_entry(pair, None, order_side=SignalDirection.SHORT)
+
+    freqtradebot.trading_mode = TradingMode.FUTURES
+    freqtradebot.strategy.can_short = False
+    with pytest.raises(RPCException, match=r"strategy does not allow shorts"):
+        rpc._rpc_force_entry(pair, None, order_side=SignalDirection.SHORT)
+
+    # The check only applies to new trades - an open short can still be increased
+    create_mock_trades(fee, is_short=True)
+    freqtradebot.strategy.position_adjustment_enable = True
+    execute_entry_mock = mocker.patch.object(freqtradebot, "execute_entry", return_value=True)
+    for order_side in (SignalDirection.LONG, SignalDirection.SHORT):
+        execute_entry_mock.reset_mock()
+        rpc._rpc_force_entry("XRP/BTC", None, order_side=order_side, stake_amount=0.01)
+        assert execute_entry_mock.call_count == 1
+        assert execute_entry_mock.call_args.kwargs["is_short"] is True
+        assert execute_entry_mock.call_args.kwargs["mode"] == "pos_adjust"
+
+
+@pytest.mark.parametrize(
+    "trading_mode,can_short,expected",
+    [
+        ("spot", None, False),
+        ("spot", False, False),
+        ("futures", None, True),  # No bot (webserver mode): trading mode only
+        ("futures", True, True),
+        ("futures", False, False),
+    ],
+)
+def test_rpc_show_config_short_allowed(default_conf, trading_mode, can_short, expected):
+    default_conf["runmode"] = RunMode.DRY_RUN
+    default_conf["trading_mode"] = trading_mode
+    val = RPC._rpc_show_config(default_conf, State.RUNNING, None, can_short)
+    assert val["short_allowed"] is expected
 
 
 @pytest.mark.usefixtures("init_persistence")

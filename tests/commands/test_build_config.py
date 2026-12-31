@@ -187,9 +187,7 @@ def test_start_new_config_cancelled_overwrite(mocker, tmp_path):
 
 
 def test_ask_user_overwrite(mocker):
-    """
-    Once https://github.com/tmbo/questionary/issues/35 is implemented, improve this test.
-    """
+    """Once https://github.com/tmbo/questionary/issues/35 is implemented, improve this test."""
     prompt_mock = mocker.patch(
         "freqtrade.configuration.deploy_config.prompt", return_value={"overwrite": False}
     )
@@ -205,9 +203,7 @@ def test_ask_user_overwrite(mocker):
 
 
 def test_ask_user_config(mocker):
-    """
-    Once https://github.com/tmbo/questionary/issues/35 is implemented, improve this test.
-    """
+    """Once https://github.com/tmbo/questionary/issues/35 is implemented, improve this test."""
     prompt_mock = mocker.patch(
         "freqtrade.configuration.deploy_config.prompt", return_value={"overwrite": False}
     )

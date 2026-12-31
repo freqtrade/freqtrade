@@ -5,13 +5,14 @@ This module defines the interface to apply for strategies
 
 import logging
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from math import isinf, isnan
 
 from pandas import DataFrame
 from pydantic import ValidationError
 
-from freqtrade.configuration import TimeRange
+from freqtrade.configuration import TimeRange, get_informative_candle_type_def
 from freqtrade.constants import CUSTOM_TAG_MAX_LENGTH, Config, IntOrInf, ListPairsWithTimeframes
 from freqtrade.data.converter import populate_dataframe_with_trades
 from freqtrade.data.converter.converter import reduce_dataframe_footprint
@@ -42,7 +43,7 @@ from freqtrade.strategy.informative_decorator import (
 )
 from freqtrade.strategy.strategy_validation import StrategyResultValidator
 from freqtrade.strategy.strategy_wrapper import strategy_safe_wrapper
-from freqtrade.util import dt_now, dt_ts
+from freqtrade.util import dt_now
 from freqtrade.wallets import Wallets
 
 
@@ -174,8 +175,20 @@ class IStrategy(ABC, HyperStrategyMixin):
                     raise OperationalException(
                         "Informative timeframe must be equal or higher than strategy timeframe!"
                     )
+                if informative_data.exchange == config.get("exchange", {}).get("name", "").lower():
+                    # Same as the trading exchange - no separate exchange instance needed.
+                    informative_data = replace(informative_data, exchange=None)
                 if not informative_data.candle_type:
-                    informative_data.candle_type = config["candle_type_def"]
+                    # Default to the candle type of the exchange the data is loaded from.
+                    # Use replace() to avoid modifying the decorator's (class-level) data.
+                    informative_data = replace(
+                        informative_data,
+                        candle_type=(
+                            get_informative_candle_type_def(config, informative_data.exchange)
+                            if informative_data.exchange
+                            else config["candle_type_def"]
+                        ),
+                    )
                 self._ft_informative.append((informative_data, cls_method))
 
         if config.get("runmode") in (RunMode.DRY_RUN, RunMode.LIVE) and any(
@@ -226,9 +239,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         self.ft_load_hyper_params(self.config.get("runmode") == RunMode.HYPEROPT)
 
     def ft_bot_cleanup(self) -> None:
-        """
-        Clean up FreqAI and child threads
-        """
+        """Clean up FreqAI and child threads"""
         if getattr(self, "freqai", None):
             self.freqai.shutdown()
 
@@ -297,9 +308,7 @@ class IStrategy(ABC, HyperStrategyMixin):
     def check_buy_timeout(
         self, pair: str, trade: Trade, order: Order, current_time: datetime, **kwargs
     ) -> bool:
-        """
-        DEPRECATED: Please use `check_entry_timeout` instead.
-        """
+        """DEPRECATED: Please use `check_entry_timeout` instead."""
         return False
 
     def check_entry_timeout(
@@ -328,9 +337,7 @@ class IStrategy(ABC, HyperStrategyMixin):
     def check_sell_timeout(
         self, pair: str, trade: Trade, order: Order, current_time: datetime, **kwargs
     ) -> bool:
-        """
-        DEPRECATED: Please use `check_exit_timeout` instead.
-        """
+        """DEPRECATED: Please use `check_exit_timeout` instead."""
         return False
 
     def check_exit_timeout(
@@ -868,9 +875,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return []
 
     def version(self) -> str | None:
-        """
-        Returns version of the strategy.
-        """
+        """Returns version of the strategy."""
         return None
 
     def plot_annotations(
@@ -1034,9 +1039,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         current_exit_profit: float,
         **kwargs,
     ) -> tuple[float | None, str]:
-        """
-        wrapper around adjust_trade_position to handle the return value
-        """
+        """wrapper around adjust_trade_position to handle the return value"""
         resp = strategy_safe_wrapper(
             self.adjust_trade_position, default_retval=(None, ""), supress_error=True
         )(
@@ -1063,9 +1066,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return stake_amount, order_tag
 
     def __informative_pairs_freqai(self) -> ListPairsWithTimeframes:
-        """
-        Create informative-pairs needed for FreqAI
-        """
+        """Create informative-pairs needed for FreqAI"""
         if self.config.get("freqai", {}).get("enabled", False):
             whitelist_pairs = self.dp.current_whitelist()
             candle_type = self.config.get("candle_type_def", CandleType.SPOT)
@@ -1079,9 +1080,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return []
 
     def gather_informative_pairs(self) -> ListPairsWithTimeframes:
-        """
-        Internal method which gathers all informative pairs (user or automatically defined).
-        """
+        """Internal method which gathers all informative pairs (user or automatically defined)."""
         informative_pairs = self.informative_pairs()
         # Compatibility code for 2 tuple informative pairs
         informative_pairs = [
@@ -1096,7 +1095,32 @@ class IStrategy(ABC, HyperStrategyMixin):
             )
             for p in informative_pairs
         ]
+        informative_pairs.extend(self.__gather_decorator_pairs(None))
+        informative_pairs.extend(self.__informative_pairs_freqai())
+        return list(set(informative_pairs))
+
+    def gather_informative_pairs_by_exchange(self) -> dict[str | None, ListPairsWithTimeframes]:
+        """
+        Internal method which gathers all informative pairs, grouped by exchange.
+        None is the trading exchange.
+        """
+        pairs: dict[str | None, ListPairsWithTimeframes] = {None: self.gather_informative_pairs()}
         for inf_data, _ in self._ft_informative:
+            if inf_data.exchange and inf_data.exchange not in pairs:
+                pairs[inf_data.exchange] = list(
+                    set(self.__gather_decorator_pairs(inf_data.exchange))
+                )
+        return pairs
+
+    def __gather_decorator_pairs(self, exchange: str | None) -> ListPairsWithTimeframes:
+        """
+        Gather pairs from @informative-decorated methods for one exchange.
+        :param exchange: Informative exchange name - None for the trading exchange.
+        """
+        informative_pairs: ListPairsWithTimeframes = []
+        for inf_data, _ in self._ft_informative:
+            if inf_data.exchange != exchange:
+                continue
             # Get default candle type if not provided explicitly.
             candle_type = (
                 inf_data.candle_type
@@ -1123,13 +1147,10 @@ class IStrategy(ABC, HyperStrategyMixin):
             else:
                 for pair in self.dp.current_whitelist():
                     informative_pairs.append((pair, inf_data.timeframe, candle_type))
-        informative_pairs.extend(self.__informative_pairs_freqai())
-        return list(set(informative_pairs))
+        return informative_pairs
 
     def get_strategy_name(self) -> str:
-        """
-        Returns strategy class name
-        """
+        """Returns strategy class name"""
         return self.__class__.__name__
 
     def lock_pair(
@@ -1793,8 +1814,11 @@ class IStrategy(ABC, HyperStrategyMixin):
             pair = metadata["pair"]
             # Build timerange from dataframe date column
             if not dataframe.empty:
-                start_ts = dt_ts(dataframe["date"].iloc[0])
-                end_ts = dt_ts(dataframe["date"].iloc[-1])
+                start_ts = int(dataframe["date"].iloc[0].timestamp())
+                # Dates are open times - add one candle to include the last candle's trades
+                end_ts = int(dataframe["date"].iloc[-1].timestamp()) + timeframe_to_seconds(
+                    self.timeframe
+                )
                 timerange = TimeRange("date", "date", startts=start_ts, stopts=end_ts)
             else:
                 timerange = None
@@ -1876,9 +1900,7 @@ class IStrategy(ABC, HyperStrategyMixin):
         return df
 
     def ft_plot_annotations(self, pair: str, dataframe: DataFrame) -> list[AnnotationType]:
-        """
-        Internal wrapper around plot_dataframe
-        """
+        """Internal wrapper around plot_dataframe"""
         if len(dataframe) > 0:
             annotations = strategy_safe_wrapper(self.plot_annotations)(
                 pair=pair,

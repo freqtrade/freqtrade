@@ -1,6 +1,4 @@
-"""
-Performance pair list filter
-"""
+"""Performance pair list filter"""
 
 import logging
 from datetime import timedelta
@@ -26,9 +24,7 @@ class PerformanceFilter(IPairList):
         self._min_profit = self._pairlistconfig.get("min_profit")
 
     def short_desc(self) -> str:
-        """
-        Short allowlist method description - used for startup-messages
-        """
+        """Short allowlist method description - used for startup-messages"""
         return f"{self.name} - Sorting pairs by performance."
 
     @staticmethod
@@ -62,7 +58,11 @@ class PerformanceFilter(IPairList):
         """
         # Get the trading performance for pairs from database
         try:
-            start_date = dt_now() - timedelta(minutes=self._minutes)
+            start_date = (
+                dt_now() - timedelta(minutes=self._minutes)
+                if self._minutes and self._minutes > 0
+                else None
+            )
             performance = pd.DataFrame(Trade.get_overall_performance(start_date))
         except AttributeError:
             # Performancefilter does not work in backtesting.

@@ -1,6 +1,4 @@
-"""
-This module contains the class to persist trades into SQLite
-"""
+"""This module contains the class to persist trades into SQLite"""
 
 import logging
 from collections import defaultdict
@@ -323,9 +321,7 @@ class Order(ModelBase):
 
     @staticmethod
     def update_orders(orders: list["Order"], order: CcxtOrder):
-        """
-        Get all non-closed orders - useful when trying to batch-update orders
-        """
+        """Get all non-closed orders - useful when trying to batch-update orders"""
         if not isinstance(order, dict):
             logger.warning(f"{order} is not a valid response object.")
             return
@@ -570,9 +566,7 @@ class LocalTrade:
 
     @property
     def safe_base_currency(self) -> str:
-        """
-        Compatibility layer for asset - which can be empty for old trades.
-        """
+        """Compatibility layer for asset - which can be empty for old trades."""
         try:
             return self.base_currency or self.pair.split("/")[0]
         except IndexError:
@@ -580,9 +574,7 @@ class LocalTrade:
 
     @property
     def safe_quote_currency(self) -> str:
-        """
-        Compatibility layer for asset - which can be empty for old trades.
-        """
+        """Compatibility layer for asset - which can be empty for old trades."""
         try:
             return self.stake_currency or self.pair.split("/")[1].split(":")[0]
         except IndexError:
@@ -590,16 +582,12 @@ class LocalTrade:
 
     @property
     def open_orders(self) -> list[Order]:
-        """
-        All open orders for this trade excluding stoploss orders
-        """
+        """All open orders for this trade excluding stoploss orders"""
         return [o for o in self.orders if o.ft_is_open and o.ft_order_side != "stoploss"]
 
     @property
     def has_open_orders(self) -> bool:
-        """
-        True if there are open orders for this trade excluding stoploss orders
-        """
+        """True if there are open orders for this trade excluding stoploss orders"""
         open_orders_wo_sl = [
             o for o in self.orders if o.ft_order_side not in ["stoploss"] and o.ft_is_open
         ]
@@ -607,23 +595,17 @@ class LocalTrade:
 
     @property
     def has_open_position(self) -> bool:
-        """
-        True if there is an open position for this trade
-        """
+        """True if there is an open position for this trade"""
         return self.amount > 0
 
     @property
     def open_sl_orders(self) -> list[Order]:
-        """
-        All open stoploss orders for this trade
-        """
+        """All open stoploss orders for this trade"""
         return [o for o in self.orders if o.ft_order_side in ["stoploss"] and o.ft_is_open]
 
     @property
     def has_open_sl_orders(self) -> bool:
-        """
-        True if there are open stoploss orders for this trade
-        """
+        """True if there are open stoploss orders for this trade"""
         open_sl_orders = [
             o for o in self.orders if o.ft_order_side in ["stoploss"] and o.ft_is_open
         ]
@@ -631,9 +613,7 @@ class LocalTrade:
 
     @property
     def sl_orders(self) -> list[Order]:
-        """
-        All stoploss orders for this trade
-        """
+        """All stoploss orders for this trade"""
         return [o for o in self.orders if o.ft_order_side in ["stoploss"]]
 
     @property
@@ -790,9 +770,7 @@ class LocalTrade:
 
     @staticmethod
     def reset_trades() -> None:
-        """
-        Resets all trades. Only active for backtesting mode.
-        """
+        """Resets all trades. Only active for backtesting mode."""
         LocalTrade.bt_trades = []
         LocalTrade.bt_trades_open = []
         LocalTrade.bt_trades_open_pp = defaultdict(list)
@@ -800,9 +778,7 @@ class LocalTrade:
         LocalTrade.bt_total_profit = 0
 
     def adjust_min_max_rates(self, current_price: float, current_price_low: float) -> None:
-        """
-        Adjust the max_rate and min_rate.
-        """
+        """Adjust the max_rate and min_rate."""
         self.max_rate = max(current_price, self.max_rate or self.open_rate)
         self.min_rate = min(current_price_low, self.min_rate or self.open_rate)
 
@@ -818,9 +794,7 @@ class LocalTrade:
         )
 
     def set_funding_fees(self, funding_fee: float) -> None:
-        """
-        Assign funding fees to Trade.
-        """
+        """Assign funding fees to Trade."""
         if funding_fee is None:
             return
         self.funding_fee_running = funding_fee
@@ -828,9 +802,7 @@ class LocalTrade:
         self.funding_fees = prior_funding_fees + funding_fee
 
     def __set_stop_loss(self, stop_loss: float, percent: float):
-        """
-        Method used internally to set self.stop_loss.
-        """
+        """Method used internally to set self.stop_loss."""
         if not self.stop_loss:
             self.initial_stop_loss = stop_loss
         self.stop_loss = stop_loss
@@ -944,10 +916,13 @@ class LocalTrade:
                 logger.info(f"{order_type}_{payment} has been fulfilled for {self}.")
 
         elif order.ft_order_side == "stoploss" and order.status not in ("open",):
-            self.close_rate_requested = self.stop_loss
-            self.exit_reason = ExitType.STOPLOSS_ON_EXCHANGE.value
-            if self.is_open and order.safe_filled > 0:
-                logger.info(f"{order_type} is hit for {self}.")
+            # Canceled stoploss orders without fill must not overwrite the exit reason.
+            # Closed orders count as hit, as filled may be missing for these.
+            if order.status == "closed" or order.safe_filled > 0:
+                self.close_rate_requested = self.stop_loss
+                self.exit_reason = ExitType.STOPLOSS_ON_EXCHANGE.value
+                if self.is_open and order.safe_filled > 0:
+                    logger.info(f"{order_type} is hit for {self}.")
         else:
             raise ValueError(f"Unknown order type: {order.order_type}")
 
@@ -1005,9 +980,7 @@ class LocalTrade:
                 self.fee_close = fee_rate
 
     def fee_updated(self, side: str) -> bool:
-        """
-        Verify if this side (buy / sell) has already been updated
-        """
+        """Verify if this side (buy / sell) has already been updated"""
         if self.entry_side == side:
             return self.fee_open_currency is not None
         elif self.exit_side == side:
@@ -1075,9 +1048,7 @@ class LocalTrade:
         self.open_trade_value = self._calc_open_trade_value(self.amount, self.open_rate)
 
     def calculate_interest(self) -> FtPrecise:
-        """
-        Calculate interest for this trade. Only applicable for Margin trading.
-        """
+        """Calculate interest for this trade. Only applicable for Margin trading."""
         zero = FtPrecise(0.0)
         # If nothing was borrowed
         if self.trading_mode != TradingMode.MARGIN or self.has_no_leverage:
@@ -1168,10 +1139,13 @@ class LocalTrade:
         """
 
         close_trade_value = self.calc_close_trade_value(rate, amount)
-        if amount is None or open_rate is None:
+        if amount is None and open_rate is None:
             open_trade_value = self.open_trade_value
         else:
-            open_trade_value = self._calc_open_trade_value(amount, open_rate)
+            # Fall back to trade.amount and self.open_rate if necessary
+            open_trade_value = self._calc_open_trade_value(
+                amount or self.amount, open_rate or self.open_rate
+            )
 
         if self.is_short:
             profit_abs = open_trade_value - close_trade_value
@@ -1218,7 +1192,7 @@ class LocalTrade:
         """
         close_trade_value = self.calc_close_trade_value(rate, amount)
 
-        if (amount is None) and (open_rate is None):
+        if amount is None and open_rate is None:
             open_trade_value = self.open_trade_value
         else:
             # Fall back to trade.amount and self.open_rate if necessary
@@ -1336,7 +1310,7 @@ class LocalTrade:
             )
             self.amount = current_amount_tr
             self.stake_amount = float(current_stake) / (self.leverage or 1.0)
-            self.fee_open_cost = self.fee_open * float(self.max_stake_amount)
+            self.fee_open_cost = self.fee_open * float(max_stake_amount)
             self.recalc_open_trade_value()
             if self.stop_loss_pct is not None and self.open_rate is not None:
                 self.adjust_stop_loss(self.open_rate, self.stop_loss_pct)
@@ -1447,9 +1421,7 @@ class LocalTrade:
         return None
 
     def get_all_custom_data(self) -> list[_CustomData]:
-        """
-        Get all custom data for this trade
-        """
+        """Get all custom data for this trade"""
         return CustomDataWrapper.get_custom_data(trade_id=self.id)
 
     def delete_custom_data(self, key: str | None = None) -> None:
@@ -1564,6 +1536,7 @@ class LocalTrade:
             LocalTrade.bt_open_open_trade_count += 1
         else:
             LocalTrade.bt_trades.append(trade)
+            LocalTrade.bt_total_profit += trade.close_profit_abs
 
     @staticmethod
     def remove_bt_trade(trade):
@@ -1573,16 +1546,12 @@ class LocalTrade:
 
     @staticmethod
     def get_open_trades() -> list[Any]:
-        """
-        Retrieve open trades
-        """
+        """Retrieve open trades"""
         return Trade.get_trades_proxy(is_open=True)
 
     @staticmethod
     def get_open_trade_count() -> int:
-        """
-        get open trade count
-        """
+        """get open trade count"""
         if Trade.use_db:
             return Trade.session.execute(
                 select(func.count(Trade.id)).filter(Trade.is_open.is_(True))
@@ -1591,10 +1560,16 @@ class LocalTrade:
             return LocalTrade.bt_open_open_trade_count
 
     @staticmethod
+    def get_trade_count() -> int:
+        """get total trade count (open and closed)"""
+        if Trade.use_db:
+            return Trade.session.execute(select(func.count(Trade.id))).scalar_one()
+        else:
+            return len(LocalTrade.bt_trades) + len(LocalTrade.bt_trades_open)
+
+    @staticmethod
     def stoploss_reinitialization(desired_stoploss: float):
-        """
-        Adjust initial Stoploss to desired stoploss for all open trades.
-        """
+        """Adjust initial Stoploss to desired stoploss for all open trades."""
         trade: Trade
         for trade in Trade.get_open_trades():
             logger.info(f"Found open trade: {trade}")
@@ -1946,18 +1921,13 @@ class Trade(ModelBase, LocalTrade):
 
     @staticmethod
     def get_total_closed_profit() -> float:
-        """
-        Retrieves total realized profit
-        """
+        """Retrieves total realized profit"""
         if Trade.use_db:
             total_profit = Trade.session.execute(
                 select(func.sum(Trade.close_profit_abs)).filter(Trade.is_open.is_(False))
             ).scalar_one()
         else:
-            total_profit = sum(
-                t.close_profit_abs  # type: ignore
-                for t in LocalTrade.get_trades_proxy(is_open=False)
-            )
+            total_profit = LocalTrade.bt_total_profit
         return total_profit or 0
 
     @staticmethod

@@ -159,9 +159,7 @@ class ApiServer(RPCHandler):
         self.start_api()
 
     def add_rpc_handler(self, rpc: RPC):
-        """
-        Attach rpc handler
-        """
+        """Attach rpc handler"""
         if not ApiServer._has_rpc:
             ApiServer._rpc = rpc
             ApiServer._has_rpc = True
@@ -189,9 +187,7 @@ class ApiServer(RPCHandler):
         cls._rpc = None
 
     def send_msg(self, msg: RPCSendMsg) -> None:
-        """
-        Publish the message to the message stream
-        """
+        """Publish the message to the message stream"""
         if ApiServer._message_stream:
             ApiServer._message_stream.publish(msg)
 
@@ -293,9 +289,7 @@ class ApiServer(RPCHandler):
         app.add_exception_handler(RPCException, self.handle_rpc_exception)
 
     def start_api(self):
-        """
-        Start API ... should be run in thread.
-        """
+        """Start API ... should be run in thread."""
         rest_ip = self._config["api_server"]["listen_ip_address"]
         rest_port = self._config["api_server"]["listen_port"]
 

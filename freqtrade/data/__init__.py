@@ -1,6 +1,4 @@
-"""
-Module to handle data operations for freqtrade
-"""
+"""Module to handle data operations for freqtrade"""
 
 from freqtrade.data import converter
 

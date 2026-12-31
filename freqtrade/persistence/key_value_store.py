@@ -29,9 +29,7 @@ KeyStoreKeys = Literal[
 
 
 class _KeyValueStoreModel(ModelBase):
-    """
-    Pair Locks database model.
-    """
+    """Pair Locks database model."""
 
     __tablename__ = "KeyValueStore"
     session: ClassVar[SessionType]

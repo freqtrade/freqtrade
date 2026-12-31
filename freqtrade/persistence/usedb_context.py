@@ -15,9 +15,7 @@ def disable_database_use(timeframe: str) -> None:
 
 
 def enable_database_use() -> None:
-    """
-    Cleanup function to restore database usage.
-    """
+    """Cleanup function to restore database usage."""
     PairLocks.use_db = True
     PairLocks.timeframe = ""
     Trade.use_db = True

@@ -6,7 +6,7 @@ from rich.text import Text
 from freqtrade.constants import UNLIMITED_STAKE_AMOUNT, Config
 from freqtrade.ft_types import BacktestResultType
 from freqtrade.optimize.optimize_reports.optimize_reports import generate_periodic_breakdown_stats
-from freqtrade.util import decimals_per_coin, fmt_coin, print_rich_table
+from freqtrade.util import decimals_per_coin, fmt_coin, format_pct, print_rich_table
 
 
 logger = logging.getLogger(__name__)
@@ -15,18 +15,14 @@ __EMPTY_LINE = ("", "")
 
 
 def _get_line_floatfmt(stake_currency: str) -> list[str]:
-    """
-    Generate floatformat (goes in line with _generate_result_line())
-    """
+    """Generate floatformat (goes in line with _generate_result_line())"""
     return ["s", "d", ".2f", f".{decimals_per_coin(stake_currency)}f", ".2f", "d", "s", "s"]
 
 
 def _get_line_header(
     first_column: str | list[str], stake_currency: str, direction: str = "Trades"
 ) -> list[str]:
-    """
-    Generate header lines (goes in line with _generate_result_line())
-    """
+    """Generate header lines (goes in line with _generate_result_line())"""
     return [
         *([first_column] if isinstance(first_column, str) else first_column),
         direction,
@@ -63,9 +59,9 @@ def text_table_bt_results(
         [
             t["key"],
             t["trades"],
-            t["profit_mean_pct"],
+            f"{t['profit_mean_pct']:z}",
             f"{t['profit_total_abs']:.{decimals_per_coin(stake_currency)}f}",
-            t["profit_total_pct"],
+            f"{t['profit_total_pct']:z}",
             t["duration_avg"],
             generate_wins_draws_losses(t["wins"], t["draws"], t["losses"]),
         ]
@@ -116,10 +112,10 @@ def text_table_tags(
                 else [t.get(fallback, "OTHER")]
             ),
             t["trades"],
-            t["profit_mean_pct"],
+            f"{t['profit_mean_pct']:z}",
             f"{t['profit_total_abs']:.{decimals_per_coin(stake_currency)}f}",
-            t["profit_total_pct"],
-            t.get("duration_avg"),
+            f"{t['profit_total_pct']:z}",
+            t.get("duration_avg", ""),
             generate_wins_draws_losses(t["wins"], t["draws"], t["losses"]),
         ]
         for t in tag_results
@@ -185,9 +181,9 @@ def text_table_strategy(strategy_results, stake_currency: str, title: str):
         [
             t["key"],
             t["trades"],
-            f"{t['profit_mean_pct']:.2f}",
+            f"{t['profit_mean_pct']:z.2f}",
             f"{t['profit_total_abs']:.{decimals_per_coin(stake_currency)}f}",
-            t["profit_total_pct"],
+            f"{t['profit_total_pct']:z}",
             t["duration_avg"],
             generate_wins_draws_losses(t["wins"], t["draws"], t["losses"]),
             drawdown,
@@ -216,8 +212,8 @@ def text_table_add_metrics(strat_results: dict) -> None:
                 (
                     "Long / Short profit %",
                     (
-                        f"{strat_results['profit_total_long']:.2%} / "
-                        f"{strat_results['profit_total_short']:.2%}"
+                        f"{format_pct(strat_results['profit_total_long'])} / "
+                        f"{format_pct(strat_results['profit_total_short'])}"
                     ),
                 ),
                 (
@@ -400,8 +396,8 @@ def text_table_add_metrics(strat_results: dict) -> None:
                 "Absolute profit ",
                 fmt_coin(strat_results["profit_total_abs"], stake),
             ),
-            ("Total profit %", f"{strat_results['profit_total']:.2%}"),
-            ("CAGR %", f"{strat_results['cagr']:.2%}" if "cagr" in strat_results else "N/A"),
+            ("Total profit %", format_pct(strat_results["profit_total"])),
+            ("CAGR %", format_pct(strat_results["cagr"]) if "cagr" in strat_results else "N/A"),
             (
                 "Sharpe (closed trades)",
                 f"{strat_results['sharpe']:.2f}" if "sharpe" in strat_results else "N/A",
@@ -446,7 +442,7 @@ def text_table_add_metrics(strat_results: dict) -> None:
                 "Avg. stake amount",
                 fmt_coin(strat_results["avg_stake_amount"], stake),
             ),
-            ("Market change", f"{strat_results['market_change']:.2%}"),
+            ("Market change", format_pct(strat_results["market_change"])),
             (
                 "Total trade volume",
                 fmt_coin(strat_results["total_volume"], stake),
@@ -457,18 +453,18 @@ def text_table_add_metrics(strat_results: dict) -> None:
                 "Best Pair",
                 (
                     f"{strat_results['best_pair']['key']} "
-                    f"{strat_results['best_pair']['profit_total']:.2%}"
+                    f"{format_pct(strat_results['best_pair']['profit_total'])}"
                 ),
             ),
             (
                 "Worst Pair",
                 (
                     f"{strat_results['worst_pair']['key']} "
-                    f"{strat_results['worst_pair']['profit_total']:.2%}"
+                    f"{format_pct(strat_results['worst_pair']['profit_total'])}"
                 ),
             ),
-            ("Best trade", f"{best_trade['pair']} {best_trade['profit_ratio']:.2%}"),
-            ("Worst trade", f"{worst_trade['pair']} {worst_trade['profit_ratio']:.2%}"),
+            ("Best trade", f"{best_trade['pair']} {format_pct(best_trade['profit_ratio'])}"),
+            ("Worst trade", f"{worst_trade['pair']} {format_pct(worst_trade['profit_ratio'])}"),
             (
                 "Best day",
                 fmt_coin(strat_results["backtest_best_day_abs"], stake),
@@ -543,9 +539,7 @@ def text_table_add_metrics(strat_results: dict) -> None:
 
 
 def _show_tag_subresults(results: dict[str, Any], stake_currency: str):
-    """
-    Print tag subresults (enter_tag, exit_reason_summary, mix_tag_stats)
-    """
+    """Print tag subresults (enter_tag, exit_reason_summary, mix_tag_stats)"""
     if (enter_tags := results.get("results_per_enter_tag")) is not None:
         text_table_tags("enter_tag", enter_tags, stake_currency)
 
@@ -559,9 +553,7 @@ def _show_tag_subresults(results: dict[str, Any], stake_currency: str):
 def show_backtest_result(
     strategy: str, results: dict[str, Any], stake_currency: str, backtest_breakdown: list[str]
 ):
-    """
-    Print results for one strategy
-    """
+    """Print results for one strategy"""
     # Print results
     print(f"Result for strategy {strategy}")
     text_table_bt_results(
@@ -636,5 +628,5 @@ def show_sorted_pairlist(config: Config, backtest_stats: BacktestResultType):
             print(f"Pairs for Strategy {strategy}: \n[")
             for result in results["results_per_pair"]:
                 if result["key"] != "TOTAL":
-                    print(f'"{result["key"]}",  // {result["profit_mean"]:.2%}')
+                    print(f'"{result["key"]}",  // {format_pct(result["profit_mean"])}')
             print("]")

@@ -424,18 +424,17 @@ jupyter nbconvert --ClearOutputPreprocessor.enabled=True --to markdown freqtrade
 
 ## Backtest documentation results
 
-To generate backtest outputs, please use the following commands:
+The backtest output in the [backtesting documentation](backtesting.md#understand-the-backtesting-result) is included from partial files (`docs/includes/backtesting-report*.md`), which should not be edited manually.
+
+To regenerate them, please run the following command from the root of the repository:
 
 ``` bash
-# Assume a dedicated user directory for this output
-freqtrade create-userdir --userdir user_data_bttest/
-# set can_short = True
-sed -i "s/can_short: bool = False/can_short: bool = True/" user_data_bttest/strategies/sample_strategy.py
-
-freqtrade download-data --timerange 20250625-20250801 --config tests/testdata/config.tests.usdt.json --userdir user_data_bttest/ -t 5m
-
-freqtrade backtesting --config tests/testdata/config.tests.usdt.json -s SampleStrategy --userdir user_data_bttest/ --cache none --timerange 20250701-20250801
+python build_helpers/create_backtest_partials.py
 ```
+
+This downloads the necessary data and backtests the sample strategy in a temporary user directory, so it requires access to the exchange.
+
+Please review the resulting changes before committing them. Changed numbers should be explainable by a change to freqtrade (or to exchange data, like fees or leverage tiers) - otherwise they may point to a regression.
 
 ## Continuous integration
 
@@ -466,11 +465,12 @@ This workflow will:
 * Merge `stable` into this branch.
 * Remove the `-dev` suffix from the version in `freqtrade/__init__.py` and `ft_client/freqtrade_client/__init__.py`, and commit this change.
 * Push the branch and create a PR against the **stable branch**, using the release template (`docs/includes/release_template.md`) including the full changelog as description.
+* Create a second PR against `develop`, bumping the version to the next month (`2026.11` -> `2026.12-dev`, `2026.12` -> `2027.1-dev`).
 
 Once the PR is created:
 
 * Fill in the "Highlighted changes" section of the PR description - this description will become the release text.
-* Update develop version to next version following the pattern `2025.8-dev`.
+* Merge the version bump PR into `develop`.
 
 !!! Note
     The workflow runs in the protected `release` environment, so only approved maintainers can run it.

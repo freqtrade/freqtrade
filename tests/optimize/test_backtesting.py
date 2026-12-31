@@ -759,6 +759,23 @@ def test_backtest__check_trade_exit(default_conf, mocker) -> None:
     res = backtesting._check_trade_exit(trade, row, row[0].to_pydatetime())
     assert res is None
 
+    # Tick size changes while the trade is open - exit must use the exit candle's precision.
+    backtesting.price_pair_prec[pair] = pd.Series(
+        [1.0, 0.01], index=pd.to_datetime(["2020-01-01", "2020-02-01"], utc=True)
+    )
+    trade = backtesting._enter_trade(pair, row=row, direction="long")
+    assert isinstance(trade, LocalTrade)
+    assert trade.price_precision == 1.0
+
+    row_sell[0] = pd.Timestamp(year=2020, month=2, day=1, tzinfo=UTC)
+    row_sell[1:5] = [205.42, 205.45, 205.38, 205.41]
+    res = backtesting._check_trade_exit(trade, row_sell, row_sell[0].to_pydatetime())
+    assert res is not None
+    # With the entry precision, this would be 205.0 - which is outside of the candle.
+    assert res.orders[-1].ft_price == 205.38
+    # Entry precision remains unchanged
+    assert res.price_precision == 1.0
+
 
 def test_get_detail_data(default_conf, mocker) -> None:
     # get_detail_data returns the detail candles whose "date" falls in the half-open
@@ -1229,9 +1246,7 @@ def test_backtest_one_detail_futures_funding_fees(
     ff_updates,
     expected_ff,
 ) -> None:
-    """
-    Funding fees are expected to differ, as the maximum position size differs.
-    """
+    """Funding fees are expected to differ, as the maximum position size differs."""
     default_conf_usdt["use_exit_signal"] = False
     default_conf_usdt["trading_mode"] = "futures"
     default_conf_usdt["margin_mode"] = "isolated"
@@ -1615,9 +1630,7 @@ def test_backtest_alternate_buy_sell(default_conf, fee, mocker, testdatadir):
 @pytest.mark.parametrize("tres", [0, 20, 30])
 def test_backtest_multi_pair(default_conf, fee, mocker, tres, pair, testdatadir):
     def _trend_alternate_hold(dataframe=None, metadata=None):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         if metadata["pair"] in ("ETH/BTC", "LTC/BTC"):
             multi = 20
         else:
@@ -1736,9 +1749,7 @@ def test_backtest_multi_pair_detail(
     """
 
     def _trend_alternate_hold(dataframe=None, metadata=None):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         if metadata["pair"] in ("ETH/USDT", "LTC/USDT"):
             multi = 20
         else:
@@ -1855,9 +1866,7 @@ def test_backtest_multi_pair_detail_simplified(
     """
 
     def _always_buy(dataframe, metadata):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         dataframe["enter_long"] = 1
         dataframe["enter_short"] = 0
         dataframe["exit_short"] = 0
@@ -1986,9 +1995,7 @@ def test_backtest_multi_pair_long_short_switch(
     """
 
     def _trend_alternate_hold(dataframe=None, metadata=None):
-        """
-        Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)
-        """
+        """Buy every xth candle - sell every other xth -2 (hold on to pairs a bit)"""
         if metadata["pair"] in ("ETH/USDT", "LTC/USDT"):
             multi = 20
         else:

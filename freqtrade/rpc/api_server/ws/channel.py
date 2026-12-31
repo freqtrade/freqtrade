@@ -23,9 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class WebSocketChannel:
-    """
-    Object to help facilitate managing a websocket connection
-    """
+    """Object to help facilitate managing a websocket connection"""
 
     def __init__(
         self,
@@ -70,9 +68,7 @@ class WebSocketChannel:
         return sum(self._send_times) / len(self._send_times)
 
     def _calc_send_limit(self):
-        """
-        Calculate the send high limit for this channel
-        """
+        """Calculate the send high limit for this channel"""
 
         # Only update if we have enough data
         if len(self._send_times) == self._send_times.maxlen:
@@ -112,15 +108,11 @@ class WebSocketChannel:
         await asyncio.sleep(self._send_throttle)
 
     async def recv(self):
-        """
-        Receive a message on the wrapped websocket
-        """
+        """Receive a message on the wrapped websocket"""
         return await self._wrapped_ws.recv()
 
     async def ping(self):
-        """
-        Ping the websocket
-        """
+        """Ping the websocket"""
         return await self._websocket.ping()
 
     async def accept(self):
@@ -135,9 +127,7 @@ class WebSocketChannel:
             await self.close()
 
     async def close(self):
-        """
-        Close the WebSocketChannel
-        """
+        """Close the WebSocketChannel"""
 
         self._closed.set()
 
@@ -147,9 +137,7 @@ class WebSocketChannel:
             pass
 
     def is_closed(self) -> bool:
-        """
-        Closed flag
-        """
+        """Closed flag"""
         return self._closed.is_set()
 
     def set_subscriptions(self, subscriptions: list[str]) -> None:
@@ -191,9 +179,7 @@ class WebSocketChannel:
                 await self.cancel_channel_tasks()
 
     async def cancel_channel_tasks(self):
-        """
-        Cancel and wait on all channel tasks
-        """
+        """Cancel and wait on all channel tasks"""
         for task in self._channel_tasks:
             task.cancel()
 
@@ -214,9 +200,7 @@ class WebSocketChannel:
         self._channel_tasks = []
 
     async def __aiter__(self):
-        """
-        Generator for received messages
-        """
+        """Generator for received messages"""
         # We can not catch any errors here as websocket.recv is
         # the first to catch any disconnects and bubble it up
         # so the connection is garbage collected right away
@@ -226,9 +210,7 @@ class WebSocketChannel:
 
 @asynccontextmanager
 async def create_channel(websocket: WebSocketType, **kwargs) -> AsyncIterator[WebSocketChannel]:
-    """
-    Context manager for safely opening and closing a WebSocketChannel
-    """
+    """Context manager for safely opening and closing a WebSocketChannel"""
     channel = WebSocketChannel(websocket, **kwargs)
     try:
         await channel.accept()

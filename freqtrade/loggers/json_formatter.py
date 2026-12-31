@@ -32,9 +32,7 @@ class JsonFormatter(logging.Formatter):
         self.datefmt = None
 
     def usesTime(self) -> bool:
-        """
-        Look for the attribute in the format dict values instead of the fmt string.
-        """
+        """Look for the attribute in the format dict values instead of the fmt string."""
         return "asctime" in self.fmt_dict.values()
 
     def formatMessage(self, record) -> str:

@@ -1,6 +1,4 @@
-"""
-Functions to convert data from one format to another
-"""
+"""Functions to convert data from one format to another"""
 
 import logging
 from pathlib import Path
@@ -43,9 +41,7 @@ def trades_dict_to_list(trades: list[dict]) -> TradeList:
 
 
 def trades_convert_types(trades: DataFrame) -> DataFrame:
-    """
-    Convert Trades dtypes and add 'date' column
-    """
+    """Convert Trades dtypes and add 'date' column"""
     trades = trades.astype(TRADES_DTYPES)
     trades["date"] = to_datetime(trades["timestamp"], unit="ms", utc=True).dt.as_unit("ms")
     return trades
@@ -100,9 +96,7 @@ def convert_trades_to_ohlcv(
     data_format_trades: str,
     candle_type: CandleType,
 ) -> None:
-    """
-    Convert stored trades data to ohlcv data
-    """
+    """Convert stored trades data to ohlcv data"""
     from freqtrade.data.history import get_datahandler
 
     data_handler_trades = get_datahandler(datadir, data_format=data_format_trades)

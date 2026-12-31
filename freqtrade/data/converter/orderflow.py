@@ -1,6 +1,4 @@
-"""
-Functions to convert orderflow data from public_trades
-"""
+"""Functions to convert orderflow data from public_trades"""
 
 import logging
 import time

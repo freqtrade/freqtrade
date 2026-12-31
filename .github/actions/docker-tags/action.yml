@@ -50,6 +50,13 @@ runs:
 
         # Replace / with _ to create a valid tag
         TAG=$(echo "${BRANCH_NAME}" | sed -e "s/\//_/g")
+
+        # Only allow valid docker tags, as the tags are expanded into docker commands
+        if [[ ! "${TAG}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]]; then
+          echo "::error::Branch name can't be converted to a valid docker tag."
+          exit 1
+        fi
+
         TAG_PLOT=${TAG}_plot
         TAG_FREQAI=${TAG}_freqai
         TAG_FREQAI_RL=${TAG_FREQAI}rl

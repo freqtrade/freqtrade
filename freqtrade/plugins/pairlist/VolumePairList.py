@@ -88,9 +88,7 @@ class VolumePairList(IPairList):
         return key in SORT_VALUES
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return f"{self.name} - top {self._pairlistconfig['number_assets']} volume pairs."
 
     @staticmethod

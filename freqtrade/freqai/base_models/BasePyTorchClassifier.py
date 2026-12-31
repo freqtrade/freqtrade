@@ -128,9 +128,7 @@ class BasePyTorchClassifier(BasePyTorchModel):
             )
 
     def decode_class_names(self, class_ints: torch.Tensor) -> list[str]:
-        """
-        decode class name, int -> str
-        """
+        """decode class name, int -> str"""
 
         return [self.index_to_class_name[x.item()] for x in class_ints]
 

@@ -280,9 +280,7 @@ def test_trade_serialize_load_back(fee):
 
 @pytest.mark.usefixtures("init_persistence")
 def test_trade_fromjson_backtesting():
-    """
-    trade.from_json should be able to load a trade output via backtesting.
-    """
+    """trade.from_json should be able to load a trade output via backtesting."""
     trade_string = """
         {
              "pair":"XRP/USDT:USDT",

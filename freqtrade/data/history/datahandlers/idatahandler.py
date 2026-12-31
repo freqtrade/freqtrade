@@ -44,9 +44,7 @@ class IDataHandler(ABC):
 
     @classmethod
     def _get_file_extension(cls) -> str:
-        """
-        Get file extension for this particular datahandler
-        """
+        """Get file extension for this particular datahandler"""
         raise NotImplementedError()
 
     @classmethod
@@ -387,10 +385,11 @@ class IDataHandler(ABC):
     @staticmethod
     def rebuild_timeframe_from_filename(timeframe: str) -> str:
         """
-        converts timeframe from disk to file
-        Replaces mo with M (to avoid problems on case-insensitive filesystems)
+        Rebuild timeframe from filename - reverses timeframe_to_file()
+        Replaces Mo with M, e.g. 3Mo -> 3M
+        (Mo is used on disk to avoid problems on case-insensitive filesystems)
         """
-        return re.sub("1mo", "1M", timeframe, flags=re.IGNORECASE)
+        return re.sub(r"^(\d+)mo$", r"\1M", timeframe, flags=re.IGNORECASE)
 
     @staticmethod
     def rebuild_pair_from_filename(pair: str) -> str:
@@ -472,9 +471,7 @@ class IDataHandler(ABC):
         warn_no_data: bool,
         warn_price: bool = False,
     ) -> bool:
-        """
-        Warn on empty dataframe
-        """
+        """Warn on empty dataframe"""
         if pairdf.empty:
             if warn_no_data:
                 logger.warning(

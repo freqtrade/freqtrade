@@ -10,9 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def start_hyperopt_list(args: dict[str, Any]) -> None:
-    """
-    List hyperopt epochs previously evaluated
-    """
+    """List hyperopt epochs previously evaluated"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.data.btanalysis import get_latest_hyperopt_file
     from freqtrade.optimize.hyperopt.hyperopt_output import HyperoptOutput
@@ -57,9 +55,7 @@ def start_hyperopt_list(args: dict[str, Any]) -> None:
 
 
 def start_hyperopt_show(args: dict[str, Any]) -> None:
-    """
-    Show details of a hyperopt epoch previously evaluated
-    """
+    """Show details of a hyperopt epoch previously evaluated"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.data.btanalysis import get_latest_hyperopt_file
     from freqtrade.optimize.hyperopt_tools import HyperoptTools

@@ -2,9 +2,7 @@ from enum import StrEnum
 
 
 class SignalType(StrEnum):
-    """
-    Enum to distinguish between enter and exit signals
-    """
+    """Enum to distinguish between enter and exit signals"""
 
     ENTER_LONG = "enter_long"
     EXIT_LONG = "exit_long"
@@ -13,9 +11,7 @@ class SignalType(StrEnum):
 
 
 class SignalTagType(StrEnum):
-    """
-    Enum for signal columns
-    """
+    """Enum for signal columns"""
 
     ENTER_TAG = "enter_tag"
     EXIT_TAG = "exit_tag"

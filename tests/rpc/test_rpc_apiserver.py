@@ -1,6 +1,4 @@
-"""
-Unit test file for rpc/api_server.py
-"""
+"""Unit test file for rpc/api_server.py"""
 
 import asyncio
 import logging
@@ -21,10 +19,12 @@ from fastapi import FastAPI, WebSocketDisconnect
 from fastapi.exceptions import HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter, ValidationError
 from requests.auth import _basic_auth_str
 from sqlalchemy import select
 
 from freqtrade.__init__ import __version__
+from freqtrade.data.dataprovider import DataProvider
 from freqtrade.enums import CandleType, RunMode, State, TradingMode
 from freqtrade.exceptions import (
     ConfigurationError,
@@ -44,6 +44,7 @@ from freqtrade.rpc.api_server.uvicorn_threaded import UvicornServer
 from freqtrade.rpc.api_server.webserver_bgwork import ApiBG
 from freqtrade.rpc.api_server.ws.channel import WebSocketChannel
 from freqtrade.strategy.hyper import HyperStrategyMixin
+from freqtrade.util import dt_ts
 from freqtrade.util.datetime_helpers import format_date
 from tests.conftest import (
     CURRENT_TEST_STRATEGY,
@@ -352,9 +353,7 @@ def test_api_stop_workflow(botclient):
 
 
 def test_api__init__(default_conf, mocker):
-    """
-    Test __init__() method
-    """
+    """Test __init__() method"""
     default_conf.update(
         {
             "api_server": {
@@ -363,6 +362,7 @@ def test_api__init__(default_conf, mocker):
                 "listen_port": 8080,
                 "username": "TestUser",
                 "password": "testPass",
+                "jwt_secret_key": _JWT_SECRET_KEY,
             }
         }
     )
@@ -424,6 +424,7 @@ def test_api_run(default_conf, mocker, caplog):
                 "listen_port": 8080,
                 "username": "TestUser",
                 "password": "testPass",
+                "jwt_secret_key": _JWT_SECRET_KEY,
             }
         }
     )
@@ -519,6 +520,7 @@ def test_api_cleanup(default_conf, mocker, caplog):
                 "listen_port": 8080,
                 "username": "TestUser",
                 "password": "testPass",
+                "jwt_secret_key": _JWT_SECRET_KEY,
             }
         }
     )
@@ -705,16 +707,24 @@ def test_api_show_config(botclient):
     assert "version" in response
     assert "api_version" in response
     assert "proxy_coin" not in response
+    assert response["short_allowed"] is False
     assert 2.1 <= response["api_version"] < 3.0
 
     # proxy_coin is only set when available
     ftbot.config["proxy_coin"] = "BNFCR"
     ftbot.config["trading_mode"] = "futures"
     ftbot.config["margin_mode"] = "cross"
+    ftbot.strategy.can_short = True
 
     rc = client_get(client, f"{BASE_URI}/show_config")
     response1 = rc.json()
     assert response1["proxy_coin"] == "BNFCR"
+    assert response1["short_allowed"] is True
+
+    # Shorts follow the strategy's can_short
+    ftbot.strategy.can_short = False
+    rc = client_get(client, f"{BASE_URI}/show_config")
+    assert rc.json()["short_allowed"] is False
 
 
 def test_api_daily(botclient, mocker, ticker, fee, markets):
@@ -1297,7 +1307,7 @@ def test_api_logs(botclient):
                 "expectancy": -0.0033695635,
                 "expectancy_ratio": -1.0,
                 "cagr": -0.0024567404889381805,
-                "calmar": -1910.497317469542,
+                "calmar": -365.0,
                 "sharpe": -58.138247358830355,
                 "sortino": -58.138247358830355,
                 "sqn": -1.5215,
@@ -1371,7 +1381,7 @@ def test_api_logs(botclient):
                 "expectancy": -0.0027145635000000003,
                 "expectancy_ratio": -0.48612137582114445,
                 "cagr": -0.0019796559404918757,
-                "calmar": -1857.4671689202785,
+                "calmar": -354.868604348,
                 "sharpe": -36.14602907243071,
                 "sortino": -100.0,
                 "sqn": -0.946,
@@ -1441,7 +1451,7 @@ def test_api_profit(botclient, mocker, ticker, fee, markets, is_short, expected)
         "sharpe": expected["sharpe"],
         "sortino": expected["sortino"],
         "sqn": expected["sqn"],
-        "calmar": expected["calmar"],
+        "calmar": pytest.approx(expected["calmar"]),
         "cagr": expected["cagr"],
         "max_drawdown": ANY,
         "max_drawdown_abs": ANY,
@@ -2749,6 +2759,45 @@ def test_api_pair_history_live_mode(botclient, tmp_path, mocker):
     assert "date" in result["columns"]
     assert gho.call_count == 1
 
+    # Strategy with informative pairs - informative data is downloaded, too.
+    gho.reset_mock()
+    gho.side_effect = lambda pair, timeframe, **kwargs: generate_test_data(
+        timeframe, 200, "2024-01-01 00:00:00+00:00"
+    )
+    load_mock = mocker.patch("freqtrade.data.dataprovider.load_pair_history")
+    close_spy = mocker.spy(DataProvider, "close")
+    rc = client_post(
+        client,
+        f"{BASE_URI}/pair_history",
+        data={
+            "pair": "XRP/BTC",
+            "timeframe": "5m",
+            "timerange": "20240101-",
+            "strategy": "InformativeDecoratorTest",
+            "live_mode": True,
+        },
+    )
+
+    assert_response(rc, 200)
+    result = rc.json()
+    assert result["length"] == 200 - 20
+    assert "rsi_1h" in result["columns"]
+    assert "neo_btc_rsi_1h" in result["columns"]
+    assert "eth_btc_rsi_1h" in result["columns"]
+    # Informative pairs are downloaded from the exchange - not loaded from disk.
+    assert load_mock.call_count == 0
+    # Informative exchanges created for the request are closed.
+    assert close_spy.call_count == 1
+    downloaded = {(c.kwargs["pair"], c.kwargs["timeframe"]) for c in gho.call_args_list}
+    assert ("XRP/BTC", "1h") in downloaded
+    assert ("NEO/BTC", "1h") in downloaded
+    assert ("ETH/BTC", "1h") in downloaded
+    # Startup candles are subtracted from the informative start date.
+    inf_call = next(c for c in gho.call_args_list if c.kwargs["timeframe"] == "1h")
+    assert inf_call.kwargs["since_ms"] == dt_ts(
+        datetime(2024, 1, 1, tzinfo=UTC) - timedelta(hours=20)
+    )
+
 
 def test_api_plot_config(botclient, mocker, tmp_path):
     ftbot, client = botclient
@@ -2809,6 +2858,7 @@ def test_api_strategies(botclient, tmp_path):
             "HyperoptableStrategy",
             "HyperoptableStrategyV2",
             "InformativeDecoratorCacheTest",
+            "InformativeDecoratorExchangeTest",
             "InformativeDecoratorTest",
             "StrategyTestV2",
             "StrategyTestV3",
@@ -3166,7 +3216,7 @@ def test_api_pairlists_evaluate(botclient, tmp_path, mocker):
         ],
         "blacklist": [],
         "stake_currency": "BTC",
-        "exchange": "randomExchange",
+        "exchange": "kraken",
         "trading_mode": "futures",
         "margin_mode": "isolated",
     }
@@ -3174,7 +3224,7 @@ def test_api_pairlists_evaluate(botclient, tmp_path, mocker):
     assert_response(rc)
     assert plm.call_count == 1
     call_config = plm.call_args_list[0][0][1]
-    assert call_config["exchange"]["name"] == "randomExchange"
+    assert call_config["exchange"]["name"] == "kraken"
     assert call_config["trading_mode"] == "futures"
     assert call_config["margin_mode"] == "isolated"
 
@@ -3970,6 +4020,7 @@ def test_api_ws_send_msg(default_conf, mocker, caplog):
                     "username": _TEST_USER,
                     "password": _TEST_PASS,
                     "ws_token": _TEST_WS_TOKEN,
+                    "jwt_secret_key": _JWT_SECRET_KEY,
                 }
             }
         )
@@ -4276,6 +4327,54 @@ def test_api_markets_webserver(botclient):
     assert "binance_spot" in ApiBG.exchanges
 
 
+@pytest.mark.parametrize("exchange", ["../../escaped", "{tmp_path}/escaped", "randomExchange"])
+@pytest.mark.parametrize(
+    "method,endpoint,payload",
+    [
+        ("get", "markets", {}),
+        (
+            "post",
+            "pairlists/evaluate",
+            {
+                "pairlists": [{"method": "StaticPairList"}],
+                "blacklist": [],
+                "stake_currency": "BTC",
+            },
+        ),
+        ("post", "download_data", {"pairs": ["ETH/BTC"], "timeframes": ["5m"], "days": 1}),
+        (
+            "post",
+            "pair_history",
+            {
+                "pair": "ETH/BTC",
+                "timeframe": "5m",
+                "timerange": "20180111-20180112",
+                "strategy": CURRENT_TEST_STRATEGY,
+            },
+        ),
+    ],
+)
+def test_api_invalid_exchange(botclient, tmp_path, method, endpoint, payload, exchange):
+    ftbot, client = botclient
+    user_data = tmp_path / "user_data"
+    datadir = user_data / "data"
+    datadir.mkdir(parents=True)
+    ftbot.config["user_data_dir"] = user_data
+    ftbot.config["runmode"] = RunMode.WEBSERVER
+    exchange = exchange.format(tmp_path=tmp_path)
+
+    if method == "get":
+        rc = client_get(client, f"{BASE_URI}/{endpoint}?exchange={exchange}")
+    else:
+        rc = client_post(client, f"{BASE_URI}/{endpoint}", {**payload, "exchange": exchange})
+    assert_response(rc, 422)
+    assert "Exchange is not supported by ccxt." in rc.text
+
+    # No directory may be created - neither inside nor outside of the data directory
+    assert list(tmp_path.iterdir()) == [user_data]
+    assert list(datadir.iterdir()) == []
+
+
 def test_api_backtest_pair_history(botclient, tmp_path: Path, mocker):
     ftbot, client = botclient
     ftbot.config["user_data_dir"] = tmp_path
@@ -4382,6 +4481,29 @@ def test_api_backtest_pair_history(botclient, tmp_path: Path, mocker):
     )
     assert_response(rc, 422)
     assert "cannot be replayed" in rc.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "name,valid",
+    [
+        ("StrategyTestV3", True),
+        ("SampleStrategy", True),
+        ("strategy_v2", True),
+        # Not a path - only ever matched against class names, so it's harmless.
+        ("../whatever", True),
+        ("xx:cHJpbnQoImhlbGxvIHdvcmxkIik=", False),
+        ("StrategyTestV3:", False),
+        (":cHJpbnQoImhlbGxvIHdvcmxkIik=", False),
+        (":", False),
+    ],
+)
+def test_strategy_name_validator(name, valid):
+    adapter = TypeAdapter(StrategyName)
+    if valid:
+        assert adapter.validate_python(name) == name
+    else:
+        with pytest.raises(ValidationError, match="base64 encoded strategies are not allowed"):
+            adapter.validate_python(name)
 
 
 _STRATEGY_VALIDATOR = get_args(StrategyName)[1]

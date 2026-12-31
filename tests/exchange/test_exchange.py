@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock, PropertyMock, patch
 
 import ccxt
 import pytest
+from ccxt import DECIMAL_PLACES, SIGNIFICANT_DIGITS, TICK_SIZE
 from numpy import nan
 from pandas import DataFrame, to_datetime
 
@@ -167,7 +168,7 @@ async def async_ccxt_exception(
 def test_init(default_conf, mocker, caplog):
     caplog.set_level(logging.INFO)
     get_patched_exchange(mocker, default_conf)
-    assert log_has("Instance is running with dry_run enabled", caplog)
+    assert log_has_re(r'Using Exchange ".*"', caplog)
 
 
 @pytest.mark.parametrize(
@@ -694,6 +695,84 @@ def test_get_min_pair_stake_amount_real_data(mocker, default_conf) -> None:
     # Max
     result = exchange.get_max_pair_stake_amount("ETH/BTC", 12.0)
     assert result == 4000
+
+
+def _patch_min_cost_market(mocker, amount_precision, precision_mode=TICK_SIZE, contract_size=1):
+    pair = "ZEC/USDC:USDC"
+    markets = {
+        pair: {
+            "symbol": pair,
+            "contractSize": contract_size,
+            "precision": {"amount": amount_precision, "price": 0.01},
+            "limits": {
+                "cost": {"min": 10, "max": None},
+                "amount": {"min": None, "max": None},
+            },
+        }
+    }
+    mocker.patch(f"{EXMS}.markets", PropertyMock(return_value=markets))
+    mocker.patch(f"{EXMS}.precisionMode", PropertyMock(return_value=precision_mode))
+    return pair
+
+
+@pytest.mark.parametrize(
+    "precision_mode,amount_precision,price,stoploss,expected",
+    [
+        # 10.5 would be truncated to 0.01 (7.9)
+        (TICK_SIZE, 0.01, 790.0, 0.0, 15.8),
+        (DECIMAL_PLACES, 2, 790.0, 0.0, 15.8),
+        (SIGNIFICANT_DIGITS, 1, 790.0, 0.0, 15.8),
+        # The maximum stoploss reserve (15) isn't sufficient either
+        (TICK_SIZE, 0.01, 790.0, -0.99, 15.8),
+        # 10.5 would be truncated to 4 (9.6)
+        (TICK_SIZE, 1, 2.4, 0.0, 12.0),
+        # Reserve is sufficient - 15 is truncated to 6 (14.4)
+        (TICK_SIZE, 1, 2.4, -0.99, 15.0),
+        # Minimum cost is a multiple of the amount precision
+        (TICK_SIZE, 1, 0.5, 0.0, 10.5),
+        (TICK_SIZE, 0.01, 100.0, 0.0, 10.5),
+        # Small steps
+        (TICK_SIZE, 0.00001, 790.0, 0.0, 10.5),
+        # No precision, no price
+        (TICK_SIZE, None, 790.0, 0.0, 10.5),
+        (TICK_SIZE, 0.01, 0.0, 0.0, 10.5),
+    ],
+)
+def test_get_min_pair_stake_amount_for_entry(
+    mocker, default_conf, precision_mode, amount_precision, price, stoploss, expected
+) -> None:
+    exchange = get_patched_exchange(mocker, default_conf)
+    pair = _patch_min_cost_market(mocker, amount_precision, precision_mode)
+
+    result = exchange.get_min_pair_stake_amount(pair, price, stoploss, for_entry=True)
+    assert pytest.approx(result) == expected
+
+    # Existing positions only need to be above cost + reserve.
+    result = exchange.get_min_pair_stake_amount(pair, price, stoploss)
+    assert pytest.approx(result) == (15 if stoploss else 10.5)
+
+
+@pytest.mark.parametrize("contract_size", [1, 10])
+@pytest.mark.parametrize("leverage", [1.0, 7.0])
+@pytest.mark.parametrize("amount_precision", [0.1, 1, 10])
+def test_get_min_pair_stake_amount_for_entry_order_amount(
+    mocker, default_conf, amount_precision, leverage, contract_size
+) -> None:
+    """Orders using the minimum stake must be above the minimum cost after truncating the amount"""
+    default_conf["trading_mode"] = "futures"
+    default_conf["margin_mode"] = "isolated"
+    exchange = get_patched_exchange(mocker, default_conf)
+    pair = _patch_min_cost_market(mocker, amount_precision, contract_size=contract_size)
+    min_cost = exchange._contracts_to_amount(pair, 10)
+
+    for i in range(1, 200):
+        price = round(i * 0.137 / amount_precision, 8)
+        stake = exchange.get_min_pair_stake_amount(pair, price, 0.0, leverage, for_entry=True)
+        amount = exchange.amount_to_contract_precision(pair, stake / price * leverage)
+        assert amount * price >= min_cost * (1 - 1e-8), price
+        # It's not higher than necessary
+        step = exchange._contracts_to_amount(pair, amount_precision)
+        assert stake * leverage <= max(min_cost * 1.05, min_cost + step * price) * (1 + 1e-8), price
 
 
 def test__load_async_markets(default_conf, mocker, caplog):
@@ -4944,6 +5023,8 @@ def test_cancel_stoploss_order_with_result(default_conf, mocker, exchange_name):
     co = exchange.cancel_stoploss_order_with_result(order_id="_", pair="TKN/BTC", amount=555)
     assert co["amount"] == 555
     assert co == {"id": "_", "fee": {}, "status": "canceled", "amount": 555, "info": {}}
+    # Fake order has no "type" - must not crash fee detection
+    assert exchange.get_order_id_conditional(co) == "_"
 
     with pytest.raises(InvalidOrderException):
         exc = InvalidOrderException("Did not find order")
@@ -7478,16 +7559,18 @@ def test_get_liquidation_price1(mocker, default_conf):
         (False, "futures", "binance", "isolated", 5, 8, 1.0, (0.01, 0.01), 6.454545454545454),
         (False, "futures", "binance", "isolated", 3, 10, 1.0, (0.01, 0.01), 6.723905723905723),
         (False, "futures", "binance", "isolated", 5, 10, 0.6, (0.01, 0.01), 8.063973063973064),
-        # Gate/okx, short
+        # Gate/okx/bitget, short
         (True, "futures", "gate", "isolated", 5, 10, 1.0, (0.01, 0.01), 11.87413417771621),
         (True, "futures", "gate", "isolated", 5, 10, 2.0, (0.01, 0.01), 11.87413417771621),
         (True, "futures", "gate", "isolated", 3, 10, 1.0, (0.01, 0.01), 13.193482419684678),
         (True, "futures", "gate", "isolated", 5, 8, 1.0, (0.01, 0.01), 9.499307342172967),
         (True, "futures", "okx", "isolated", 3, 10, 1.0, (0.01, 0.01), 13.193482419684678),
-        # Gate/okx, long
+        (True, "futures", "bitget", "isolated", 3, 10, 1.0, (0.01, 0.01), 13.193482419684678),
+        # Gate/okx/bitget, long
         (False, "futures", "gate", "isolated", 5.0, 10.0, 1.0, (0.01, 0.01), 8.085708510208207),
         (False, "futures", "gate", "isolated", 3.0, 10.0, 1.0, (0.01, 0.01), 6.738090425173506),
         (False, "futures", "okx", "isolated", 3.0, 10.0, 1.0, (0.01, 0.01), 6.738090425173506),
+        (False, "futures", "bitget", "isolated", 3.0, 10.0, 1.0, (0.01, 0.01), 6.738090425173506),
         # bybit, long
         (False, "futures", "bybit", "isolated", 1.0, 10.0, 1.0, (0.01, 0.01), 0.1),
         (False, "futures", "bybit", "isolated", 3.0, 10.0, 1.0, (0.01, 0.01), 6.7666666),
@@ -7547,7 +7630,7 @@ def test_get_liquidation_price(
     leverage = 5, open_rate = 10, amount = 0.6
         ((1.6 + 0.01) - (1 * 0.6 * 10)) / ((0.6 * 0.01) - (1 * 0.6)) = 7.39057239057239
 
-    Gate/Okx, Short
+    Gate/Okx/Bitget, Short
     leverage = 5, open_rate = 10, amount = 1.0
         (open_rate + (wallet_balance / position)) / (1 + (mm_ratio + taker_fee_rate))
         (10 + (2 / 1.0)) / (1 + (0.01 + 0.0006)) = 11.87413417771621
@@ -7558,7 +7641,7 @@ def test_get_liquidation_price(
     leverage = 5, open_rate = 8, amount = 1.0
         (8 + (1.6 / 1.0)) / (1 + (0.01 + 0.0006)) = 9.499307342172967
 
-    Gate/Okx, Long
+    Gate/Okx/Bitget, Long
     leverage = 5, open_rate = 10, amount = 1.0
         (open_rate - (wallet_balance / position)) / (1 - (mm_ratio + taker_fee_rate))
         (10 - (2 / 1)) / (1 - (0.01 + 0.0006)) = 8.085708510208207
@@ -7592,6 +7675,11 @@ def test_get_liquidation_price(
         is_short=is_short,
         open_trades=[],
     )
+    if trading_mode == "futures":
+        # Tiers are based on notional value
+        exchange.get_maintenance_ratio_and_amt.assert_called_once_with(
+            "ETH/USDT:USDT", amount * open_rate
+        )
     if expected_liq is None:
         assert liq is None
     else:

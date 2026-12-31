@@ -32,9 +32,7 @@ async def ui_version():
 
 @router_ui.get("/{rest_of_path:path}")
 async def index_html(rest_of_path: str):
-    """
-    Emulate path fallback to index.html.
-    """
+    """Emulate path fallback to index.html."""
     if rest_of_path.startswith(("api", ".")):
         raise HTTPException(status_code=404, detail="Not Found")
     uibase = (Path(__file__).parent / "ui/installed/").resolve()

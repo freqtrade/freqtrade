@@ -102,6 +102,28 @@ def test_text_table_bt_results(capsys):
     )
 
 
+def test_text_table_negative_zero(capsys):
+    result = {
+        "key": "ETH/BTC",
+        "trades": 1,
+        "profit_mean_pct": -0.0,
+        "profit_total_abs": 0.0,
+        "profit_total_pct": -0.0,
+        "duration_avg": "0:20:00",
+        "wins": 0,
+        "draws": 0,
+        "losses": 1,
+        "max_drawdown_account": 0.0,
+        "max_drawdown_abs": "0.0",
+    }
+    text_table_bt_results([result], stake_currency="BTC", title="title")
+    text_table_tags("enter_tag", [result], stake_currency="BTC")
+    text_table_strategy([result], stake_currency="BTC", title="title")
+    text = capsys.readouterr().out
+    assert text.count("ETH/BTC") == 3
+    assert "-0.0" not in text
+
+
 def test_generate_backtest_stats(default_conf, testdatadir, tmp_path):
     default_conf.update({"strategy": CURRENT_TEST_STRATEGY})
     StrategyResolver.load_strategy(default_conf)
@@ -774,6 +796,37 @@ def test_generate_periodic_breakdown_stats(testdatadir):
     assert "losses" in monday
     assert "wins" in monday
     assert "profit_abs" in monday
+
+
+def test_generate_periodic_breakdown_stats_week():
+    # One trade per day, from Monday 2026-12-07 to Monday 2026-12-21
+    trades = pd.DataFrame(
+        {
+            "close_date": pd.date_range("2026-12-07 10:00", periods=15, freq="1D", tz="UTC"),
+            "profit_abs": 1.0,
+        }
+    )
+    res = generate_periodic_breakdown_stats(trades, "week")
+    # Weeks run from Monday to Sunday, and are labeled with their Monday
+    assert [(week["date"], week["trades"]) for week in res] == [
+        ("07/12/2026", 7),
+        ("14/12/2026", 7),
+        ("21/12/2026", 1),
+    ]
+    assert res[1]["date_ts"] == dt_ts(dt_utc(2026, 12, 14))
+
+    # Midnight on Monday already belongs to the new week
+    trades = pd.DataFrame(
+        {
+            "close_date": [dt_utc(2026, 12, 13, 23, 59), dt_utc(2026, 12, 14)],
+            "profit_abs": [1.0, 2.0],
+        }
+    )
+    res = generate_periodic_breakdown_stats(trades, "week")
+    assert [(week["date"], week["profit_abs"]) for week in res] == [
+        ("07/12/2026", 1.0),
+        ("14/12/2026", 2.0),
+    ]
 
 
 def test__get_resample_from_period():

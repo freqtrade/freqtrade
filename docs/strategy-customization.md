@@ -594,6 +594,7 @@ When hyperopting, use of the hyperoptable parameter `.value` attribute is not su
         candle_type: CandleType | str | None = None,
         ffill: bool = True,
         cache: bool = True,
+        exchange: str | None = None,
     ) -> Callable[[PopulateIndicators], PopulateIndicators]:
         """
         A decorator for populate_indicators_Nn(self, dataframe, metadata), allowing these functions to
@@ -622,6 +623,7 @@ When hyperopting, use of the hyperoptable parameter `.value` attribute is not su
         * {asset} - full name of the asset, for example 'BTC/USDT'.
         * {column} - name of dataframe column.
         * {timeframe} - timeframe of informative dataframe.
+        * {exchange} - name of the informative exchange (empty when using the trading exchange).
         :param ffill: ffill dataframe after merging informative pair.
         :param candle_type: Candle type to use (spot, futures, funding_rate, ...)
             None or '' (the default) resolves to the trading mode's candle type.
@@ -634,6 +636,9 @@ When hyperopting, use of the hyperoptable parameter `.value` attribute is not su
                     remains unchanged. Entries expire after two effective informative timeframes
                     without an update. Disable for methods that use external state, have side effects,
                     or otherwise need to run for every base pair. Defaults to True.
+        :param exchange: Exchange to load the informative data from, for example 'binance'.
+                    Defaults to the trading exchange. Data from other exchanges is read-only.
+                    When specified, the default column format is prefixed with '{exchange}_'.
         """
     ```
 
@@ -724,6 +729,49 @@ be returned by informative callbacks or column formatters, or exist in the base 
 
 !!! Warning "Duplicate method names"
     Methods tagged with the `@informative()` decorator must always have unique names! Reusing the same name (for example when copy-pasting already defined informative methods) will overwrite previously defined methods and not produce any errors due to limitations of Python programming language. In such cases you will find that indicators created in methods higher up in the strategy file are not available in the dataframe. Carefully review method names and make sure they are unique!
+
+#### Informative data from other exchanges
+
+The `@informative` decorator can load candle data from an exchange other than the one you're trading on.
+
+This exchange is only used to read candle data, and can be specified via the `exchange` parameter in the `@informative` decorator.
+
+``` python
+class AwesomeStrategy(IStrategy):
+
+    # Available as 'coinbase_btc_usd_close_1h' in populate_indicators.
+    @informative('1h', 'BTC/USD', exchange='coinbase', candle_type='spot')
+    def populate_indicators_btc_coinbase_1h(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        return dataframe
+
+    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        # Coinbase premium
+        dataframe['cb_premium'] = dataframe['coinbase_btc_usd_close_1h'] / dataframe['close'] - 1
+        return dataframe
+```
+
+When `exchange` is specified, the default column format is prefixed with the exchange name (`{exchange}_{base}_{quote}_{column}_{timeframe}` or `{exchange}_{column}_{timeframe}`).
+Custom formats can use the `{exchange}` variable.
+
+Informative exchanges use the bot's trading mode by default.
+Settings can be overridden in the configuration, keyed by exchange name - which is optional, and only necessary if the defaults don't work for your setup for whatever reason:
+
+``` json
+"informative_exchanges": {
+    "coinbase": {
+        "trading_mode": "spot",
+        "ccxt_config": {}
+    }
+}
+```
+
+!!! Warning "Pair availability"
+    Pairs must be available on the informative exchange. This is especially relevant when using the current pair (no `asset`) or `{base}` pair formats, as pairs on your trading exchange may not exist (or use a different name) on the informative exchange.
+    Candles of different exchanges may also close at slightly different times - so the latest informative candle may not be available yet at the start of a new candle.
+
+!!! Note "Backtesting"
+    For backtesting, data for the informative exchange must be downloaded separately (e.g. `freqtrade download-data --exchange coinbase --trading-mode spot --pairs BTC/USD --timeframes 1h`).
+    It's loaded from the exchange's directory next to the trading exchange's data directory (e.g. `user_data/data/coinbase`).
 
 ### *merge_informative_pair()*
 

@@ -92,9 +92,7 @@ class PercentChangePairList(IPairList):
         return not self._use_range
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         return f"{self.name} - top {self._pairlistconfig['number_assets']} percent change pairs."
 
     @staticmethod

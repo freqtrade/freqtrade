@@ -301,6 +301,59 @@ Using the wrong exchange will result in the error "OKX Error 50119: API key does
     Freqtrade supports both modes (we recommend to use Buy/Sell mode) - but changing the mode mid-trading is not supported and will lead to exceptions and failures to place trades.
     OKX also only provides MARK candles for the past ~3 months. Backtesting futures prior to that date will therefore lead to slight deviations, as funding-fees cannot be calculated correctly without this data.
 
+### MyOKX (OKX EEA) futures
+
+In the EEA, OKX offers futures only as "X-Perps" - linear futures with a 5 year expiry (e.g. `BTC/USD:USD-310404`), which pay funding like perpetual swaps.
+X-Perps settle in USD, which the account holds in its "USD-M settlement currency" (e.g. USDC).
+
+``` jsonc
+{
+    // ...
+    "trading_mode": "futures",
+    "margin_mode": "isolated",
+    "stake_currency": "USD",
+    // ...
+}
+```
+
+Freqtrade reads the USD-M settlement currency from your account, and uses it as balance currency.
+In dry-run, this defaults to `USDC` - you can change it with `"proxy_coin": "USDG"`.
+
+!!! Note "Dry-run wallet"
+    The simulated wallet is held in the proxy coin, not in `USD`.
+    A numeric `dry_run_wallet` (e.g. `1000`) is assigned to the proxy coin automatically.
+    If you use the dictionary form of `dry_run_wallet`, you'll have to use the proxy coin as key (e.g. `{"USDC": 1000}`) - a `USD` key won't count towards the stake balance, leaving the bot unable to open trades.
+
+Your account will have to be in "Futures mode" (single-currency margin), and you'll have to complete OKX's appropriateness assessment to unlock X-Perps.
+Freqtrade will check the account mode on startup, but won't attempt to change it.
+
+Your API Key will also need the trade - expiry permissions enabled to be able to trade X-Perps.
+
+!!! Tip "Pairlist configuration"
+    X-Perp pair names contain their expiry date, which changes once OKX lists a new contract series.
+    Use regular expressions in the pairlist to always select the currently available contract, instead of hardcoding the full pair name.
+
+    ``` json
+    "pair_whitelist": [
+        "BTC/USD:.*",
+        "ETH/USD:.*"
+    ]
+    ```
+
+    Only X-Perps are considered futures markets on MyOKX - so `BTC/USD:.*` will not match OKX's regular (quarterly) futures.
+
+!!! Warning "X-Perp expiry"
+    X-Perps are cash-settled by OKX at expiry - which closes the position outside of freqtrade.
+    Freqtrade reports the expiry as delisting time once it's less than 14 days away, so the [`DelistFilter`](plugins.md#delistfilter) can remove the pair from the whitelist.
+    Freqtrade will however not exit open trades on its own - your strategy is responsible to exit before expiry, using [`check_delisting()`](strategy-customization.md#check_delistingpair).
+
+    ``` python
+    def custom_exit(self, pair: str, trade: Trade, current_time: datetime, current_rate: float, current_profit: float, **kwargs):
+        if self.dp.runmode.value in ('live', 'dry_run'):
+            if self.dp.check_delisting(pair) is not None:
+                return "expiry"
+    ```
+
 ## Gate.io
 
 !!! Tip "Stoploss on Exchange"

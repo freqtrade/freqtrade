@@ -1,6 +1,4 @@
-"""
-This module contains class to define a RPC communications
-"""
+"""This module contains class to define a RPC communications"""
 
 import logging
 from abc import abstractmethod
@@ -43,7 +41,14 @@ from freqtrade.exchange import Exchange, timeframe_to_minutes, timeframe_to_msec
 from freqtrade.exchange.exchange_utils import price_to_precision
 from freqtrade.ft_types import AnnotationType
 from freqtrade.loggers import bufferHandler
-from freqtrade.persistence import CustomDataWrapper, KeyValueStore, Order, PairLocks, Trade
+from freqtrade.persistence import (
+    CustomDataWrapper,
+    KeyValueStore,
+    Order,
+    PairLocks,
+    Trade,
+    WalletHistory,
+)
 from freqtrade.persistence.models import PairLock, custom_data_rpc_wrapper
 from freqtrade.plugins.pairlist.pairlist_helpers import expand_pairlist
 from freqtrade.rpc.fiat_convert import CryptoToFiatConverter
@@ -113,9 +118,7 @@ class RPCHandler:
 
 
 class RPC:
-    """
-    RPC class can be used to have extra feature, like bot data, and access to DB data
-    """
+    """RPC class can be used to have extra feature, like bot data, and access to DB data"""
 
     # Bind _fiat_converter if needed
     _fiat_converter: CryptoToFiatConverter | None = None
@@ -137,12 +140,17 @@ class RPC:
 
     @staticmethod
     def _rpc_show_config(
-        config, botstate: State | str, strategy_version: str | None = None
+        config,
+        botstate: State | str,
+        strategy_version: str | None = None,
+        can_short: bool | None = None,
     ) -> dict[str, Any]:
         """
         Return a dict of config options.
         Explicitly does NOT return the full config to avoid leakage of sensitive
         information via rpc.
+        :param can_short: The running strategy's can_short. None (no bot, e.g. webserver mode)
+            only checks the trading mode.
         """
         val = {
             "version": __version__,
@@ -150,7 +158,8 @@ class RPC:
             "dry_run": config["dry_run"],
             "trading_mode": config.get("trading_mode", "spot"),
             "margin_mode": config.get("margin_mode", ""),
-            "short_allowed": config.get("trading_mode", "spot") != "spot",
+            "short_allowed": config.get("trading_mode", "spot") != "spot"
+            and can_short is not False,
             "stake_currency": config["stake_currency"],
             "stake_currency_decimals": decimals_per_coin(config["stake_currency"]),
             "stake_amount": str(config["stake_amount"]),
@@ -308,9 +317,7 @@ class RPC:
     def _rpc_status_table(
         self, stake_currency: str, fiat_display_currency: str
     ) -> tuple[list, list, float, float]:
-        """
-        :return: list of trades, list of columns, sum of fiat profit
-        """
+        """:return: list of trades, list of columns, sum of fiat profit"""
         nonspot = self._config.get("trading_mode", TradingMode.SPOT) != TradingMode.SPOT
         if not Trade.get_open_trades():
             raise RPCException("no active trade")
@@ -391,9 +398,7 @@ class RPC:
         fiat_display_currency: str,
         timeunit: str = "days",
     ) -> dict[str, Any]:
-        """
-        :param timeunit: Valid entries are 'days', 'weeks', 'months'
-        """
+        """:param timeunit: Valid entries are 'days', 'weeks', 'months'"""
         start_date = datetime.now(UTC).date()
         if timeunit == "weeks":
             # weekly
@@ -488,9 +493,7 @@ class RPC:
         }
 
     def _rpc_stats(self) -> dict[str, Any]:
-        """
-        Generate generic stats for trades in database
-        """
+        """Generate generic stats for trades in database"""
 
         def trade_win_loss(trade):
             if trade.close_profit > 0:
@@ -595,9 +598,7 @@ class RPC:
         start_date: datetime | None = None,
         direction: str | None = None,
     ) -> dict[str, Any]:
-        """
-        Returns cumulative profit statistics, with optional direction filter (long/short)
-        """
+        """Returns cumulative profit statistics, with optional direction filter (long/short)"""
         start_date = dt_from_ts(0) if start_date is None else start_date
 
         trade_filter = (
@@ -798,7 +799,9 @@ class RPC:
         Returns the historic balance of the bot
         :return: DataFrame with the balance history and the timestamp of the migration
         """
-        results = read_sql("wallet_history", con=Trade.session.bind, parse_dates=["timestamp"])
+        results = read_sql(
+            select(WalletHistory.__table__), con=Trade.session.bind, parse_dates=["timestamp"]
+        )
 
         results = results.rename({"timestamp": "date"}, axis=1)
         results.loc[:, "__date_ts"] = results.loc[:, "date"].dt.as_unit("ms").astype("int64")
@@ -952,7 +955,7 @@ class RPC:
             else 0
         )
 
-        trade_count = len(Trade.get_trades_proxy())
+        trade_count = Trade.get_trade_count()
         starting_capital_ratio = (total_bot / starting_capital) - 1 if starting_capital else 0.0
         starting_cap_fiat_ratio = (value_bot / starting_cap_fiat) - 1 if starting_cap_fiat else 0.0
 
@@ -996,9 +999,7 @@ class RPC:
         return {"status": "Reloading config ..."}
 
     def _rpc_pause(self) -> dict[str, str]:
-        """
-        Handler to pause trading (stop entering new trades), but handle open trades gracefully.
-        """
+        """Pause trading (stop entering new trades), but handle open trades gracefully."""
         if self._freqtrade.state == State.RUNNING:
             self._freqtrade.state = State.PAUSED
 
@@ -1045,9 +1046,10 @@ class RPC:
                 # Cancel order - so it is placed anew with a fresh price.
                 self._freqtrade.handle_cancel_exit(trade, order, oo, CANCEL_REASON["FORCE_EXIT"])
 
-        if trade.nr_of_successful_entries == 0 or trade.has_open_orders:
+        if trade.nr_of_successful_entries == 0 or trade.has_open_orders or not trade.is_open:
             # Nothing filled (trade was deleted while cancelling the entry order),
-            # or order cancellation failed - so we can't exit.
+            # order cancellation failed, or the open exit order filled in the meantime
+            # - so we can't exit.
             return False
         # Get current rate and execute sell
 
@@ -1131,15 +1133,23 @@ class RPC:
                 raise RPCException("Failed to exit trade.")
             return {"result": f"Created exit order for trade {trade_id}."}
 
-    def _force_entry_validations(self, pair: str, order_side: SignalDirection):
+    def _force_entry_side_validations(self, is_short: bool) -> None:
+        """
+        Check that the bot can enter on this side - independent of the pair.
+        :raises RPCException: if it can't
+        """
+        if is_short and self._freqtrade.trading_mode == TradingMode.SPOT:
+            raise RPCException("Can't go short on Spot markets.")
+
+        if is_short and not self._freqtrade.strategy.can_short:
+            raise RPCException("Can't go short: the strategy does not allow shorts (can_short).")
+
+    def _force_entry_validations(self, pair: str):
         if not self._freqtrade.config.get("force_entry_enable", False):
             raise RPCException("Force_entry not enabled.")
 
         if self._freqtrade.state != State.RUNNING:
             raise RPCException("trader is not running")
-
-        if order_side == SignalDirection.SHORT and self._freqtrade.trading_mode == TradingMode.SPOT:
-            raise RPCException("Can't go short on Spot markets.")
 
         if pair not in self._freqtrade.exchange.get_markets(tradable_only=True):
             raise RPCException("Symbol does not exist or market is not active.")
@@ -1165,7 +1175,7 @@ class RPC:
         Handler for forcebuy <asset> <price>
         Buys a pair trade at the given or current price
         """
-        self._force_entry_validations(pair, order_side)
+        self._force_entry_validations(pair)
 
         # check if valid pair
 
@@ -1184,6 +1194,8 @@ class RPC:
                     f"and has open order {','.join(trade.open_orders_ids)}"
                 )
         else:
+            # Only apply side check for new trades.
+            self._force_entry_side_validations(is_short)
             if Trade.get_open_trade_count() >= self._config["max_open_trades"]:
                 raise RPCException("Maximum number of trades is reached.")
 
@@ -1678,12 +1690,10 @@ class RPC:
                 data = exchange.get_historic_ohlcv(
                     pair=pair,
                     timeframe=timeframe,
-                    since_ms=timerange_parsed.startts * 1000
-                    if timerange_parsed.startts
-                    else dt_ts(dt_now() - timedelta(days=30)),
+                    since_ms=timerange_parsed.startts_ms or dt_ts(dt_now() - timedelta(days=30)),
                     is_new_pair=True,  # history is never available - so always treat as new pair
                     candle_type=config.get("candle_type_def", CandleType.SPOT),
-                    until_ms=timerange_parsed.stopts * 1000 if timerange_parsed.stopts else None,
+                    until_ms=timerange_parsed.stopts_ms,
                 )
                 if timerange_parsed.stopts and len(data) > 1:
                     # trim last candle if it is newer than the stop time
@@ -1706,20 +1716,26 @@ class RPC:
 
             annotations = []
             if config.get("strategy"):
-                strategy.dp = DataProvider(config, exchange=exchange, pairlists=None)
-                strategy.ft_bot_start()
-
-                df_analyzed = strategy.analyze_ticker(data, {"pair": pair})
-                prev_len = len(df_analyzed)
-                df_analyzed = trim_dataframe(
-                    df_analyzed, timerange_parsed, startup_candles=startup_candles
+                strategy.dp = DataProvider(
+                    config, exchange=exchange, pairlists=None, download_history=live
                 )
-                if prev_len > 0 and len(df_analyzed) == 0:
-                    raise RPCException(
-                        f"After trimming by startup_candle_count, no data for "
-                        f"{pair}, {timeframe} in {config.get('timerange')} left."
+                try:
+                    strategy.ft_bot_start()
+
+                    df_analyzed = strategy.analyze_ticker(data, {"pair": pair})
+                    prev_len = len(df_analyzed)
+                    df_analyzed = trim_dataframe(
+                        df_analyzed, timerange_parsed, startup_candles=startup_candles
                     )
-                annotations = strategy.ft_plot_annotations(pair=pair, dataframe=df_analyzed)
+                    if prev_len > 0 and len(df_analyzed) == 0:
+                        raise RPCException(
+                            f"After trimming by startup_candle_count, no data for "
+                            f"{pair}, {timeframe} in {config.get('timerange')} left."
+                        )
+                    annotations = strategy.ft_plot_annotations(pair=pair, dataframe=df_analyzed)
+                finally:
+                    # Informative exchanges are created per request - close them.
+                    strategy.dp.close()
 
             else:
                 df_analyzed = data

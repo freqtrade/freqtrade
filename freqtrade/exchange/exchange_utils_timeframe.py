@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import ccxt
 from ccxt import ROUND_DOWN, ROUND_UP
 
+from freqtrade.exceptions import ConfigurationError
 from freqtrade.util.datetime_helpers import dt_from_ts, dt_ts
 
 
@@ -16,16 +17,12 @@ def timeframe_to_seconds(timeframe: str) -> int:
 
 
 def timeframe_to_minutes(timeframe: str) -> int:
-    """
-    Same as timeframe_to_seconds, but returns minutes.
-    """
+    """Same as timeframe_to_seconds, but returns minutes."""
     return ccxt.Exchange.parse_timeframe(timeframe) // 60
 
 
 def timeframe_to_msecs(timeframe: str) -> int:
-    """
-    Same as timeframe_to_seconds, but returns milliseconds.
-    """
+    """Same as timeframe_to_seconds, but returns milliseconds."""
     return ccxt.Exchange.parse_timeframe(timeframe) * 1000
 
 
@@ -49,20 +46,28 @@ def timeframe_to_resample_freq(timeframe: str) -> str:
     Translates the timeframe interval value written in the human readable
     form ('1m', '5m', '1h', '1d', '1w', etc.) to the resample frequency
     used by pandas ('1T', '5T', '1H', '1D', '1W', etc.)
+    :raises ConfigurationError: for multi-period timeframes whose candle start cannot
+        be pinned to a fixed calendar date (e.g. '2w', '15d', '30d', '2y').
+        Pandas anchors such frequencies to the first row of the data, so the
+        resampled candles would depend on where the data starts and could
+        disagree with timeframe_to_prev_date().
     """
-    if timeframe == "1y":
-        return "1YS"
     timeframe_seconds = timeframe_to_seconds(timeframe)
-    timeframe_minutes = timeframe_seconds // 60
-    resample_interval = f"{timeframe_seconds}s"
-    if 10000 < timeframe_minutes < 43200:
-        resample_interval = "1W-MON"
-    elif timeframe_minutes >= 43200 and timeframe_minutes < 525600:
+    if timeframe == "1y":
+        # Yearly candles need special treatment to stick to Jan 1st
+        return "1YS"
+    if timeframe.endswith("M") and 1 <= int(timeframe[:-1]) <= 12:
         # Monthly candles need special treatment to stick to the 1st of the month
-        resample_interval = f"{timeframe}S"
-    elif timeframe_minutes > 43200:
-        resample_interval = timeframe
-    return resample_interval
+        return f"{timeframe[:-1]}MS"
+    if timeframe_seconds == 604800:
+        # Weekly candles (1w, 7d) need special treatment to stick to Monday
+        return "1W-MON"
+    if timeframe_seconds > 604800:
+        raise ConfigurationError(
+            f"Resampling to timeframe {timeframe} is not supported, as its candle "
+            "start cannot be pinned to a fixed calendar date."
+        )
+    return f"{timeframe_seconds}s"
 
 
 def timeframe_to_prev_date(timeframe: str, date: datetime | None = None) -> datetime:

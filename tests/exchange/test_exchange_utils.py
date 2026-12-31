@@ -15,7 +15,7 @@ from ccxt import (
 )
 
 from freqtrade.enums import RunMode
-from freqtrade.exceptions import OperationalException
+from freqtrade.exceptions import ConfigurationError, OperationalException
 from freqtrade.exchange import (
     amount_to_contract_precision,
     amount_to_precision,
@@ -127,6 +127,13 @@ def test_date_minus_candles():
     assert date_minus_candles("1m", 6, date) == date - timedelta(minutes=6)
     assert date_minus_candles("1h", 3, date) == date - timedelta(hours=3, minutes=25)
     assert date_minus_candles("1h", 3) == timeframe_to_prev_date("1h") - timedelta(hours=3)
+    # Monthly/yearly candles have variable lengths - result must align with candle start dates.
+    assert date_minus_candles("1M", 1, date) == dt_utc(2019, 7, 1)
+    assert date_minus_candles("1M", 3, date) == dt_utc(2019, 5, 1)
+    assert date_minus_candles("3M", 1, date) == dt_utc(2019, 4, 1)
+    assert date_minus_candles("6M", 3, date) == dt_utc(2018, 1, 1)
+    assert date_minus_candles("1y", 1, dt_utc(2021, 6, 1)) == dt_utc(2020, 1, 1)
+    assert date_minus_candles("2y", 3, dt_utc(2021, 6, 1)) == dt_utc(2014, 1, 1)
 
 
 def test_timeframe_to_minutes():
@@ -159,13 +166,24 @@ def test_timeframe_to_msecs():
         ("10m", "600s"),
         ("1h", "3600s"),
         ("1d", "86400s"),
+        ("3d", "259200s"),
         ("1w", "1W-MON"),
+        ("7d", "1W-MON"),
         ("1M", "1MS"),
+        ("3M", "3MS"),
         ("1y", "1YS"),
     ],
 )
 def test_timeframe_to_resample_freq(timeframe, expected):
     assert timeframe_to_resample_freq(timeframe) == expected
+
+
+@pytest.mark.parametrize("timeframe", ["2w", "14d", "15d", "30d", "13M", "2y"])
+def test_timeframe_to_resample_freq_unsupported(timeframe):
+    # Multi-period timeframes cannot be pinned to a fixed candle start date,
+    # so they must raise instead of returning a data-anchored frequency.
+    with pytest.raises(ConfigurationError, match="cannot be pinned to a fixed calendar date"):
+        timeframe_to_resample_freq(timeframe)
 
 
 def test_timeframe_to_prev_date():
@@ -274,9 +292,7 @@ def test_amount_to_precision(
     precision,
     expected,
 ):
-    """
-    Test rounds down
-    """
+    """Test rounds down"""
     # digits counting mode
     # DECIMAL_PLACES = 2
     # SIGNIFICANT_DIGITS = 3

@@ -8,6 +8,7 @@ import re
 import threading
 from datetime import timedelta
 from functools import reduce
+from html import escape
 from random import choice, randint
 from string import ascii_uppercase
 from unittest.mock import ANY, AsyncMock, MagicMock
@@ -17,7 +18,8 @@ import time_machine
 from pandas import DataFrame
 from sqlalchemy import select
 from telegram import Chat, Message, ReplyKeyboardMarkup, Update, User
-from telegram.error import BadRequest, NetworkError, TelegramError
+from telegram.constants import ChatAction, KeyboardButtonStyle, ParseMode
+from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 
 from freqtrade import __version__
 from freqtrade.constants import CANCEL_REASON
@@ -28,6 +30,7 @@ from freqtrade.enums import (
     RunMode,
     SignalDirection,
     State,
+    TradingMode,
 )
 from freqtrade.exceptions import OperationalException
 from freqtrade.freqtradebot import FreqtradeBot
@@ -93,9 +96,7 @@ def patch_eventloop_threading(telegrambot):
 
 
 class DummyCls(Telegram):
-    """
-    Dummy class for testing the Telegram @authorized_only decorator
-    """
+    """Dummy class for testing the Telegram @authorized_only decorator"""
 
     def __init__(self, rpc: RPC, config) -> None:
         super().__init__(rpc, config)
@@ -106,16 +107,12 @@ class DummyCls(Telegram):
 
     @authorized_only
     async def dummy_handler(self, *args, **kwargs) -> None:
-        """
-        Fake method that only change the state of the object
-        """
+        """Fake method that only change the state of the object"""
         self.state["called"] = True
 
     @authorized_only
     async def dummy_exception(self, *args, **kwargs) -> None:
-        """
-        Fake method that throw an exception
-        """
+        """Fake method that throw an exception"""
         raise Exception("test")
 
 
@@ -126,6 +123,7 @@ def get_telegram_testobject(mocker, default_conf, mock=True, ftbot=None, mock_fi
             "freqtrade.rpc.telegram.Telegram",
             _init=MagicMock(),
             _send_msg=msg_mock,
+            _send_typing=AsyncMock(),
             _start_thread=MagicMock(),
         )
     if not ftbot:
@@ -148,36 +146,96 @@ def test_telegram__init__(default_conf, mocker) -> None:
     assert telegram._config == default_conf
 
 
-def test_telegram_init(default_conf, mocker, caplog) -> None:
+def test_telegram_init(default_conf, mocker) -> None:
     app_mock = MagicMock()
     mocker.patch("freqtrade.rpc.telegram.Telegram._start_thread", MagicMock())
     mocker.patch("freqtrade.rpc.telegram.Telegram._init_telegram_app", return_value=app_mock)
-    mocker.patch("freqtrade.rpc.telegram.Telegram._startup_telegram", AsyncMock())
+    startup_mock = mocker.patch("freqtrade.rpc.telegram.Telegram._startup_telegram", AsyncMock())
 
     telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
     telegram._init()
     assert app_mock.call_count == 0
+    assert telegram._app == app_mock
+    assert startup_mock.call_count == 1
+    # Handlers are only registered on startup
+    assert app_mock.add_handler.call_count == 0
+
+
+async def test_telegram_setup_commands(default_conf, mocker, caplog) -> None:
+    app_mock = MagicMock()
+    app_mock.bot.set_my_commands = AsyncMock()
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf)
+    telegram._app = app_mock
+
+    await telegram._setup_commands()
 
     # number of handles registered
     assert app_mock.add_handler.call_count > 0
-    # assert start_polling.start_polling.call_count == 1
 
     message_str = (
         "rpc.telegram is listening for following commands: [['status'], ['profit'], "
-        "['balance'], ['start'], ['stop'], "
+        "['profit_long'], ['profit_short'], ['balance'], ['start'], ['stop'], "
+        "['pause', 'stopbuy', 'stopentry'], "
         "['forceexit', 'forcesell', 'fx'], ['forcebuy', 'forcelong'], ['forceshort'], "
         "['reload_trade'], ['trades'], ['delete'], ['cancel_open_order', 'coo'], "
         "['performance'], ['buys', 'entries'], ['exits', 'sells'], ['mix_tags'], "
         "['stats'], ['daily'], ['weekly'], ['monthly'], "
         "['count'], ['locks'], ['delete_locks', 'unlock'], "
         "['reload_conf', 'reload_config'], ['show_conf', 'show_config'], "
-        "['pause', 'stopbuy', 'stopentry'], ['whitelist'], ['blacklist'], "
-        "['bl_delete', 'blacklist_delete'], "
+        "['whitelist'], ['blacklist'], ['bl_delete', 'blacklist_delete'], "
         "['logs'], ['health'], ['help'], ['version'], ['marketdir'], "
-        "['order'], ['list_custom_data'], ['tg_info'], ['profit_long'], ['profit_short']]"
+        "['order'], ['list_custom_data'], ['tg_info']]"
     )
 
     assert log_has(message_str, caplog)
+
+    # Command menu - aliases are not shown, force entry commands are disabled by default
+    assert app_mock.bot.set_my_commands.call_count == 1
+    bot_commands = app_mock.bot.set_my_commands.call_args[0][0]
+    menu = [c.command for c in bot_commands]
+    assert "status" in menu
+    assert "forceexit" in menu
+    assert "fx" not in menu
+    assert "forcesell" not in menu
+    assert "forcelong" not in menu
+    assert "forceshort" not in menu
+    registered = {
+        c for h in app_mock.add_handler.call_args_list for c in getattr(h[0][0], "commands", [])
+    }
+    assert set(menu) <= registered
+    for c in bot_commands:
+        assert re.fullmatch(r"[a-z0-9_]{1,32}", c.command)
+        assert 0 < len(c.description) <= 256
+
+    # Failing to set the command menu is not fatal
+    app_mock.bot.set_my_commands = AsyncMock(side_effect=TelegramError("menu failed"))
+    await telegram._setup_commands()
+    assert log_has("Could not set telegram commands: menu failed", caplog)
+
+
+@pytest.mark.parametrize(
+    "trading_mode,can_short,expected",
+    [
+        ("spot", True, ["forcelong"]),
+        ("futures", True, ["forcelong", "forceshort"]),
+        ("futures", False, ["forcelong"]),
+    ],
+)
+async def test_telegram_setup_commands_force_entry(
+    default_conf, mocker, trading_mode, can_short, expected
+) -> None:
+    default_conf["force_entry_enable"] = True
+    app_mock = MagicMock()
+    app_mock.bot.set_my_commands = AsyncMock()
+    telegram, ftbot, _ = get_telegram_testobject(mocker, default_conf)
+    telegram._app = app_mock
+    ftbot.trading_mode = TradingMode(trading_mode)
+    ftbot.strategy.can_short = can_short
+
+    await telegram._setup_commands()
+
+    menu = [c.command for c in app_mock.bot.set_my_commands.call_args[0][0]]
+    assert [c for c in menu if c.startswith("force") and c != "forceexit"] == expected
 
 
 async def test_telegram_startup(default_conf, mocker, caplog) -> None:
@@ -187,20 +245,24 @@ async def test_telegram_startup(default_conf, mocker, caplog) -> None:
     app_mock.updater.start_polling = AsyncMock()
     app_mock.updater.running = False
     sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
+    setup_mock = mocker.patch("freqtrade.rpc.telegram.Telegram._setup_commands", AsyncMock())
 
     telegram, _, _ = get_telegram_testobject(mocker, default_conf)
     telegram._app = app_mock
     await telegram._startup_telegram()
     assert app_mock.initialize.call_count == 1
     assert app_mock.start.call_count == 1
+    assert setup_mock.call_count == 1
     assert app_mock.updater.start_polling.call_count == 1
     assert sleep_mock.call_count == 1
 
     # Test telegram Retries and Exceptions
+    setup_mock.reset_mock()
     app_mock.start = AsyncMock(side_effect=Exception("Test exception"))
     await telegram._startup_telegram()
     assert app_mock.start.call_count == 3
     assert log_has("Telegram init failed.", caplog)
+    assert setup_mock.call_count == 0
 
 
 async def test_telegram_cleanup(
@@ -240,6 +302,24 @@ async def test_authorized_only(default_conf, mocker, caplog, update) -> None:
     assert log_has("Executing handler: dummy_handler for chat_id: 1235", caplog)
     assert not log_has("Rejected unauthorized message from: 1235", caplog)
     assert not log_has("Exception occurred within Telegram module", caplog)
+
+
+async def test_authorized_only_show_typing(default_conf, mocker, update) -> None:
+    telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
+
+    def assert_msg_count(count):
+        assert msg_mock.call_count == count
+
+    # Quick command - no typing indicator
+    await telegram._help(update=update, context=MagicMock())
+    assert msg_mock.call_count == 1
+    assert telegram._send_typing.call_count == 0
+
+    # Slow command - typing indicator is sent before the handler runs
+    telegram._send_typing.side_effect = lambda: assert_msg_count(1)
+    await telegram._performance(update=update, context=MagicMock())
+    assert msg_mock.call_count == 2
+    assert telegram._send_typing.call_count == 1
 
 
 async def test_authorized_only_unauthorized(default_conf, mocker, caplog) -> None:
@@ -487,7 +567,7 @@ async def test_order_handle(default_conf, update, ticker, fee, mocker) -> None:
 
     msg1 = msg_mock.call_args_list[0][0][0]
 
-    assert "Order List for Trade #*`2`" in msg1
+    assert "Order List for Trade #</b><code>2</code>" in msg1
 
     msg_mock.reset_mock()
     mocker.patch("freqtrade.rpc.telegram.MAX_MESSAGE_LENGTH", 50)
@@ -500,8 +580,8 @@ async def test_order_handle(default_conf, update, ticker, fee, mocker) -> None:
     msg1 = msg_mock.call_args_list[0][0][0]
     msg2 = msg_mock.call_args_list[1][0][0]
 
-    assert "Order List for Trade #*`2`" in msg1
-    assert "*Order List for Trade #*`2` - continued" in msg2
+    assert "Order List for Trade #</b><code>2</code>" in msg1
+    assert "<b>Order List for Trade #</b><code>2</code> - continued" in msg2
 
 
 @pytest.mark.usefixtures("init_persistence")
@@ -596,7 +676,7 @@ async def test_status_handle(default_conf, update, ticker, fee, mocker) -> None:
     assert "Close Profit" not in "".join(lines)
 
     assert msg_mock.call_count == 3
-    assert "ETH/BTC" in msg_mock.call_args_list[0][0][0]
+    assert "<b>Current Pair:</b> <code>ETH/BTC</code>" in msg_mock.call_args_list[0][0][0]
     assert "LTC/BTC" in msg_mock.call_args_list[1][0][0]
 
     msg_mock.reset_mock()
@@ -613,7 +693,7 @@ async def test_status_handle(default_conf, update, ticker, fee, mocker) -> None:
     assert msg_mock.call_count == 2
     assert "LTC/BTC" in msg_mock.call_args_list[0][0][0]
 
-    mocker.patch("freqtrade.rpc.telegram.MAX_MESSAGE_LENGTH", 500)
+    mocker.patch("freqtrade.rpc.telegram.MAX_MESSAGE_LENGTH", 800)
 
     msg_mock.reset_mock()
     context = MagicMock()
@@ -625,7 +705,7 @@ async def test_status_handle(default_conf, update, ticker, fee, mocker) -> None:
     msg1 = msg_mock.call_args_list[0][0][0]
 
     assert "Close Rate" not in msg1
-    assert "Trade ID:* `2`" in msg1
+    assert "Trade ID:</b> <code>2</code>" in msg1
 
 
 async def test_status_table_handle(default_conf, update, ticker, fee, mocker) -> None:
@@ -927,10 +1007,10 @@ async def test_telegram_profit_handle(
     await telegram._profit(update=update, context=context)
     assert msg_mock.call_count == 1
     assert "No closed trade" in msg_mock.call_args_list[-1][0][0]
-    assert "*ROI:* All trades" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>ROI:</b> All trades" in msg_mock.call_args_list[-1][0][0]
     mocker.patch("freqtrade.wallets.Wallets.get_starting_balance", return_value=1000)
     assert (
-        "∙ `0.298 USDT (0.50%) (0.03 \N{GREEK CAPITAL LETTER SIGMA}%)`"
+        "∙ <code>0.298 USDT (0.50%) (0.03 \N{GREEK CAPITAL LETTER SIGMA}%)</code>"
         in msg_mock.call_args_list[-1][0][0]
     )
     msg_mock.reset_mock()
@@ -952,25 +1032,28 @@ async def test_telegram_profit_handle(
     context.args = ["3"]
     await telegram._profit(update=update, context=context)
     assert msg_mock.call_count == 1
-    assert "*ROI:* Closed trades" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>ROI:</b> Closed trades" in msg_mock.call_args_list[-1][0][0]
     assert (
-        "∙ `5.685 USDT (9.45%) (0.57 \N{GREEK CAPITAL LETTER SIGMA}%)`"
+        "∙ <code>5.685 USDT (9.45%) (0.57 \N{GREEK CAPITAL LETTER SIGMA}%)</code>"
         in msg_mock.call_args_list[-1][0][0]
     )
-    assert "∙ `6.253 USD`" in msg_mock.call_args_list[-1][0][0]
-    assert "*ROI:* All trades" in msg_mock.call_args_list[-1][0][0]
+    assert "∙ <code>6.253 USD</code>" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>ROI:</b> All trades" in msg_mock.call_args_list[-1][0][0]
     assert (
-        "∙ `5.685 USDT (9.45%) (0.57 \N{GREEK CAPITAL LETTER SIGMA}%)`"
+        "∙ <code>5.685 USDT (9.45%) (0.57 \N{GREEK CAPITAL LETTER SIGMA}%)</code>"
         in msg_mock.call_args_list[-1][0][0]
     )
-    assert "∙ `6.253 USD`" in msg_mock.call_args_list[-1][0][0]
+    assert "∙ <code>6.253 USD</code>" in msg_mock.call_args_list[-1][0][0]
 
-    assert "*Best Performing:* `ETH/USDT: 5.685 USDT (9.47%)`" in msg_mock.call_args_list[-1][0][0]
-    assert "*Max Drawdown:*" in msg_mock.call_args_list[-1][0][0]
-    assert "*Profit factor:*" in msg_mock.call_args_list[-1][0][0]
-    assert "*Winrate:*" in msg_mock.call_args_list[-1][0][0]
-    assert "*Expectancy (Ratio):*" in msg_mock.call_args_list[-1][0][0]
-    assert "*Trading volume:* `126 USDT`" in msg_mock.call_args_list[-1][0][0]
+    assert (
+        "<b>Best Performing:</b> <code>ETH/USDT: 5.685 USDT (9.47%)</code>"
+        in msg_mock.call_args_list[-1][0][0]
+    )
+    assert "<b>Max Drawdown:</b>" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>Profit factor:</b>" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>Winrate:</b>" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>Expectancy (Ratio):</b>" in msg_mock.call_args_list[-1][0][0]
+    assert "<b>Trading volume:</b> <code>126 USDT</code>" in msg_mock.call_args_list[-1][0][0]
 
 
 @pytest.mark.asyncio
@@ -1021,15 +1104,15 @@ async def test_telegram_profit_long_short_handle(
     Trade.commit()
     await telegram._profit_long(update=update, context=MagicMock())
     msg = msg_mock.call_args_list[0][0][0]
-    assert "*ROI:* Closed long trades" in msg
-    assert "*ROI:* All long trades" in msg
-    assert "*Total Trade Count:*" in msg
-    assert "*Winrate:*" in msg
-    assert "*Expectancy (Ratio):*" in msg
-    assert "*Best Performing:*" in msg
-    assert "*Profit factor:*" in msg
-    assert "*Max Drawdown:*" in msg
-    assert "*Current Drawdown:*" in msg
+    assert "<b>ROI:</b> Closed long trades" in msg
+    assert "<b>ROI:</b> All long trades" in msg
+    assert "<b>Total Trade Count:</b>" in msg
+    assert "<b>Winrate:</b>" in msg
+    assert "<b>Expectancy (Ratio):</b>" in msg
+    assert "<b>Best Performing:</b>" in msg
+    assert "<b>Profit factor:</b>" in msg
+    assert "<b>Max Drawdown:</b>" in msg
+    assert "<b>Current Drawdown:</b>" in msg
     msg_mock.reset_mock()
 
     # Keep only short trades
@@ -1038,15 +1121,15 @@ async def test_telegram_profit_long_short_handle(
     Trade.commit()
     await telegram._profit_short(update=update, context=MagicMock())
     msg = msg_mock.call_args_list[0][0][0]
-    assert "*ROI:* Closed short trades" in msg
-    assert "*ROI:* All short trades" in msg
-    assert "*Total Trade Count:*" in msg
-    assert "*Winrate:*" in msg
-    assert "*Expectancy (Ratio):*" in msg
-    assert "*Best Performing:*" in msg
-    assert "*Profit factor:*" in msg
-    assert "*Max Drawdown:*" in msg
-    assert "*Current Drawdown:*" in msg
+    assert "<b>ROI:</b> Closed short trades" in msg
+    assert "<b>ROI:</b> All short trades" in msg
+    assert "<b>Total Trade Count:</b>" in msg
+    assert "<b>Winrate:</b>" in msg
+    assert "<b>Expectancy (Ratio):</b>" in msg
+    assert "<b>Best Performing:</b>" in msg
+    assert "<b>Profit factor:</b>" in msg
+    assert "<b>Max Drawdown:</b>" in msg
+    assert "<b>Current Drawdown:</b>" in msg
     msg_mock.reset_mock()
 
     # Test parameter passing
@@ -1103,22 +1186,22 @@ async def test_telegram_balance_handle(default_conf, update, mocker, rpc_balance
     result = msg_mock.call_args_list[0][0][0]
     result_full = msg_mock.call_args_list[1][0][0]
     assert msg_mock.call_count == 2
-    assert "*BTC:*" in result
-    assert "*ETH:*" not in result
-    assert "*USDT:*" not in result
-    assert "*EUR:*" not in result
-    assert "*LTC:*" not in result
+    assert "<b>BTC:</b>" in result
+    assert "<b>ETH:</b>" not in result
+    assert "<b>USDT:</b>" not in result
+    assert "<b>EUR:</b>" not in result
+    assert "<b>LTC:</b>" not in result
 
-    assert "*LTC:*" in result_full
-    assert "*XRP:*" not in result
+    assert "<b>LTC:</b>" in result_full
+    assert "<b>XRP:</b>" not in result
     assert "Balance:" in result
     assert "Est. BTC:" in result
     assert "BTC: 11" in result
     assert "BTC: 12" in result_full
-    assert "*3 Other Currencies (< 0.0001 BTC):*" in result
+    assert "<b>3 Other Currencies (&lt; 0.0001 BTC):</b>" in result
     assert "BTC: 0.00000309" in result
-    assert "*Estimated Value*:" in result_full
-    assert "*Estimated Value (Bot managed assets only)*:" in result
+    assert "<b>Estimated Value</b>:" in result_full
+    assert "<b>Estimated Value (Bot managed assets only)</b>:" in result
 
 
 async def test_telegram_balance_handle_futures(
@@ -1198,7 +1281,7 @@ async def test_telegram_balance_handle_futures(
     assert msg_mock.call_count == 1
 
     assert "ETH/USDT:USDT" in result
-    assert "`short: 10" in result
+    assert "<code>short: 10" in result
     assert "ADA/USDT:USDT" in result
 
 
@@ -1213,7 +1296,7 @@ async def test_balance_handle_empty_response(default_conf, update, mocker) -> No
     await telegram._balance(update=update, context=MagicMock())
     result = msg_mock.call_args_list[0][0][0]
     assert msg_mock.call_count == 1
-    assert "Starting capital: `0 BTC" in result
+    assert "Starting capital: <code>0 BTC" in result
 
 
 async def test_balance_handle_empty_response_dry(default_conf, update, mocker) -> None:
@@ -1225,8 +1308,8 @@ async def test_balance_handle_empty_response_dry(default_conf, update, mocker) -
     await telegram._balance(update=update, context=MagicMock())
     result = msg_mock.call_args_list[0][0][0]
     assert msg_mock.call_count == 1
-    assert "*Warning:* Simulated balances in Dry Mode." in result
-    assert "Starting capital: `990 BTC`" in result
+    assert "<b>Warning:</b> Simulated balances in Dry Mode." in result
+    assert "Starting capital: <code>990 BTC</code>" in result
 
 
 async def test_balance_handle_too_large_response(default_conf, update, mocker) -> None:
@@ -1604,6 +1687,9 @@ async def test_force_exit_no_pair(default_conf, update, ticker, fee, mocker) -> 
     # 4 pairs + cancel
     assert reduce(lambda acc, x: acc + len(x), keyboard, 0) == 5
     assert keyboard[-1][0].text == "Cancel"
+    # Only the cancel button is highlighted
+    assert keyboard[-1][0].style == KeyboardButtonStyle.DANGER
+    assert all(row[0].style is None for row in keyboard[:-1])
 
     assert keyboard[1][0].callback_data == "force_exit__2 "
     update = MagicMock()
@@ -1687,6 +1773,10 @@ async def test_force_enter_no_pair(default_conf, update, mocker) -> None:
     keyboard = msg_mock.call_args_list[0][1]["keyboard"]
     # One additional button - cancel
     assert reduce(lambda acc, x: acc + len(x), keyboard, 0) == 5
+    # Only the cancel button is highlighted
+    assert keyboard[-1][0].text == "Cancel"
+    assert keyboard[-1][0].style == KeyboardButtonStyle.DANGER
+    assert all(b.style is None for row in keyboard[:-1] for b in row)
     update = MagicMock()
     update.callback_query = AsyncMock()
     update.callback_query.message.chat_id = 1235
@@ -1703,6 +1793,19 @@ async def test_force_enter_no_pair(default_conf, update, mocker) -> None:
     query = update.callback_query
     assert query.edit_message_text.call_count == 1
     assert query.edit_message_text.call_args_list[-1][1]["text"] == "Force enter canceled."
+
+    # No pairs are offered for a side the bot can't enter
+    msg_mock.reset_mock()
+    await telegram._force_enter(update=update, context=context, order_side=SignalDirection.SHORT)
+    assert msg_mock.call_args_list[0][0][0] == "Can't go short on Spot markets."
+    freqtradebot.trading_mode = TradingMode.FUTURES
+    freqtradebot.strategy.can_short = False
+    msg_mock.reset_mock()
+    await telegram._force_enter(update=update, context=context, order_side=SignalDirection.SHORT)
+    assert msg_mock.call_count == 1
+    assert "strategy does not allow shorts" in msg_mock.call_args_list[0][0][0]
+    assert "keyboard" not in msg_mock.call_args_list[0][1]
+    assert fbuy_mock.call_count == 0
 
 
 async def test_telegram_performance_handle(default_conf_usdt, update, ticker, fee, mocker) -> None:
@@ -1739,7 +1842,7 @@ async def test_telegram_entry_tag_performance_handle(
     await telegram._enter_tag_performance(update=update, context=context)
     assert msg_mock.call_count == 1
     assert "Entry Tag Performance" in msg_mock.call_args_list[0][0][0]
-    assert "`TEST1\t3.987 USDT (1.99%) (1)`" in msg_mock.call_args_list[0][0][0]
+    assert "<code>TEST1\t3.987 USDT (1.99%) (1)</code>" in msg_mock.call_args_list[0][0][0]
 
     context.args = ["XRP/USDT"]
     await telegram._enter_tag_performance(update=update, context=context)
@@ -1772,7 +1875,7 @@ async def test_telegram_exit_reason_performance_handle(
     await telegram._exit_reason_performance(update=update, context=context)
     assert msg_mock.call_count == 1
     assert "Exit Reason Performance" in msg_mock.call_args_list[0][0][0]
-    assert "`roi\t2.842 USDT (9.47%) (1)`" in msg_mock.call_args_list[0][0][0]
+    assert "<code>roi\t2.842 USDT (9.47%) (1)</code>" in msg_mock.call_args_list[0][0][0]
     context.args = ["XRP/USDT"]
 
     await telegram._exit_reason_performance(update=update, context=context)
@@ -1806,7 +1909,7 @@ async def test_telegram_mix_tag_performance_handle(
     await telegram._mix_tag_performance(update=update, context=context)
     assert msg_mock.call_count == 1
     assert "Mix Tag Performance" in msg_mock.call_args_list[0][0][0]
-    assert "`TEST3 roi\t2.842 USDT (9.47%) (1)`" in msg_mock.call_args_list[0][0][0]
+    assert "<code>TEST3 roi\t2.842 USDT (9.47%) (1)</code>" in msg_mock.call_args_list[0][0][0]
 
     context.args = ["XRP/USDT"]
     await telegram._mix_tag_performance(update=update, context=context)
@@ -1894,8 +1997,8 @@ async def test_whitelist_static(default_conf, update, mocker) -> None:
     await telegram._whitelist(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
     assert (
-        "Using whitelist `['StaticPairList']` with 4 pairs\n"
-        "`ETH/BTC, LTC/BTC, XRP/BTC, NEO/BTC`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;StaticPairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH/BTC, LTC/BTC, XRP/BTC, NEO/BTC</code>" in msg_mock.call_args_list[0][0][0]
     )
 
     context = MagicMock()
@@ -1903,8 +2006,8 @@ async def test_whitelist_static(default_conf, update, mocker) -> None:
     msg_mock.reset_mock()
     await telegram._whitelist(update=update, context=context)
     assert (
-        "Using whitelist `['StaticPairList']` with 4 pairs\n"
-        "`ETH/BTC, LTC/BTC, NEO/BTC, XRP/BTC`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;StaticPairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH/BTC, LTC/BTC, NEO/BTC, XRP/BTC</code>" in msg_mock.call_args_list[0][0][0]
     )
 
     context = MagicMock()
@@ -1912,8 +2015,8 @@ async def test_whitelist_static(default_conf, update, mocker) -> None:
     msg_mock.reset_mock()
     await telegram._whitelist(update=update, context=context)
     assert (
-        "Using whitelist `['StaticPairList']` with 4 pairs\n"
-        "`ETH, LTC, XRP, NEO`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;StaticPairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH, LTC, XRP, NEO</code>" in msg_mock.call_args_list[0][0][0]
     )
 
     context = MagicMock()
@@ -1921,8 +2024,8 @@ async def test_whitelist_static(default_conf, update, mocker) -> None:
     msg_mock.reset_mock()
     await telegram._whitelist(update=update, context=context)
     assert (
-        "Using whitelist `['StaticPairList']` with 4 pairs\n"
-        "`ETH, LTC, NEO, XRP`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;StaticPairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH, LTC, NEO, XRP</code>" in msg_mock.call_args_list[0][0][0]
     )
 
 
@@ -1934,8 +2037,8 @@ async def test_whitelist_dynamic(default_conf, update, mocker) -> None:
     await telegram._whitelist(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
     assert (
-        "Using whitelist `['VolumePairList']` with 4 pairs\n"
-        "`ETH/BTC, LTC/BTC, XRP/BTC, NEO/BTC`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;VolumePairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH/BTC, LTC/BTC, XRP/BTC, NEO/BTC</code>" in msg_mock.call_args_list[0][0][0]
     )
 
     context = MagicMock()
@@ -1943,8 +2046,8 @@ async def test_whitelist_dynamic(default_conf, update, mocker) -> None:
     msg_mock.reset_mock()
     await telegram._whitelist(update=update, context=context)
     assert (
-        "Using whitelist `['VolumePairList']` with 4 pairs\n"
-        "`ETH/BTC, LTC/BTC, NEO/BTC, XRP/BTC`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;VolumePairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH/BTC, LTC/BTC, NEO/BTC, XRP/BTC</code>" in msg_mock.call_args_list[0][0][0]
     )
 
     context = MagicMock()
@@ -1952,8 +2055,8 @@ async def test_whitelist_dynamic(default_conf, update, mocker) -> None:
     msg_mock.reset_mock()
     await telegram._whitelist(update=update, context=context)
     assert (
-        "Using whitelist `['VolumePairList']` with 4 pairs\n"
-        "`ETH, LTC, XRP, NEO`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;VolumePairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH, LTC, XRP, NEO</code>" in msg_mock.call_args_list[0][0][0]
     )
 
     context = MagicMock()
@@ -1961,8 +2064,8 @@ async def test_whitelist_dynamic(default_conf, update, mocker) -> None:
     msg_mock.reset_mock()
     await telegram._whitelist(update=update, context=context)
     assert (
-        "Using whitelist `['VolumePairList']` with 4 pairs\n"
-        "`ETH, LTC, NEO, XRP`" in msg_mock.call_args_list[0][0][0]
+        "Using whitelist <code>[&#x27;VolumePairList&#x27;]</code> with 4 pairs\n"
+        "<code>ETH, LTC, NEO, XRP</code>" in msg_mock.call_args_list[0][0][0]
     )
 
 
@@ -1971,7 +2074,10 @@ async def test_blacklist_static(default_conf, update, mocker) -> None:
 
     await telegram._blacklist(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
-    assert "Blacklist contains 2 pairs\n`DOGE/BTC, HOT/BTC`" in msg_mock.call_args_list[0][0][0]
+    assert (
+        "Blacklist contains 2 pairs\n<code>DOGE/BTC, HOT/BTC</code>"
+        in msg_mock.call_args_list[0][0][0]
+    )
 
     msg_mock.reset_mock()
 
@@ -1981,7 +2087,7 @@ async def test_blacklist_static(default_conf, update, mocker) -> None:
     await telegram._blacklist(update=update, context=context)
     assert msg_mock.call_count == 1
     assert (
-        "Blacklist contains 3 pairs\n`DOGE/BTC, HOT/BTC, ETH/BTC`"
+        "Blacklist contains 3 pairs\n<code>DOGE/BTC, HOT/BTC, ETH/BTC</code>"
         in msg_mock.call_args_list[0][0][0]
     )
     assert freqtradebot.pairlists.blacklist == ["DOGE/BTC", "HOT/BTC", "ETH/BTC"]
@@ -1993,7 +2099,7 @@ async def test_blacklist_static(default_conf, update, mocker) -> None:
     assert msg_mock.call_count == 1
 
     assert (
-        "Blacklist contains 4 pairs\n`DOGE/BTC, HOT/BTC, ETH/BTC, XRP/.*`"
+        "Blacklist contains 4 pairs\n<code>DOGE/BTC, HOT/BTC, ETH/BTC, XRP/.*</code>"
         in msg_mock.call_args_list[0][0][0]
     )
     assert freqtradebot.pairlists.blacklist == ["DOGE/BTC", "HOT/BTC", "ETH/BTC", "XRP/.*"]
@@ -2003,7 +2109,8 @@ async def test_blacklist_static(default_conf, update, mocker) -> None:
     await telegram._blacklist_delete(update=update, context=context)
     assert msg_mock.call_count == 1
     assert (
-        "Blacklist contains 3 pairs\n`HOT/BTC, ETH/BTC, XRP/.*`" in msg_mock.call_args_list[0][0][0]
+        "Blacklist contains 3 pairs\n<code>HOT/BTC, ETH/BTC, XRP/.*</code>"
+        in msg_mock.call_args_list[0][0][0]
     )
 
 
@@ -2020,7 +2127,10 @@ async def test_telegram_logs(default_conf, update, mocker) -> None:
     context.args = []
     await telegram._logs(update=update, context=context)
     assert msg_mock.call_count == 1
-    assert "freqtrade\\.rpc\\.telegram" in msg_mock.call_args_list[0][0][0]
+    assert (
+        "freqtrade.rpc.telegram: DEBUG - <code>Executing handler"
+        in msg_mock.call_args_list[0][0][0]
+    )
 
     msg_mock.reset_mock()
     context.args = ["1"]
@@ -2107,7 +2217,10 @@ async def test_telegram_reload_trade_from_exchange(mocker, update, default_conf,
     context.args = [5]
 
     await telegram._reload_trade_from_exchange(update=update, context=context)
-    assert "Status: `Reloaded from orders from exchange`" in msg_mock.call_args_list[0][0][0]
+    assert (
+        "Status: <code>Reloaded from orders from exchange</code>"
+        in msg_mock.call_args_list[0][0][0]
+    )
 
 
 @pytest.mark.parametrize("is_short", [True, False])
@@ -2143,11 +2256,21 @@ async def test_telegram_delete_open_order(mocker, update, default_conf, fee, is_
 
 
 async def test_help_handle(default_conf, update, mocker) -> None:
-    telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
+    default_conf["force_entry_enable"] = True
+    telegram, freqtradebot, msg_mock = get_telegram_testobject(mocker, default_conf)
 
     await telegram._help(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
-    assert "*/help:* `This help message`" in msg_mock.call_args_list[0][0][0]
+    assert "<b>/help:</b> <code>This help message</code>" in msg_mock.call_args_list[0][0][0]
+    assert "/forceshort" not in msg_mock.call_args_list[0][0][0]
+
+    # /forceshort is listed in futures mode, if the strategy can short
+    freqtradebot.trading_mode = TradingMode.FUTURES
+    for can_short in (True, False):
+        msg_mock.reset_mock()
+        freqtradebot.strategy.can_short = can_short
+        await telegram._help(update=update, context=MagicMock())
+        assert ("/forceshort" in msg_mock.call_args_list[0][0][0]) is can_short
 
 
 async def test_version_handle(default_conf, update, mocker) -> None:
@@ -2155,37 +2278,43 @@ async def test_version_handle(default_conf, update, mocker) -> None:
 
     await telegram._version(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
-    assert f"*Version:* `{__version__}`" in msg_mock.call_args_list[0][0][0]
+    assert f"<b>Version:</b> <code>{__version__}</code>" in msg_mock.call_args_list[0][0][0]
 
     msg_mock.reset_mock()
     freqtradebot.strategy.version = lambda: "1.1.1"
 
     await telegram._version(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
-    assert f"*Version:* `{__version__}`" in msg_mock.call_args_list[0][0][0]
-    assert "*Strategy version: * `1.1.1`" in msg_mock.call_args_list[0][0][0]
+    assert f"<b>Version:</b> <code>{__version__}</code>" in msg_mock.call_args_list[0][0][0]
+    assert "<b>Strategy version: </b> <code>1.1.1</code>" in msg_mock.call_args_list[0][0][0]
 
 
 async def test_show_config_handle(default_conf, update, mocker) -> None:
     default_conf["runmode"] = RunMode.DRY_RUN
+    show_config_spy = mocker.spy(RPC, "_rpc_show_config")
 
     telegram, freqtradebot, msg_mock = get_telegram_testobject(mocker, default_conf)
 
     await telegram._show_config(update=update, context=MagicMock())
+    assert show_config_spy.call_args.kwargs["can_short"] is freqtradebot.strategy.can_short
     assert msg_mock.call_count == 1
-    assert "*Mode:* `{}`".format("Dry-run") in msg_mock.call_args_list[0][0][0]
-    assert "*Exchange:* `binance`" in msg_mock.call_args_list[0][0][0]
-    assert f"*Strategy:* `{CURRENT_TEST_STRATEGY}`" in msg_mock.call_args_list[0][0][0]
-    assert "*Stoploss:* `-0.1`" in msg_mock.call_args_list[0][0][0]
+    assert "<b>Mode:</b> <code>{}</code>".format("Dry-run") in msg_mock.call_args_list[0][0][0]
+    assert "<b>Exchange:</b> <code>binance</code>" in msg_mock.call_args_list[0][0][0]
+    assert (
+        f"<b>Strategy:</b> <code>{CURRENT_TEST_STRATEGY}</code>" in msg_mock.call_args_list[0][0][0]
+    )
+    assert "<b>Stoploss:</b> <code>-0.1</code>" in msg_mock.call_args_list[0][0][0]
 
     msg_mock.reset_mock()
     freqtradebot.config["trailing_stop"] = True
     await telegram._show_config(update=update, context=MagicMock())
     assert msg_mock.call_count == 1
-    assert "*Mode:* `{}`".format("Dry-run") in msg_mock.call_args_list[0][0][0]
-    assert "*Exchange:* `binance`" in msg_mock.call_args_list[0][0][0]
-    assert f"*Strategy:* `{CURRENT_TEST_STRATEGY}`" in msg_mock.call_args_list[0][0][0]
-    assert "*Initial Stoploss:* `-0.1`" in msg_mock.call_args_list[0][0][0]
+    assert "<b>Mode:</b> <code>{}</code>".format("Dry-run") in msg_mock.call_args_list[0][0][0]
+    assert "<b>Exchange:</b> <code>binance</code>" in msg_mock.call_args_list[0][0][0]
+    assert (
+        f"<b>Strategy:</b> <code>{CURRENT_TEST_STRATEGY}</code>" in msg_mock.call_args_list[0][0][0]
+    )
+    assert "<b>Initial Stoploss:</b> <code>-0.1</code>" in msg_mock.call_args_list[0][0][0]
 
 
 @pytest.mark.parametrize(
@@ -2195,6 +2324,8 @@ async def test_show_config_handle(default_conf, update, mocker) -> None:
         (RPCMessageType.ENTRY, "Long", "long_signal_01", 1.0),
         (RPCMessageType.ENTRY, "Long", "long_signal_01", 5.0),
         (RPCMessageType.ENTRY, "Short", "short_signal_01", 2.0),
+        # Free-text values must be html-escaped
+        (RPCMessageType.ENTRY, "Long", "long_<signal>_&_01", None),
     ],
 )
 def test_send_msg_enter_notification(
@@ -2243,17 +2374,18 @@ def test_send_msg_enter_notification(
     leverage_text = f" ({leverage:.3g}x)" if leverage and leverage != 1.0 else ""
 
     assert msg_mock.call_args[0][0] == (
-        f"\N{LARGE BLUE CIRCLE} *Binance (dry):* New Trade (#1)\n"
-        f"*Pair:* `ETH/BTC`\n"
-        "*Candle OHLC*: `1.1, 2.2, 1.0, 1.5`\n"
-        f"*Enter Tag:* `{enter_signal}`\n"
-        "*Amount:* `1333.33333333`\n"
-        f"*Direction:* `{enter}"
-        f"{leverage_text}`\n"
-        "*Open Rate:* `0.00001099 BTC`\n"
-        "*Current Rate:* `0.00001099 BTC`\n"
-        "*Total:* `0.01465333 BTC / 180.895 USD`"
+        f"\N{LARGE BLUE CIRCLE} <b>Binance (dry):</b> New Trade (#1)\n"
+        f"<b>Pair:</b> <code>ETH/BTC</code>\n"
+        "<b>Candle OHLC</b>: <code>1.1, 2.2, 1.0, 1.5</code>\n"
+        f"<b>Enter Tag:</b> <code>{escape(enter_signal)}</code>\n"
+        "<b>Amount:</b> <code>1333.33333333</code>\n"
+        f"<b>Direction:</b> <code>{enter}"
+        f"{leverage_text}</code>\n"
+        "<b>Open Rate:</b> <code>0.00001099 BTC</code>\n"
+        "<b>Current Rate:</b> <code>0.00001099 BTC</code>\n"
+        "<b>Total:</b> <code>0.01465333 BTC / 180.895 USD</code>"
     )
+    assert msg_mock.call_args[1]["parse_mode"] == ParseMode.HTML
 
     freqtradebot.config["telegram"]["notification_settings"] = {"entry": "off"}
     caplog.clear()
@@ -2294,7 +2426,7 @@ def test_send_msg_enter_cancel_notification(
         }
     )
     assert (
-        msg_mock.call_args[0][0] == "\N{WARNING SIGN} *Binance (dry):* "
+        msg_mock.call_args[0][0] == "\N{WARNING SIGN} <b>Binance (dry):</b> "
         "Cancelling enter Order for ETH/BTC (#1). "
         "Reason: cancelled due to timeout."
     )
@@ -2312,8 +2444,8 @@ def test_send_msg_protection_notification(default_conf, mocker, time_machine) ->
     msg.update(lock.to_json())
     telegram.send_msg(msg)
     assert (
-        msg_mock.call_args[0][0] == "*Protection* triggered due to randreason. "
-        "`ETH/BTC` will be locked until `2021-09-01 05:10:00`."
+        msg_mock.call_args[0][0] == "<b>Protection</b> triggered due to randreason. "
+        "<code>ETH/BTC</code> will be locked until <code>2021-09-01 05:10:00</code>."
     )
 
     msg_mock.reset_mock()
@@ -2326,8 +2458,8 @@ def test_send_msg_protection_notification(default_conf, mocker, time_machine) ->
     msg.update(lock.to_json())
     telegram.send_msg(msg)
     assert (
-        msg_mock.call_args[0][0] == "*Protection* triggered due to randreason. "
-        "*All pairs* will be locked until `2021-09-01 06:45:00`."
+        msg_mock.call_args[0][0] == "<b>Protection</b> triggered due to randreason. "
+        "<b>All pairs</b> will be locked until <code>2021-09-01 06:45:00</code>."
     )
 
 
@@ -2352,14 +2484,15 @@ def test_send_msg_liquidation_warning_notification(default_conf, mocker) -> None
     }
     telegram.send_msg(msg)
     assert msg_mock.call_args[0][0] == (
-        "\N{WARNING SIGN} *Binance (dry):* `ETH/USDT:USDT` (#1) is approaching its "
+        "\N{WARNING SIGN} <b>Binance (dry):</b> <code>ETH/USDT:USDT</code> (#1) is approaching its "
         "liquidation stop\n"
-        "*Direction:* `Long (5x)`\n"
-        "*Current Rate:* `0.92 USDT`\n"
-        "*Liquidation Stop:* `0.9 USDT`\n"
-        "*Remaining:* `20.00%` of the price move the margin covers\n\n"
+        "<b>Direction:</b> <code>Long (5x)</code>\n"
+        "<b>Current Rate:</b> <code>0.92 USDT</code>\n"
+        "<b>Liquidation Stop:</b> <code>0.9 USDT</code>\n"
+        "<b>Remaining:</b> <code>20.00%</code> of the price move the margin covers\n\n"
         "This is freqtrade's own liquidation, placed ahead of the exchange's liquidation price by "
-        "`liquidation_buffer` - it is not an exchange liquidation. In isolated margin this "
+        "<code>liquidation_buffer</code> - it is not an exchange liquidation. In isolated margin "
+        "this "
         "position's collateral is fixed - adding funds to your account will not move its "
         "liquidation stop. Reduce or close the position, or add margin to it directly on the "
         "exchange - freqtrade picks the changed liquidation price up on the next order fill "
@@ -2370,15 +2503,15 @@ def test_send_msg_liquidation_warning_notification(default_conf, mocker) -> None
     msg.update({"margin_mode": "cross", "positions_at_risk": 2})
     telegram.send_msg(msg)
     assert msg_mock.call_args[0][0] == (
-        "\N{WARNING SIGN} *Binance (dry):* 2 of 2 positions are approaching their "
+        "\N{WARNING SIGN} <b>Binance (dry):</b> 2 of 2 positions are approaching their "
         "liquidation stop\n"
-        "*Closest:* `ETH/USDT:USDT` (#1)\n"
-        "*Direction:* `Long (5x)`\n"
-        "*Current Rate:* `0.92 USDT`\n"
-        "*Liquidation Stop:* `0.9 USDT`\n"
-        "*Remaining:* `20.00%` of the price move the margin covers\n\n"
+        "<b>Closest:</b> <code>ETH/USDT:USDT</code> (#1)\n"
+        "<b>Direction:</b> <code>Long (5x)</code>\n"
+        "<b>Current Rate:</b> <code>0.92 USDT</code>\n"
+        "<b>Liquidation Stop:</b> <code>0.9 USDT</code>\n"
+        "<b>Remaining:</b> <code>20.00%</code> of the price move the margin covers\n\n"
         "This is freqtrade's own liquidation, placed ahead of the exchange's liquidation price by "
-        "`liquidation_buffer` - it is not an exchange liquidation. In cross margin all "
+        "<code>liquidation_buffer</code> - it is not an exchange liquidation. In cross margin all "
         "positions share the same collateral. Adding margin moves the liquidation stop away "
         "from all of them - without it freqtrade will exit each position as it reaches its "
         "own stop."
@@ -2389,7 +2522,8 @@ def test_send_msg_liquidation_warning_notification(default_conf, mocker) -> None
     msg.update({"positions_at_risk": 1})
     telegram.send_msg(msg)
     assert msg_mock.call_args[0][0].startswith(
-        "\N{WARNING SIGN} *Binance (dry):* 1 of 2 positions is approaching its liquidation stop\n"
+        "\N{WARNING SIGN} <b>Binance (dry):</b> 1 of 2 positions is approaching its liquidation "
+        "stop\n"
     )
 
     # Can be turned off
@@ -2436,14 +2570,14 @@ def test_send_msg_entry_fill_notification(
     )
     leverage_text = f" ({leverage:.3g}x)" if leverage != 1.0 else ""
     assert msg_mock.call_args[0][0] == (
-        f"\N{CHECK MARK} *Binance (dry):* New Trade filled (#1)\n"
-        f"*Pair:* `ETH/BTC`\n"
-        f"*Enter Tag:* `{enter_signal}`\n"
-        "*Amount:* `1333.33333333`\n"
-        f"*Direction:* `{entered}"
-        f"{leverage_text}`\n"
-        "*Open Rate:* `0.00001099 BTC`\n"
-        "*Total:* `0.01465333 BTC / 180.895 USD`"
+        f"\N{CHECK MARK} <b>Binance (dry):</b> New Trade filled (#1)\n"
+        f"<b>Pair:</b> <code>ETH/BTC</code>\n"
+        f"<b>Enter Tag:</b> <code>{enter_signal}</code>\n"
+        "<b>Amount:</b> <code>1333.33333333</code>\n"
+        f"<b>Direction:</b> <code>{entered}"
+        f"{leverage_text}</code>\n"
+        "<b>Open Rate:</b> <code>0.00001099 BTC</code>\n"
+        "<b>Total:</b> <code>0.01465333 BTC / 180.895 USD</code>"
     )
 
     msg_mock.reset_mock()
@@ -2469,14 +2603,14 @@ def test_send_msg_entry_fill_notification(
     )
 
     assert msg_mock.call_args[0][0] == (
-        f"\N{CHECK MARK} *Binance (dry):* Position increase filled (#1)\n"
-        f"*Pair:* `ETH/BTC`\n"
-        f"*Enter Tag:* `{enter_signal}`\n"
-        "*Amount:* `1333.33333333`\n"
-        f"*Direction:* `{entered}"
-        f"{leverage_text}`\n"
-        "*Open Rate:* `0.00001099 BTC`\n"
-        "*New Total:* `0.01465333 BTC / 180.895 USD`"
+        f"\N{CHECK MARK} <b>Binance (dry):</b> Position increase filled (#1)\n"
+        f"<b>Pair:</b> <code>ETH/BTC</code>\n"
+        f"<b>Enter Tag:</b> <code>{enter_signal}</code>\n"
+        "<b>Amount:</b> <code>1333.33333333</code>\n"
+        f"<b>Direction:</b> <code>{entered}"
+        f"{leverage_text}</code>\n"
+        "<b>Open Rate:</b> <code>0.00001099 BTC</code>\n"
+        "<b>New Total:</b> <code>0.01465333 BTC / 180.895 USD</code>"
     )
 
 
@@ -2513,16 +2647,16 @@ def test_send_msg_exit_notification(default_conf, mocker) -> None:
             }
         )
         assert msg_mock.call_args[0][0] == (
-            "\N{WARNING SIGN} *Binance (dry):* Exiting KEY/ETH (#1)\n"
-            "*Unrealized Profit:* `-57.41% (loss: -0.05746 ETH / -24.812 USD)`\n"
-            "*Enter Tag:* `buy_signal1`\n"
-            "*Exit Reason:* `stop_loss`\n"
-            "*Direction:* `Long`\n"
-            "*Amount:* `1333.33333333`\n"
-            "*Open Rate:* `0.00075 ETH`\n"
-            "*Current Rate:* `0.0003201 ETH`\n"
-            "*Exit Rate:* `0.0003201 ETH`\n"
-            "*Duration:* `1:00:00 (60.0 min)`"
+            "\N{WARNING SIGN} <b>Binance (dry):</b> Exiting KEY/ETH (#1)\n"
+            "<b>Unrealized Profit:</b> <code>-57.41% (loss: -0.05746 ETH / -24.812 USD)</code>\n"
+            "<b>Enter Tag:</b> <code>buy_signal1</code>\n"
+            "<b>Exit Reason:</b> <code>stop_loss</code>\n"
+            "<b>Direction:</b> <code>Long</code>\n"
+            "<b>Amount:</b> <code>1333.33333333</code>\n"
+            "<b>Open Rate:</b> <code>0.00075 ETH</code>\n"
+            "<b>Current Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Exit Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Duration:</b> <code>1:00:00 (60.0 min)</code>"
         )
 
         msg_mock.reset_mock()
@@ -2555,17 +2689,18 @@ def test_send_msg_exit_notification(default_conf, mocker) -> None:
             }
         )
         assert msg_mock.call_args[0][0] == (
-            "\N{WARNING SIGN} *Binance (dry):* Partially exiting KEY/ETH (#1)\n"
-            "*Unrealized Sub Profit:* `-57.41% (loss: -0.05746 ETH / -24.812 USD)`\n"
-            "*Cumulative Profit:* `-0.15746 ETH / -24.812 USD`\n"
-            "*Enter Tag:* `buy_signal1`\n"
-            "*Exit Reason:* `stop_loss`\n"
-            "*Direction:* `Long`\n"
-            "*Amount:* `1333.33333333`\n"
-            "*Open Rate:* `0.00075 ETH`\n"
-            "*Current Rate:* `0.0003201 ETH`\n"
-            "*Exit Rate:* `0.0003201 ETH`\n"
-            "*Remaining:* `0.01 ETH / -24.812 USD`"
+            "\N{WARNING SIGN} <b>Binance (dry):</b> Partially exiting KEY/ETH (#1)\n"
+            "<b>Unrealized Sub Profit:</b> <code>-57.41% (loss: -0.05746 ETH / -24.812 "
+            "USD)</code>\n"
+            "<b>Cumulative Profit:</b> <code>-0.15746 ETH / -24.812 USD</code>\n"
+            "<b>Enter Tag:</b> <code>buy_signal1</code>\n"
+            "<b>Exit Reason:</b> <code>stop_loss</code>\n"
+            "<b>Direction:</b> <code>Long</code>\n"
+            "<b>Amount:</b> <code>1333.33333333</code>\n"
+            "<b>Open Rate:</b> <code>0.00075 ETH</code>\n"
+            "<b>Current Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Exit Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Remaining:</b> <code>0.01 ETH / -24.812 USD</code>"
         )
 
         msg_mock.reset_mock()
@@ -2595,16 +2730,16 @@ def test_send_msg_exit_notification(default_conf, mocker) -> None:
             }
         )
         assert msg_mock.call_args[0][0] == (
-            "\N{WARNING SIGN} *Binance (dry):* Exiting KEY/ETH (#1)\n"
-            "*Unrealized Profit:* `-57.41% (loss: -0.05746 ETH)`\n"
-            "*Enter Tag:* `buy_signal1`\n"
-            "*Exit Reason:* `stop_loss`\n"
-            "*Direction:* `Long`\n"
-            "*Amount:* `1333.33333333`\n"
-            "*Open Rate:* `0.00075 ETH`\n"
-            "*Current Rate:* `0.0003201 ETH`\n"
-            "*Exit Rate:* `0.0003201 ETH`\n"
-            "*Duration:* `1 day, 2:30:00 (1590.0 min)`"
+            "\N{WARNING SIGN} <b>Binance (dry):</b> Exiting KEY/ETH (#1)\n"
+            "<b>Unrealized Profit:</b> <code>-57.41% (loss: -0.05746 ETH)</code>\n"
+            "<b>Enter Tag:</b> <code>buy_signal1</code>\n"
+            "<b>Exit Reason:</b> <code>stop_loss</code>\n"
+            "<b>Direction:</b> <code>Long</code>\n"
+            "<b>Amount:</b> <code>1333.33333333</code>\n"
+            "<b>Open Rate:</b> <code>0.00075 ETH</code>\n"
+            "<b>Current Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Exit Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Duration:</b> <code>1 day, 2:30:00 (1590.0 min)</code>"
         )
         # Reset singleton function to avoid random breaks
         telegram._rpc._fiat_converter.convert_amount = old_convamount
@@ -2625,7 +2760,7 @@ async def test_send_msg_exit_cancel_notification(default_conf, mocker) -> None:
         }
     )
     assert msg_mock.call_args[0][0] == (
-        "\N{WARNING SIGN} *Binance (dry):* Cancelling exit Order for KEY/ETH (#1)."
+        "\N{WARNING SIGN} <b>Binance (dry):</b> Cancelling exit Order for KEY/ETH (#1)."
         " Reason: Cancelled on exchange."
     )
 
@@ -2642,7 +2777,7 @@ async def test_send_msg_exit_cancel_notification(default_conf, mocker) -> None:
         }
     )
     assert msg_mock.call_args[0][0] == (
-        "\N{WARNING SIGN} *Binance:* Cancelling exit Order for KEY/ETH (#1). Reason: timeout."
+        "\N{WARNING SIGN} <b>Binance:</b> Cancelling exit Order for KEY/ETH (#1). Reason: timeout."
     )
     # Reset singleton function to avoid random breaks
     telegram._rpc._fiat_converter.convert_amount = old_convamount
@@ -2691,18 +2826,20 @@ def test_send_msg_exit_fill_notification(
             }
         )
 
-        leverage_text = f" ({leverage:.3g}x)`\n" if leverage and leverage != 1.0 else "`\n"
+        leverage_text = (
+            f" ({leverage:.3g}x)</code>\n" if leverage and leverage != 1.0 else "</code>\n"
+        )
         assert msg_mock.call_args[0][0] == (
-            "\N{WARNING SIGN} *Binance (dry):* Exited KEY/ETH (#1)\n"
-            "*Profit:* `-57.41% (loss: -0.05746 ETH)`\n"
-            f"*Enter Tag:* `{enter_signal}`\n"
-            "*Exit Reason:* `stop_loss`\n"
-            f"*Direction:* `{direction}"
+            "\N{WARNING SIGN} <b>Binance (dry):</b> Exited KEY/ETH (#1)\n"
+            "<b>Profit:</b> <code>-57.41% (loss: -0.05746 ETH)</code>\n"
+            f"<b>Enter Tag:</b> <code>{enter_signal}</code>\n"
+            "<b>Exit Reason:</b> <code>stop_loss</code>\n"
+            f"<b>Direction:</b> <code>{direction}"
             f"{leverage_text}"
-            "*Amount:* `1333.33333333`\n"
-            "*Open Rate:* `0.00075 ETH`\n"
-            "*Exit Rate:* `0.0003201 ETH`\n"
-            "*Duration:* `1 day, 2:30:00 (1590.0 min)`"
+            "<b>Amount:</b> <code>1333.33333333</code>\n"
+            "<b>Open Rate:</b> <code>0.00075 ETH</code>\n"
+            "<b>Exit Rate:</b> <code>0.0003201 ETH</code>\n"
+            "<b>Duration:</b> <code>1 day, 2:30:00 (1590.0 min)</code>"
         )
 
 
@@ -2710,6 +2847,7 @@ def test_send_msg_status_notification(default_conf, mocker) -> None:
     telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
     telegram.send_msg({"type": RPCMessageType.STATUS, "status": "running"})
     assert msg_mock.call_args[0][0] == "*Status:* `running`"
+    assert msg_mock.call_args[1]["parse_mode"] == ParseMode.MARKDOWN
 
 
 async def test_warning_notification(default_conf, mocker) -> None:
@@ -2721,13 +2859,16 @@ async def test_warning_notification(default_conf, mocker) -> None:
 def test_startup_notification(default_conf, mocker) -> None:
     telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
     telegram.send_msg({"type": RPCMessageType.STARTUP, "status": "*Custom:* `Hello World`"})
+    # Startup messages are composed outside of telegram - and still use markdown
     assert msg_mock.call_args[0][0] == "*Custom:* `Hello World`"
+    assert msg_mock.call_args[1]["parse_mode"] == ParseMode.MARKDOWN
 
 
 def test_send_msg_strategy_msg_notification(default_conf, mocker) -> None:
     telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
     telegram.send_msg({"type": RPCMessageType.STRATEGY_MSG, "msg": "hello world, Test msg"})
     assert msg_mock.call_args[0][0] == "hello world, Test msg"
+    assert msg_mock.call_args[1]["parse_mode"] == ParseMode.MARKDOWN
 
 
 def test_send_msg_unknown_type(default_conf, mocker) -> None:
@@ -2781,15 +2922,15 @@ def test_send_msg_buy_notification_no_fiat(
 
     leverage_text = f" ({leverage:.3g}x)" if leverage and leverage != 1.0 else ""
     assert msg_mock.call_args[0][0] == (
-        f"\N{LARGE BLUE CIRCLE} *Binance:* New Trade (#1)\n"
-        "*Pair:* `ETH/BTC`\n"
-        f"*Enter Tag:* `{enter_signal}`\n"
-        "*Amount:* `1333.33333333`\n"
-        f"*Direction:* `{enter}"
-        f"{leverage_text}`\n"
-        "*Open Rate:* `0.00001099 BTC`\n"
-        "*Current Rate:* `0.00001099 BTC`\n"
-        "*Total:* `0.01465333 BTC`"
+        f"\N{LARGE BLUE CIRCLE} <b>Binance:</b> New Trade (#1)\n"
+        "<b>Pair:</b> <code>ETH/BTC</code>\n"
+        f"<b>Enter Tag:</b> <code>{enter_signal}</code>\n"
+        "<b>Amount:</b> <code>1333.33333333</code>\n"
+        f"<b>Direction:</b> <code>{enter}"
+        f"{leverage_text}</code>\n"
+        "<b>Open Rate:</b> <code>0.00001099 BTC</code>\n"
+        "<b>Current Rate:</b> <code>0.00001099 BTC</code>\n"
+        "<b>Total:</b> <code>0.01465333 BTC</code>"
     )
 
 
@@ -2843,17 +2984,17 @@ def test_send_msg_exit_notification_no_fiat(
 
     leverage_text = f" ({leverage:.3g}x)" if leverage and leverage != 1.0 else ""
     assert msg_mock.call_args[0][0] == (
-        "\N{WARNING SIGN} *Binance (dry):* Exiting KEY/ETH (#1)\n"
-        "*Unrealized Profit:* `-57.41% (loss: -0.05746 ETH)`\n"
-        f"*Enter Tag:* `{enter_signal}`\n"
-        "*Exit Reason:* `stop_loss`\n"
-        f"*Direction:* `{direction}"
-        f"{leverage_text}`\n"
-        "*Amount:* `1333.33333333`\n"
-        "*Open Rate:* `0.00075 ETH`\n"
-        "*Current Rate:* `0.0003201 ETH`\n"
-        "*Exit Rate:* `0.0003201 ETH`\n"
-        "*Duration:* `2:35:03 (155.1 min)`"
+        "\N{WARNING SIGN} <b>Binance (dry):</b> Exiting KEY/ETH (#1)\n"
+        "<b>Unrealized Profit:</b> <code>-57.41% (loss: -0.05746 ETH)</code>\n"
+        f"<b>Enter Tag:</b> <code>{enter_signal}</code>\n"
+        "<b>Exit Reason:</b> <code>stop_loss</code>\n"
+        f"<b>Direction:</b> <code>{direction}"
+        f"{leverage_text}</code>\n"
+        "<b>Amount:</b> <code>1333.33333333</code>\n"
+        "<b>Open Rate:</b> <code>0.00075 ETH</code>\n"
+        "<b>Current Rate:</b> <code>0.0003201 ETH</code>\n"
+        "<b>Exit Rate:</b> <code>0.0003201 ETH</code>\n"
+        "<b>Duration:</b> <code>2:35:03 (155.1 min)</code>"
     )
 
 
@@ -2926,6 +3067,61 @@ async def test__send_msg_network_error(default_conf, mocker, caplog) -> None:
     # Bot should've tried to send it twice
     assert len(bot.method_calls) == 2
     assert log_has("Telegram NetworkError: Oh snap! Trying one more time.", caplog)
+
+
+async def test__send_msg_network_error_twice(default_conf, mocker, caplog) -> None:
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    bot = MagicMock()
+    bot.send_message = AsyncMock(side_effect=NetworkError("Oh snap"))
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot = bot
+
+    await telegram._send_msg("test")
+
+    assert bot.send_message.call_count == 2
+    assert log_has("TelegramError: Oh snap! Giving up on that message.", caplog)
+
+
+@pytest.mark.filterwarnings("ignore::telegram.warnings.PTBDeprecationWarning")
+@pytest.mark.parametrize("ptb_timedelta", ["false", "true"])
+async def test__send_msg_retry_after(
+    default_conf, mocker, caplog, monkeypatch, ptb_timedelta
+) -> None:
+    # ptb_timedelta will switch to timedelta in next PTB versions
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    monkeypatch.setenv("PTB_TIMEDELTA", ptb_timedelta)
+    sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
+    bot = MagicMock()
+    bot.send_message = AsyncMock(side_effect=[RetryAfter(5), RetryAfter(7), None])
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot = bot
+
+    await telegram._send_msg("test")
+
+    assert bot.send_message.call_count == 3
+    assert [c.args[0] for c in sleep_mock.call_args_list] == [5.0, 7.0]
+    assert log_has_re(r"Telegram flood control exceeded, retrying in 5.0 seconds.*", caplog)
+    assert not log_has_re(r".*Giving up.*", caplog)
+
+
+@pytest.mark.filterwarnings("ignore::telegram.warnings.PTBDeprecationWarning")
+async def test__send_msg_retry_after_gives_up(default_conf, mocker, caplog) -> None:
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    sleep_mock = mocker.patch("freqtrade.rpc.telegram.asyncio.sleep", AsyncMock())
+    bot = MagicMock()
+    bot.send_message = AsyncMock(side_effect=RetryAfter(3))
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot = bot
+
+    await telegram._send_msg("test")
+
+    # Initial attempt + 3 retries
+    assert bot.send_message.call_count == 4
+    assert sleep_mock.call_count == 3
+    assert log_has_re(r"TelegramError: Flood control exceeded.*Giving up.*", caplog)
 
 
 @pytest.mark.filterwarnings("ignore:.*ChatPermissions")
@@ -3026,7 +3222,7 @@ async def test_telegram_list_custom_data(default_conf_usdt, update, ticker, fee,
     await telegram._list_custom_data(update=update, context=context)
     assert msg_mock.call_count == 1
     assert msg_mock.call_args_list[0][0][0] == (
-        "Didn't find any custom-data entries for Trade ID: `1`"
+        "Didn't find any custom-data entries for Trade ID: <code>1</code>"
     )
     msg_mock.reset_mock()
 
@@ -3040,7 +3236,8 @@ async def test_telegram_list_custom_data(default_conf_usdt, update, ticker, fee,
     await telegram._list_custom_data(update=update, context=context)
     assert msg_mock.call_count == 1
     assert msg_mock.call_args_list[0][0][0] == (
-        f"Didn't find any custom-data entries for Trade ID: `{trade1.id}` and Key: `missing_key`."
+        f"Didn't find any custom-data entries for Trade ID: <code>{trade1.id}</code> and Key: "
+        "<code>missing_key</code>."
     )
     msg_mock.reset_mock()
 
@@ -3049,10 +3246,12 @@ async def test_telegram_list_custom_data(default_conf_usdt, update, ticker, fee,
     assert msg_mock.call_count == 3
     assert "Found custom-data entries: " in msg_mock.call_args_list[0][0][0]
     assert (
-        "*Key:* `test_int`\n*Type:* `int`\n*Value:* `1`\n*Create Date:*"
+        "<b>Key:</b> <code>test_int</code>\n<b>Type:</b> <code>int</code>\n<b>Value:</b> "
+        "<code>1</code>\n<b>Create Date:</b>"
     ) in msg_mock.call_args_list[1][0][0]
     assert (
-        "*Key:* `test_dict`\n*Type:* `dict`\n*Value:* `{'test': 'dict'}`\n*Create Date:* `"
+        "<b>Key:</b> <code>test_dict</code>\n<b>Type:</b> <code>dict</code>\n<b>Value:</b> "
+        "<code>{&#x27;test&#x27;: &#x27;dict&#x27;}</code>\n<b>Create Date:</b> <code>"
     ) in msg_mock.call_args_list[2][0][0]
 
     msg_mock.reset_mock()
@@ -3150,3 +3349,24 @@ async def test__tg_info(default_conf_usdt, mocker, update):
     content = context.bot.send_message.call_args[1]["text"]
     assert "Freqtrade Bot Info:\n" in content
     assert '"chat_id": "1235"' in content
+
+
+async def test__send_typing(default_conf, mocker, caplog) -> None:
+    caplog.set_level(logging.DEBUG)
+    mocker.patch("freqtrade.rpc.telegram.Telegram._init", MagicMock())
+    default_conf["telegram"]["topic_id"] = "42"
+    telegram, _, _ = get_telegram_testobject(mocker, default_conf, mock=False)
+    telegram._app = MagicMock()
+    telegram._app.bot.send_chat_action = AsyncMock()
+
+    await telegram._send_typing()
+    telegram._app.bot.send_chat_action.assert_called_once_with(
+        chat_id=default_conf["telegram"]["chat_id"],
+        action=ChatAction.TYPING,
+        message_thread_id="42",
+    )
+
+    # Errors are not fatal
+    telegram._app.bot.send_chat_action = AsyncMock(side_effect=TelegramError("nope"))
+    await telegram._send_typing()
+    assert log_has("Could not send chat action: nope", caplog)

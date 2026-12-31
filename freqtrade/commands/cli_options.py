@@ -1,6 +1,4 @@
-"""
-Definition of cli arguments used in arguments.py
-"""
+"""Definition of cli arguments used in arguments.py"""
 
 from argparse import SUPPRESS, ArgumentTypeError
 
@@ -407,6 +405,11 @@ AVAILABLE_CLI_OPTIONS = {
         "--dex-exchanges",
         help="Print only DEX exchanges.",
         action="store_true",
+    ),
+    "list_exchanges_search": Arg(
+        "--search",
+        help="Only show exchanges whose name or class name contains this text (case-insensitive).",
+        metavar="TEXT",
     ),
     "list_exchanges_futures_options": Arg(
         "--ccxt-show-futures-options-exchanges",

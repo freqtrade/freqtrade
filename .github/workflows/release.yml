@@ -1,8 +1,7 @@
 name: Create release
 
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches:
       - stable
 
@@ -12,16 +11,18 @@ jobs:
   release:
     name: "Create GitHub release"
     runs-on: ubuntu-26.04
+    # Cheap pre-filter - the merged PR is verified via the API below.
     if: >
       github.repository == 'freqtrade/freqtrade' &&
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.ref == 'new_release' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      startsWith(github.event.head_commit.message, 'Merge pull request #') &&
+      contains(github.event.head_commit.message, ' from freqtrade/new_release')
+    permissions:
+      pull-requests: read
     environment:
       name: release
 
     steps:
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
@@ -30,8 +31,25 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
+
+      - name: Get release PR body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Find the merged new_release PR this push is the merge commit of.
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '
+            [.[] | select(
+              .merged_at != null
+              and .merge_commit_sha == env.GITHUB_SHA
+              and .base.ref == "stable"
+              and .head.ref == "new_release"
+              and .head.repo.full_name == env.GITHUB_REPOSITORY
+            )] | first // empty | .body // ""' > "$RUNNER_TEMP/pr_body.md"
+          if [[ ! -s "$RUNNER_TEMP/pr_body.md" ]]; then
+            echo "No merged new_release PR with a body found for ${GITHUB_SHA} - aborting."
+            exit 1
+          fi
 
       - name: Create release
         id: release
@@ -39,8 +57,6 @@ jobs:
           # App token - a release created with GITHUB_TOKEN won't trigger
           # the "release: published" run in ci.yml (PyPI publish).
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
           FT_VERSION=$(grep -oP '^__version__ = "\K[^"]+' freqtrade/__init__.py)
           # Set early, so a failure notification still names the version.
@@ -50,11 +66,11 @@ jobs:
             exit 1
           fi
           # PR bodies edited in the web UI use CRLF line endings.
-          printf '%s\n' "$PR_BODY" | tr -d '\r' > "$RUNNER_TEMP/release_body.md"
+          tr -d '\r' < "$RUNNER_TEMP/pr_body.md" > "$RUNNER_TEMP/release_body.md"
 
           gh release create "$FT_VERSION" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$MERGE_SHA" \
+            --target "$GITHUB_SHA" \
             --title "$FT_VERSION" \
             --notes-file "$RUNNER_TEMP/release_body.md"
 
@@ -64,7 +80,7 @@ jobs:
         run: gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/new_release"
 
       - name: Discord notification
-        uses: sarisia/actions-status-discord@eb045afee445dc055c18d3d90bd0f244fd062708 # v1.16.0
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
         if: always()
         with:
           status: ${{ job.status }}

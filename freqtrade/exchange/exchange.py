@@ -1,7 +1,5 @@
 # pragma pylint: disable=W0603
-"""
-Cryptocurrency Exchanges support
-"""
+"""Cryptocurrency Exchanges support"""
 
 import asyncio
 import inspect
@@ -268,9 +266,6 @@ class Exchange(LoggingMixin):
         # Holds all open sell orders for dry_run
         self._dry_run_open_orders: dict[str, Any] = {}
         self._is_demo_trading = exchange_conf.get("demo_trading", False)
-        if self._config["dry_run"]:
-            logger.info("Instance is running with dry_run enabled")
-        logger.info(f"Using CCXT {ccxt.__version__}")
 
         # Don't remove exchange credentials for dry-run or if always_require_api_keys is set
         remove_exchange_credentials(
@@ -290,6 +285,13 @@ class Exchange(LoggingMixin):
         ccxt_config = deep_merge_dicts(exchange_conf.get("ccxt_sync_config", {}), ccxt_config)
 
         self._api = self._init_ccxt(exchange_conf, True, ccxt_config)
+        # Assign these directly - the ccxt objects aren't available during hyperopt.
+        self.precisionMode: int = self._api.precisionMode
+        # precisionMode used for price
+        # Workaround for ccxt limitation to not have precisionMode for price
+        # if it differs for an exchange
+        # Might need to be updated if https://github.com/ccxt/ccxt/issues/20408 is fixed.
+        self.precision_mode_price: int = self._api.precisionMode
 
         ccxt_async_config = self._ccxt_config
         ccxt_async_config = deep_merge_dicts(
@@ -339,9 +341,7 @@ class Exchange(LoggingMixin):
         self.ft_additional_exchange_init()
 
     def __del__(self):
-        """
-        Destructor - clean up async stuff
-        """
+        """Destructor - clean up async stuff"""
         self.close()
 
     def _close_async_ccxt(self, ccxt_object: ccxt_pro.Exchange | None, name: str) -> None:
@@ -413,9 +413,7 @@ class Exchange(LoggingMixin):
     def _init_ccxt(
         self, exchange_config: dict[str, Any], sync: bool, ccxt_kwargs: dict[str, Any]
     ) -> ccxt.Exchange:
-        """
-        Initialize ccxt with given config and return valid ccxt instance.
-        """
+        """Initialize ccxt with given config and return valid ccxt instance."""
         # Find matching class for the given exchange name
         name = exchange_config["name"]
         if sync:
@@ -502,28 +500,11 @@ class Exchange(LoggingMixin):
         """exchange ccxt markets"""
         if not self._markets:
             logger.info("Markets were not loaded. Loading them now..")
-            self.reload_markets(True)
+            self.reload_markets(True, load_leverage_tiers=False)
         return self._markets
 
-    @property
-    def precisionMode(self) -> int:
-        """Exchange ccxt precisionMode"""
-        return self._api.precisionMode
-
-    @property
-    def precision_mode_price(self) -> int:
-        """
-        Exchange ccxt precisionMode used for price
-        Workaround for ccxt limitation to not have precisionMode for price
-        if it differs for an exchange
-        Might need to be updated if https://github.com/ccxt/ccxt/issues/20408 is fixed.
-        """
-        return self._api.precisionMode
-
     def ft_additional_exchange_init(self) -> None:
-        """
-        Wrapper around additional_exchange_init to simplify testing
-        """
+        """Wrapper around additional_exchange_init to simplify testing"""
         self.additional_exchange_init()
 
     def additional_exchange_init(self) -> None:
@@ -633,9 +614,7 @@ class Exchange(LoggingMixin):
         return markets
 
     def get_quote_currencies(self) -> list[str]:
-        """
-        Return a list of supported quote currencies
-        """
+        """Return a list of supported quote currencies"""
         markets = self.markets
         return sorted({x["quote"] for _, x in markets.items()})
 
@@ -650,7 +629,7 @@ class Exchange(LoggingMixin):
     def market_is_future(self, market: dict[str, Any]) -> bool:
         return (
             market.get(self._ft_has["ccxt_futures_name"], False) is True
-            and market.get("type", False) == "swap"
+            and market.get("type", False) == self._ft_has["ccxt_futures_name"]
             and market.get("linear", False) is True
         )
 
@@ -735,9 +714,7 @@ class Exchange(LoggingMixin):
         return contracts_to_amount(num_contracts, contract_size)
 
     def amount_to_contract_precision(self, pair: str, amount: float) -> float:
-        """
-        Helper wrapper around amount_to_contract_precision
-        """
+        """Helper wrapper around amount_to_contract_precision"""
         contract_size = self.get_contract_size(pair)
 
         return amount_to_contract_precision(
@@ -745,9 +722,7 @@ class Exchange(LoggingMixin):
         )
 
     def ws_connection_reset(self):
-        """
-        called at regular intervals to reset the websocket connection
-        """
+        """called at regular intervals to reset the websocket connection"""
         if self._exchange_ws:
             self._exchange_ws.reset_connections()
 
@@ -776,10 +751,7 @@ class Exchange(LoggingMixin):
             raise TemporaryError from e
 
     def reload_markets(self, force: bool = False, *, load_leverage_tiers: bool = True) -> None:
-        """
-        Reload / Initialize markets both sync and async if refresh interval has passed
-
-        """
+        """Reload / Initialize markets both sync and async if refresh interval has passed"""
         # Check whether markets have to be reloaded
         is_initial = self._last_markets_refresh == 0
         if (
@@ -853,9 +825,7 @@ class Exchange(LoggingMixin):
             raise ValueError(f"Could not combine {curr_1} and {curr_2} to get a valid pair.")
 
     def validate_timeframes(self, timeframe: str | None) -> None:
-        """
-        Check if timeframe from config is a supported timeframe on the exchange
-        """
+        """Check if timeframe from config is a supported timeframe on the exchange"""
         if not hasattr(self._api, "timeframes") or self._api.timeframes is None:
             # If timeframes attribute is missing (or is None), the exchange probably
             # has no fetchOHLCV method.
@@ -879,9 +849,7 @@ class Exchange(LoggingMixin):
             raise ConfigurationError("Timeframes < 1m are currently not supported by Freqtrade.")
 
     def validate_ordertypes(self, order_types: dict) -> None:
-        """
-        Checks if order-types configured in strategy/config are supported
-        """
+        """Checks if order-types configured in strategy/config are supported"""
         if any(v == "market" for k, v in order_types.items()) and not self.exchange_has(
             "createMarketOrder"
         ):
@@ -889,9 +857,7 @@ class Exchange(LoggingMixin):
         self.validate_stop_ordertypes(order_types)
 
     def validate_stop_ordertypes(self, order_types: dict) -> None:
-        """
-        Validate stoploss order types
-        """
+        """Validate stoploss order types"""
         if order_types.get("stoploss_on_exchange") and not self._ft_has.get(
             "stoploss_on_exchange", False
         ):
@@ -917,9 +883,7 @@ class Exchange(LoggingMixin):
             raise ConfigurationError(f"Ticker pricing not available for {self.name}.")
 
     def validate_order_time_in_force(self, order_time_in_force: dict) -> None:
-        """
-        Checks if order time in force configured in strategy/config are supported
-        """
+        """Checks if order time in force configured in strategy/config are supported"""
         if any(
             v.upper() not in self._ft_has["order_time_in_force"]
             for k, v in order_time_in_force.items()
@@ -1059,9 +1023,7 @@ class Exchange(LoggingMixin):
             logger.info("Overriding exchange._ft_has with config params, result: %s", self._ft_has)
 
     def get_option(self, param: str, default: Any | None = None) -> Any:
-        """
-        Get parameter value from _ft_has
-        """
+        """Get parameter value from _ft_has"""
         return self._ft_has.get(param, default)
 
     def balance_includes_unrealized_pnl(self) -> bool:
@@ -1120,10 +1082,7 @@ class Exchange(LoggingMixin):
         return self.markets.get(pair, {}).get("precision", {}).get("price", None)
 
     def amount_to_precision(self, pair: str, amount: float) -> float:
-        """
-        Returns the amount to buy or sell to a precision the Exchange accepts
-
-        """
+        """Returns the amount to buy or sell to a precision the Exchange accepts"""
         return amount_to_precision(amount, self.get_precision_amount(pair), self.precisionMode)
 
     def price_to_precision(self, pair: str, price: float, *, rounding_mode: int = ROUND) -> float:
@@ -1151,9 +1110,48 @@ class Exchange(LoggingMixin):
             return 1 / pow(10, precision)
 
     def get_min_pair_stake_amount(
-        self, pair: str, price: float, stoploss: float, leverage: float = 1.0
+        self,
+        pair: str,
+        price: float,
+        stoploss: float,
+        leverage: float = 1.0,
+        *,
+        for_entry: bool = False,
     ) -> float | None:
-        return self._get_stake_amount_limit(pair, price, stoploss, "min", leverage)
+        """
+        Get the minimum stake amount for a pair, including reserves.
+        :param for_entry: The stake will be used to size an entry order. Makes sure the order is
+            still above the minimum cost once its amount is truncated to the amount precision.
+            Not necessary when checking an existing position, as its amount is already truncated.
+        """
+        min_stake = self._get_stake_amount_limit(pair, price, stoploss, "min", leverage)
+        if for_entry and min_stake is not None:
+            min_order_stake = self._get_stake_amount_considering_leverage(
+                self._get_min_order_cost(pair, price), leverage or 1.0
+            )
+            min_stake = max(min_stake, min_order_stake)
+        return min_stake
+
+    def _get_min_order_cost(self, pair: str, price: float) -> float:
+        """
+        Cost of the smallest amount matching the amount precision that reaches the minimum cost.
+        :return: Cost without leverage. 0.0 if the pair has no minimum cost or amount precision.
+        """
+        min_cost = self.markets[pair]["limits"]["cost"]["min"]
+        amount_precision = self.get_precision_amount(pair)
+        if not min_cost or amount_precision is None or not price > 0:
+            return 0.0
+        min_amount = self._contracts_to_amount(pair, min_cost) / price
+        # The tolerance avoids floating point errors moving the amount by one precision step -
+        # both here, and when calculating the order amount from the stake amount.
+        tolerance = 1e-9
+        contracts = price_to_precision(
+            self._amount_to_contracts(pair, min_amount) * (1 - tolerance),
+            amount_precision,
+            self.precisionMode,
+            rounding_mode=ROUND_UP,
+        )
+        return self._contracts_to_amount(pair, contracts) * price * (1 + tolerance)
 
     def get_max_pair_stake_amount(self, pair: str, price: float, leverage: float = 1.0) -> float:
         max_stake_amount = self._get_stake_amount_limit(pair, price, 0.0, "max", leverage)
@@ -1334,9 +1332,7 @@ class Exchange(LoggingMixin):
         worst_rate: float,
         orderbook: OrderBook | None,
     ) -> float:
-        """
-        Get the market order fill price based on orderbook interpolation
-        """
+        """Get the market order fill price based on orderbook interpolation"""
         if self.exchange_has("fetchL2OrderBook"):
             if not orderbook:
                 orderbook = self.fetch_l2_order_book(pair, 20)
@@ -1403,9 +1399,7 @@ class Exchange(LoggingMixin):
     def check_dry_limit_order_filled(
         self, order: CcxtOrder, immediate: bool = False, orderbook: OrderBook | None = None
     ) -> CcxtOrder:
-        """
-        Check dry-run limit order fill and update fee (if it filled).
-        """
+        """Check dry-run limit order fill and update fee (if it filled)."""
         if order["status"] != "closed" and order.get("ft_order_type") == "stoploss":
             # Stoploss branch
             pair = order["symbol"]
@@ -2155,9 +2149,9 @@ class Exchange(LoggingMixin):
             if tickers:
                 return tickers
         try:
-            # Re-map futures to swap
+            # Re-map futures to the ccxt market type (usually swap)
             market_types = {
-                TradingMode.FUTURES: "swap",
+                TradingMode.FUTURES: self._ft_has["ccxt_futures_name"],
             }
             params = {"type": market_types.get(market_type, market_type)} if market_type else {}
             tickers = self._api.fetch_tickers(symbols, params)
@@ -2442,9 +2436,7 @@ class Exchange(LoggingMixin):
     def _get_rate_from_ticker(
         self, side: EntryExit, ticker: Ticker, conf_strategy: dict[str, Any], price_side: BidAsk
     ) -> float | None:
-        """
-        Get rate from ticker.
-        """
+        """Get rate from ticker."""
         ticker_rate = ticker[price_side]
         if ticker["last"] and ticker_rate:
             if side == "entry" and ticker_rate > ticker["last"]:
@@ -2575,7 +2567,7 @@ class Exchange(LoggingMixin):
         :return: correct order id
         """
         if self.get_option("stoploss_query_requires_stop_flag") and (
-            order["type"] in ("stoploss", "stop")
+            order.get("type") in ("stoploss", "stop")
         ):
             return safe_value_fallback(order, "id_stop", "id")
         return order["id"]
@@ -2815,9 +2807,7 @@ class Exchange(LoggingMixin):
     def _try_build_from_websocket(
         self, pair: str, timeframe: str, candle_type: CandleType
     ) -> Coroutine[Any, Any, OHLCVResponse] | None:
-        """
-        Try to build a coroutine to get data from websocket.
-        """
+        """Try to build a coroutine to get data from websocket."""
         if self._can_use_websocket(self._exchange_ws, pair, timeframe, candle_type):
             candle_ts = dt_ts(timeframe_to_prev_date(timeframe))
             prev_candle_ts = dt_ts(date_minus_candles(timeframe, 1))
@@ -2916,9 +2906,7 @@ class Exchange(LoggingMixin):
     def _build_ohlcv_dl_jobs(
         self, pair_list: ListPairsWithTimeframes, since_ms: int | None, cache: bool
     ) -> tuple[list[Coroutine], list[PairWithTimeframe]]:
-        """
-        Build Coroutines to execute as part of refresh_latest_ohlcv
-        """
+        """Build Coroutines to execute as part of refresh_latest_ohlcv"""
         input_coroutines: list[Coroutine[Any, Any, OHLCVResponse]] = []
         cached_pairs = []
         for pair, timeframe, candle_type in set(pair_list):
@@ -3129,9 +3117,9 @@ class Exchange(LoggingMixin):
 
         # Get candles from cache
         candles = {
-            c: self._expiring_candle_cache[(c[1], lookback_period)].get(c, None)
+            c: v
             for c in pairs
-            if c in self._expiring_candle_cache[(c[1], lookback_period)]
+            if (v := self._expiring_candle_cache[(c[1], lookback_period)].get(c)) is not None
         }
         pairs_to_download = [p for p in pairs if p not in candles]
         for timeframe in timeframes:
@@ -3298,9 +3286,7 @@ class Exchange(LoggingMixin):
         limit: int,
         since_ms: int | None = None,
     ) -> list[list]:
-        """
-        Fetch funding rate history - used to selectively override this by subclasses.
-        """
+        """Fetch funding rate history - used to selectively override this by subclasses."""
         # Funding rate
         data = await self._api_async.fetch_funding_rate_history(pair, since=since_ms, limit=limit)
         # Reduce to the columns stored for funding rates (date, funding_rate)
@@ -3314,9 +3300,7 @@ class Exchange(LoggingMixin):
         limit: int,
         since_ms: int | None = None,
     ) -> list[list]:
-        """
-        Fetch open interest history - used to selectively override this by subclasses.
-        """
+        """Fetch open interest history - used to selectively override this by subclasses."""
         data = await self._api_async.fetch_open_interest_history(
             pair, timeframe, since=since_ms, limit=limit
         )
@@ -3401,9 +3385,7 @@ class Exchange(LoggingMixin):
     async def _build_trades_dl_jobs(
         self, pairwt: PairWithTimeframe, data_handler, cache: bool
     ) -> tuple[PairWithTimeframe, DataFrame | None]:
-        """
-        Build coroutines to refresh trades for (they're then called through async.gather)
-        """
+        """Build coroutines to refresh trades for (they're then called through async.gather)"""
         pair, timeframe, candle_type = pairwt
         since_ms = None
         new_ticks: list = []
@@ -3602,9 +3584,7 @@ class Exchange(LoggingMixin):
     async def _async_get_trade_history_id_startup(
         self, pair: str, since: int
     ) -> tuple[list[list], str]:
-        """
-        override for initial trade_history_id call
-        """
+        """override for initial trade_history_id call"""
         return await self._async_fetch_trades(pair, since=since)
 
     async def _async_get_trade_history_id(
@@ -3707,9 +3687,7 @@ class Exchange(LoggingMixin):
         until: int | None = None,
         from_id: str | None = None,
     ) -> tuple[str, list[list]]:
-        """
-        Async wrapper handling downloading trades using either time or id based methods.
-        """
+        """Async wrapper handling downloading trades using either time or id based methods."""
 
         logger.debug(
             f"_async_get_trade_history(), pair: {pair}, "
@@ -4323,9 +4301,7 @@ class Exchange(LoggingMixin):
         wallet_balance: float,
         open_trades: list | None = None,
     ) -> float | None:
-        """
-        Set's the margin mode on the exchange to cross or isolated for a specific pair
-        """
+        """Set's the margin mode on the exchange to cross or isolated for a specific pair"""
         if self.trading_mode == TradingMode.SPOT:
             return None
         elif self.trading_mode != TradingMode.FUTURES:
@@ -4400,7 +4376,7 @@ class Exchange(LoggingMixin):
         taker_fee_rate = market["taker"] or self._api.describe().get("fees", {}).get(
             "trading", {}
         ).get("taker", 0.001)
-        mm_ratio, _ = self.get_maintenance_ratio_and_amt(pair, stake_amount)
+        mm_ratio, _ = self.get_maintenance_ratio_and_amt(pair, amount * open_rate)
 
         if self.trading_mode == TradingMode.FUTURES and self.margin_mode == MarginMode.ISOLATED:
             if market["inverse"]:

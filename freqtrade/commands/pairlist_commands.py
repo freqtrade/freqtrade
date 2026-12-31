@@ -10,9 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def start_test_pairlist(args: dict[str, Any]) -> None:
-    """
-    Test Pairlist configuration
-    """
+    """Test Pairlist configuration"""
     from freqtrade.configuration import setup_utils_configuration
     from freqtrade.persistence import FtNoDBContext
     from freqtrade.plugins.pairlistmanager import PairListManager

@@ -13,9 +13,7 @@ tests_timeframe = "1h"
 
 
 class BTrade(NamedTuple):
-    """
-    Minimalistic Trade result used for functional backtesting
-    """
+    """Minimalistic Trade result used for functional backtesting"""
 
     exit_reason: ExitType
     open_tick: int
@@ -25,9 +23,7 @@ class BTrade(NamedTuple):
 
 
 class BTContainer(NamedTuple):
-    """
-    Minimal BacktestContainer defining Backtest inputs and results.
-    """
+    """Minimal BacktestContainer defining Backtest inputs and results."""
 
     data: list[list[float]]
     stop_loss: float

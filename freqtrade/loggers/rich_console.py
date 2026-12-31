@@ -5,9 +5,7 @@ from rich.console import Console
 
 
 def console_width() -> int | None:
-    """
-    Get the width of the console
-    """
+    """Get the width of the console"""
     if any(module in ["pytest", "ipykernel"] for module in sys.modules):
         return 200
 
@@ -19,8 +17,6 @@ def console_width() -> int | None:
 
 
 def get_rich_console(**kwargs) -> Console:
-    """
-    Get a rich console with default settings
-    """
+    """Get a rich console with default settings"""
     kwargs["width"] = kwargs.get("width", console_width())
     return Console(**kwargs)

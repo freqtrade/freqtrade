@@ -1,6 +1,4 @@
-"""
-This module load custom pairlists
-"""
+"""This module load custom pairlists"""
 
 import logging
 from pathlib import Path
@@ -14,9 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class ProtectionResolver(IResolver):
-    """
-    This class contains all the logic to load custom PairList class
-    """
+    """This class contains all the logic to load custom Protection class"""
 
     object_type = IProtection
     object_type_str = "Protection"

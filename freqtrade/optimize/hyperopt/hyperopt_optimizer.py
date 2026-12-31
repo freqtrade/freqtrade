@@ -131,14 +131,22 @@ class HyperOptimizer:
 
         self.prepare_hyperopt_data()
 
-        # We don't need exchange instance anymore while running hyperopt
-        self.backtesting.exchange.close()
-        self.backtesting.exchange._api = None
-        self.backtesting.exchange._api_async = None
-        self.backtesting.exchange.loop = None  # type: ignore
-        self.backtesting.exchange._loop_lock = None  # type: ignore
-        self.backtesting.exchange._cache_lock = None  # type: ignore
-        # self.backtesting.exchange = None  # type: ignore
+        # Create all informative exchanges at startup, so they're cleaned below.
+        for inf_data, _ in self.backtesting.strategy._ft_informative:
+            if inf_data.exchange:
+                self.backtesting.dataprovider._get_exchange(inf_data.exchange)
+
+        # We don't need exchange instances anymore while running hyperopt.
+        for exchange in (
+            self.backtesting.exchange,
+            *self.backtesting.dataprovider._informative_exchanges.values(),
+        ):
+            exchange.close()
+            exchange._api = None
+            exchange._api_async = None
+            exchange.loop = None  # type: ignore
+            exchange._loop_lock = None  # type: ignore
+            exchange._cache_lock = None  # type: ignore
         self.backtesting.pairlists = None  # type: ignore
 
     def get_strategy_name(self) -> str:
@@ -157,9 +165,7 @@ class HyperOptimizer:
                 self.hyperopt_pickle_magic(modules.__bases__)
 
     def _get_params_details(self, params: dict) -> dict:
-        """
-        Return the params for each space
-        """
+        """Return the params for each space"""
         result: dict = {}
 
         for space in self.spaces:
@@ -199,9 +205,7 @@ class HyperOptimizer:
         return result
 
     def _get_no_optimize_details(self) -> dict[str, Any]:
-        """
-        Get non-optimized parameters
-        """
+        """Get non-optimized parameters"""
         result: dict[str, Any] = {}
         strategy = self.backtesting.strategy
         if not HyperoptTools.has_space(self.config, "roi"):
@@ -220,9 +224,7 @@ class HyperOptimizer:
         return result
 
     def init_spaces(self):
-        """
-        Assign the dimensions in the hyperoptimization space.
-        """
+        """Assign the dimensions in the hyperoptimization space."""
         spaces = ["buy", "sell", "protection", "roi", "stoploss", "trailing", "trades"]
         spaces += [s for s in self.custom_hyperopt.get_available_spaces() if s not in spaces]
 

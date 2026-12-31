@@ -2152,6 +2152,41 @@ def test_range_volatility_filter_lookback_timeframe(
     assert all(p[1] == "1h" for p in refresh_mock.call_args_list[0][0][0])
 
 
+@pytest.mark.parametrize(
+    "pairlistconfig",
+    [
+        {"method": "RangeStabilityFilter", "lookback_days": 2, "min_rate_of_change": 0},
+        {"method": "VolatilityFilter", "lookback_days": 2, "min_volatility": 0},
+    ],
+)
+def test_range_volatility_filter_cache_expires_during_download(
+    mocker, markets, default_conf, tickers, ohlcv_history, pairlistconfig
+):
+    default_conf["pairlists"] = [{"method": "StaticPairList"}, pairlistconfig]
+    mocker.patch.multiple(
+        EXMS,
+        markets=PropertyMock(return_value=markets),
+        exchange_has=MagicMock(return_value=True),
+        get_tickers=tickers,
+    )
+    freqtrade = get_patched_freqtradebot(mocker, default_conf)
+    pairlist_handler = freqtrade.pairlists._pairlist_handlers[1]
+    pairs = ["ETH/BTC", "LTC/BTC", "XRP/BTC"]
+
+    def refresh(needed_pairs, *, lookback_period):
+        # Cached entries expire while the candles for the remaining pairs are downloaded
+        pairlist_handler._pair_cache.clear()
+        return {p: ohlcv_history for p in needed_pairs}
+
+    refresh_mock = mocker.patch.object(
+        freqtrade.exchange, "refresh_ohlcv_with_cache", side_effect=refresh
+    )
+    assert pairlist_handler.filter_pairlist(pairs[:2], {}) == pairs[:2]
+
+    assert pairlist_handler.filter_pairlist(pairs, {}) == pairs
+    assert [p[0] for p in refresh_mock.call_args_list[-1][0][0]] == ["XRP/BTC"]
+
+
 def test_spreadfilter_invalid_data(mocker, default_conf, markets, tickers, caplog):
     default_conf["pairlists"] = [
         {"method": "VolumePairList", "number_assets": 10},
@@ -2338,12 +2373,12 @@ def test_pairlistmanager_no_pairlist(mocker, whitelist_conf):
 
     whitelist_conf["pairlists"] = []
 
-    with pytest.raises(OperationalException, match=r"\[\] should be non-empty"):
+    with pytest.raises(OperationalException, match=r"pairlists: List should have at least 1 item"):
         get_patched_freqtradebot(mocker, whitelist_conf)
 
     del whitelist_conf["pairlists"]
 
-    with pytest.raises(OperationalException, match=r"'pairlists' is a required property"):
+    with pytest.raises(OperationalException, match=r"Missing required setting\(s\): pairlists"):
         get_patched_freqtradebot(mocker, whitelist_conf)
 
 
@@ -2360,6 +2395,26 @@ def test_pairlistmanager_no_pairlist(mocker, whitelist_conf):
         # Happy path: Descending order, all values filled
         (
             [{"method": "StaticPairList"}, {"method": "PerformanceFilter"}],
+            ["ETH/BTC", "TKN/BTC"],
+            [
+                {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
+                {"pair": "ETH/BTC", "profit_ratio": 0.04, "count": 2},
+            ],
+            ["TKN/BTC", "ETH/BTC"],
+        ),
+        # Happy path with a lookback window - mocked data, so results won't change
+        (
+            [{"method": "StaticPairList"}, {"method": "PerformanceFilter", "minutes": 1440}],
+            ["ETH/BTC", "TKN/BTC"],
+            [
+                {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
+                {"pair": "ETH/BTC", "profit_ratio": 0.04, "count": 2},
+            ],
+            ["TKN/BTC", "ETH/BTC"],
+        ),
+        # minutes: None behaves like an unset lookback window
+        (
+            [{"method": "StaticPairList"}, {"method": "PerformanceFilter", "minutes": None}],
             ["ETH/BTC", "TKN/BTC"],
             [
                 {"pair": "TKN/BTC", "profit_ratio": 0.05, "count": 3},
@@ -2421,7 +2476,9 @@ def test_performance_filter(
     tickers,
     markets,
     ohlcv_history_list,
+    time_machine,
 ):
+    time_machine.move_to("2021-09-01 05:00:00 +00:00", tick=False)
     allowlist_conf = whitelist_conf
     allowlist_conf["pairlists"] = pairlists
     allowlist_conf["exchange"]["pair_whitelist"] = pair_allowlist
@@ -2434,13 +2491,17 @@ def test_performance_filter(
         EXMS,
         get_historic_ohlcv=MagicMock(return_value=ohlcv_history_list),
     )
-    mocker.patch.multiple(
-        "freqtrade.persistence.Trade",
-        get_overall_performance=MagicMock(return_value=overall_performance),
+    perf_mock = mocker.patch(
+        "freqtrade.persistence.Trade.get_overall_performance",
+        return_value=overall_performance,
     )
     freqtrade.pairlists.refresh_pairlist()
     allowlist = freqtrade.pairlists.whitelist
     assert allowlist == allowlist_result
+
+    minutes = pairlists[-1].get("minutes")
+    expected_start = dt_now() - timedelta(minutes=minutes) if minutes else None
+    perf_mock.assert_called_once_with(expected_start)
 
 
 @pytest.mark.parametrize(

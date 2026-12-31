@@ -387,7 +387,7 @@ def test_calculate_calmar(testdatadir):
         0.01,
     )
     assert isinstance(calmar, float)
-    assert pytest.approx(calmar) == 559.040508
+    assert pytest.approx(calmar) == 106.804539
 
 
 def test_calculate_calmar_from_balance():
@@ -407,8 +407,8 @@ def test_calculate_calmar_from_balance():
     )
 
     calmar = calculate_calmar_from_balance(balance_history)
-    expected_returns_mean = ((110.0 - 100.0) / 100.0) / 3 * 100
-    expected_calmar = expected_returns_mean / (1 / 3) * np.sqrt(365)
+    # 10% in 3 days is 1216.7% per year, the drawdown from 120 to 80 is 1/3
+    expected_calmar = 36.5
 
     assert isinstance(calmar, float)
     assert pytest.approx(calmar) == expected_calmar
@@ -455,9 +455,7 @@ def test_calculate_sqn(testdatadir):
     ],
 )
 def test_calculate_sqn_cases(profits, starting_balance, expected_sqn, description):
-    """
-    Test SQN calculation with various scenarios:
-    """
+    """Test SQN calculation with various scenarios:"""
     trades = DataFrame({"profit_abs": profits})
     sqn = calculate_sqn(trades, starting_balance=starting_balance)
 

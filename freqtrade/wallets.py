@@ -82,9 +82,7 @@ class Wallets:
             return 0
 
     def get_collateral(self) -> float:
-        """
-        Get total collateral for liquidation price calculation.
-        """
+        """Get total collateral for liquidation price calculation."""
         if self._config.get("margin_mode") == "cross":
             # free includes all balances and, combined with position collateral,
             # is used as "wallet balance".
@@ -457,9 +455,7 @@ class Wallets:
         return stake_amount
 
     def _local_log(self, msg: str, level: Literal["info", "warning", "debug"] = "info") -> None:
-        """
-        Log a message to the local log.
-        """
+        """Log a message to the local log."""
         if not self._is_backtest:
             if level == "warning":
                 logger.warning(msg)
@@ -484,7 +480,10 @@ class Wallets:
             rate = self._exchange.get_conversion_rate(base, self._stake_currency)
             total_quote = None
             leverage = pos.leverage or 1.0
-            if rate:
+            if not pos.position:
+                # Entry not filled yet (dry-run) - like _rpc_balance, count the collateral
+                total_quote = pos.collateral
+            elif rate:
                 # Same formula than in rpc's _rpc_balance
                 total_quote = (
                     rate * pos.position - pos.collateral * (leverage - 1)

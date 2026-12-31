@@ -11,11 +11,11 @@ repos:
         entry: "python build_helpers/extract_config_json_schema.py"
         language: python
         pass_filenames: false
-        additional_dependencies: ["python-rapidjson", "jsonschema"]
+        additional_dependencies: ["pydantic"]
 
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: "v2.4.1"
+    rev: "v2.5.0"
     hooks:
       - id: mypy
         language: python
@@ -24,15 +24,15 @@ repos:
           - types-cachetools==7.0.0.20260713
           - types-filelock==3.2.7
           - types-requests==2.33.0.20261030
-          - types-tabulate==0.10.0.20261006
-          - types-python-dateutil==2.9.0.20261104
+          - types-tabulate==0.10.0.20261217
+          - types-python-dateutil==2.9.0.20261218
           - scipy-stubs==1.18.1.1
-          - SQLAlchemy==2.1.8
+          - SQLAlchemy==2.1.10
         # stages: [push]
 
   - repo: https://github.com/charliermarsh/ruff-pre-commit
     # Ruff version.
-    rev: 'v0.17.5'
+    rev: 'v0.17.8'
     hooks:
       - id: ruff
       - id: ruff-format
@@ -71,6 +71,6 @@ repos:
 
   # Ensure github actions remain safe
   - repo: https://github.com/woodruffw/zizmor-pre-commit
-    rev: v1.32.0
+    rev: v1.33.1
     hooks:
     - id: zizmor

@@ -126,9 +126,7 @@ def test_load_data_startup_candles(mocker, testdatadir) -> None:
 def test_load_data_with_new_pair_1min(
     ohlcv_history, mocker, caplog, default_conf, tmp_path, candle_type
 ) -> None:
-    """
-    Test load_pair_history() with 1 min timeframe
-    """
+    """Test load_pair_history() with 1 min timeframe"""
     exchange = get_patched_exchange(mocker, default_conf)
     mocker.patch.object(exchange, "get_historic_ohlcv", return_value=ohlcv_history)
     file = tmp_path / "MEME_BTC-1m.feather"
@@ -232,8 +230,8 @@ def test_load_cached_data_for_updating(testdatadir) -> None:
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT
     )
     assert not data.empty
-    # Last candle was removed - so 1 candle overlap
-    assert start_ts == test_data[-1][0] - 60 * 1000
+    # Last candle is kept - and downloaded again
+    assert start_ts == test_data[-1][0]
     assert end_ts is None
 
     # timeframe starts earlier than the cached data - prepending
@@ -242,29 +240,29 @@ def test_load_cached_data_for_updating(testdatadir) -> None:
     data, start_ts, end_ts = _load_cached_data_for_updating(
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT, True
     )
-    assert_frame_equal(data, test_data_df.iloc[:-1])
+    assert_frame_equal(data, test_data_df)
     assert start_ts == test_data[0][0] - 1000
     assert end_ts == test_data[0][0]
 
     # timeframe starts in the center of the cached data
-    # should return the cached data w/o the last item
+    # should return the full cached data
     timerange = TimeRange("date", None, test_data[0][0] / 1000 + 1, 0)
     data, start_ts, end_ts = _load_cached_data_for_updating(
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT
     )
 
-    assert_frame_equal(data, test_data_df.iloc[:-1])
-    assert test_data[-2][0] <= start_ts < test_data[-1][0]
+    assert_frame_equal(data, test_data_df)
+    assert start_ts == test_data[-1][0]
     assert end_ts is None
 
     # timeframe starts after the cached data
-    # should return the cached data w/o the last item
+    # should return the full cached data
     timerange = TimeRange("date", None, test_data[-1][0] / 1000 + 100, 0)
     data, start_ts, end_ts = _load_cached_data_for_updating(
         "UNITTEST/BTC", "1m", timerange, data_handler, CandleType.SPOT
     )
-    assert_frame_equal(data, test_data_df.iloc[:-1])
-    assert test_data[-2][0] <= start_ts < test_data[-1][0]
+    assert_frame_equal(data, test_data_df)
+    assert start_ts == test_data[-1][0]
     assert end_ts is None
 
     # no datafile exist
@@ -868,9 +866,7 @@ def test_download_all_pairs_history_parallel(mocker, default_conf_usdt):
 
 
 def test_download_pair_history_with_pair_candles(mocker, default_conf, tmp_path, caplog) -> None:
-    """
-    Test _download_pair_history with pair_candles parameter (parallel method).
-    """
+    """Test _download_pair_history with pair_candles parameter (parallel method)."""
     exchange = get_patched_exchange(mocker, default_conf)
 
     # Create test data for existing cached data

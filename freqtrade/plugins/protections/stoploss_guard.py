@@ -24,18 +24,14 @@ class StoplossGuard(IProtection):
         self._profit_limit = protection_config.get("required_profit", 0.0)
 
     def short_desc(self) -> str:
-        """
-        Short method description - used for startup-messages
-        """
+        """Short method description - used for startup-messages"""
         return (
             f"{self.name} - Frequent Stoploss Guard, {self._trade_limit} stoplosses "
             f"with profit < {self._profit_limit:.2%} within {self.lookback_period_str}."
         )
 
     def _reason(self) -> str:
-        """
-        LockReason to use
-        """
+        """LockReason to use"""
         return (
             f"{self._trade_limit} stoplosses in {self._lookback_period} min, "
             f"locking {self.unlock_reason_time_element}."
@@ -44,9 +40,7 @@ class StoplossGuard(IProtection):
     def _stoploss_guard(
         self, date_now: datetime, pair: str | None, side: LongShort
     ) -> ProtectionReturn | None:
-        """
-        Evaluate recent trades
-        """
+        """Evaluate recent trades"""
         look_back_until = date_now - timedelta(minutes=self._lookback_period)
 
         trades1 = Trade.get_trades_proxy(pair=pair, is_open=False, close_date=look_back_until)

@@ -47,6 +47,9 @@ def test_fmt_coin2():
 
 
 def test_round_value():
+    assert round_value(-0.001, 2) == "0"
+    assert round_value(-0.001, 2, True) == "0.00"
+    assert round_value(-0.006, 2) == "-0.01"
     assert round_value(222.222222, 3) == "222.222"
     assert round_value(222.2, 3) == "222.2"
     assert round_value(222.00, 3) == "222"
@@ -76,6 +79,8 @@ def test_format_duration():
 
 
 def test_format_pct():
+    assert format_pct(-0.00001) == "0.00%"
+    assert format_pct(-0.00006) == "-0.01%"
     assert format_pct(0.1234) == "12.34%"
     assert format_pct(0.1) == "10.00%"
     assert format_pct(0.0) == "0.00%"

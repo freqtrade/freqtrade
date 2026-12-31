@@ -274,9 +274,7 @@ class TestCCXTExchange:
         assert exch.klines(pair_tf).iloc[-1]["date"] >= timeframe_to_prev_date(timeframe, now)
 
     def test_ccxt_fetch_ohlcv_startdate(self, exchange: EXCHANGE_FIXTURE_TYPE):
-        """
-        Test that pair data starts at the provided startdate
-        """
+        """Test that pair data starts at the provided startdate"""
         exch, _, exchange_params = exchange
         pair = exchange_params["pair"]
         timeframe = "1d"

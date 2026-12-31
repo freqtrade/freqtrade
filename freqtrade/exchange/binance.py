@@ -233,9 +233,7 @@ class Binance(Exchange):
         is_new_pair: bool = False,
         until_ms: int | None = None,
     ) -> DataFrame:
-        """
-        Fastly fetch OHLCV data by leveraging https://data.binance.vision.
-        """
+        """Fastly fetch OHLCV data by leveraging https://data.binance.vision."""
         with self._loop_lock:
             df = self.loop.run_until_complete(
                 download_archive_ohlcv(
@@ -341,7 +339,7 @@ class Binance(Exchange):
 
         # mm_ratio: Binance's formula specifies maintenance margin rate which is mm_ratio * 100%
         # maintenance_amt: (CUM) Maintenance Amount of position
-        mm_ratio, maintenance_amt = self.get_maintenance_ratio_and_amt(pair, stake_amount)
+        mm_ratio, maintenance_amt = self.get_maintenance_ratio_and_amt(pair, amount * open_rate)
 
         if self.margin_mode == MarginMode.CROSS:
             mm_ex_1: float = 0.0
@@ -358,13 +356,13 @@ class Binance(Exchange):
                 else:
                     # Fall back to open rate for backtesting
                     mark_price = trade.open_rate
-                mm_ratio1, maint_amnt1 = self.get_maintenance_ratio_and_amt(
-                    trade.pair, trade.stake_amount
-                )
-                maint_margin = trade.amount * mark_price * mm_ratio1 - maint_amnt1
+                notional = trade.amount * mark_price
+                mm_ratio1, maint_amnt1 = self.get_maintenance_ratio_and_amt(trade.pair, notional)
+                maint_margin = notional * mm_ratio1 - maint_amnt1
                 mm_ex_1 += maint_margin
 
-                upnl_ex_1 += trade.amount * mark_price - trade.amount * trade.open_rate
+                side = -1 if trade.is_short else 1
+                upnl_ex_1 += side * trade.amount * (mark_price - trade.open_rate)
 
             cross_vars = upnl_ex_1 - mm_ex_1
 

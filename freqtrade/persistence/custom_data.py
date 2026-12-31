@@ -105,9 +105,7 @@ class CustomDataWrapper:
 
     @staticmethod
     def reset_custom_data() -> None:
-        """
-        Resets all key-value pairs. Only active for backtesting mode.
-        """
+        """Resets all key-value pairs. Only active for backtesting mode."""
         if not CustomDataWrapper.use_db:
             CustomDataWrapper.custom_data = []
 

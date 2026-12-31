@@ -1,6 +1,4 @@
-"""
-Rate of change pairlist filter
-"""
+"""Rate of change pairlist filter"""
 
 import logging
 
@@ -40,9 +38,7 @@ class RangeStabilityFilter(IPairList):
             )
 
     def short_desc(self) -> str:
-        """
-        Short whitelist method description - used for startup-messages
-        """
+        """Short whitelist method description - used for startup-messages"""
         max_rate_desc = ""
         if self._max_rate_of_change:
             max_rate_desc = f" and above {self._max_rate_of_change}"
@@ -90,10 +86,10 @@ class RangeStabilityFilter(IPairList):
         :param tickers: Tickers (from exchange.get_tickers). May be cached.
         :return: new allowlist
         """
+        # Read the cache once - entries may expire while candles are downloaded.
+        cached = {p: v for p in pairlist if (v := self._pair_cache.get(p)) is not None}
         needed_pairs: ListPairsWithTimeframes = [
-            (p, self._lookback_timeframe, self._def_candletype)
-            for p in pairlist
-            if p not in self._pair_cache
+            (p, self._lookback_timeframe, self._def_candletype) for p in pairlist if p not in cached
         ]
 
         candles = self._exchange.refresh_ohlcv_with_cache(
@@ -104,9 +100,10 @@ class RangeStabilityFilter(IPairList):
         pct_changes: dict[str, float] = {}
 
         for p in pairlist:
-            pair_candles = candles.get((p, self._lookback_timeframe, self._def_candletype), None)
-
-            pct_change = self._calculate_rate_of_change(p, pair_candles)
+            pct_change = cached.get(p)
+            if pct_change is None:
+                pair_candles = candles.get((p, self._lookback_timeframe, self._def_candletype))
+                pct_change = self._calculate_rate_of_change(p, pair_candles)
 
             if pct_change is not None:
                 if self._validate_pair_loc(p, pct_change):
@@ -124,9 +121,6 @@ class RangeStabilityFilter(IPairList):
         return resulting_pairlist
 
     def _calculate_rate_of_change(self, pair: str, pair_candles: DataFrame) -> float | None:
-        # Check symbol in cache
-        if (pct_change := self._pair_cache.get(pair, None)) is not None:
-            return pct_change
         if pair_candles is not None and not pair_candles.empty:
             highest_high = pair_candles["high"].max()
             lowest_low = pair_candles["low"].min()

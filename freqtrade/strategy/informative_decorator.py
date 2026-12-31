@@ -29,6 +29,7 @@ class InformativeCacheKey:
     informative_timeframe: str
     effective_timeframe: str
     candle_type: CandleType | None
+    exchange: str | None = None
 
 
 _INFORMATIVE_DATE_MERGE = "date_merge"
@@ -65,6 +66,7 @@ class InformativeData:
     ffill: bool
     candle_type: CandleType | None
     cache: bool = True
+    exchange: str | None = None
 
 
 def informative(
@@ -75,6 +77,7 @@ def informative(
     candle_type: CandleType | str | None = None,
     ffill: bool = True,
     cache: bool = True,
+    exchange: str | None = None,
 ) -> Callable[[PopulateIndicators], PopulateIndicators]:
     """
     A decorator for populate_indicators_Nn(self, dataframe, metadata), allowing these functions to
@@ -103,6 +106,7 @@ def informative(
     * {asset} - full name of the asset, for example 'BTC/USDT'.
     * {column} - name of dataframe column.
     * {timeframe} - timeframe of informative dataframe.
+    * {exchange} - name of the informative exchange (empty when using the trading exchange).
     :param ffill: ffill dataframe after merging informative pair.
     :param candle_type: Candle type to use (spot, futures, funding_rate, ...)
         None or '' (the default) resolves to the trading mode's candle type.
@@ -115,6 +119,9 @@ def informative(
                   remains unchanged. Entries expire after two effective informative timeframes
                   without an update. Disable for methods that use external state, have side effects,
                   or otherwise need to run for every base pair. Defaults to True.
+    :param exchange: Exchange to load the informative data from, for example 'binance'.
+                  Defaults to the trading exchange. Data from other exchanges is read-only.
+                  When specified, the default column format is prefixed with '{exchange}_'.
     """
     _asset = asset
     _timeframe = timeframe
@@ -122,11 +129,12 @@ def informative(
     _ffill = ffill
     _candle_type = CandleType.from_string(candle_type) if candle_type else None
     _cache = cache
+    _exchange = exchange.lower() if exchange else None
 
     def decorator(fn: PopulateIndicators):
         informative_pairs = getattr(fn, "_ft_informative", [])
         informative_pairs.append(
-            InformativeData(_asset, _timeframe, _fmt, _ffill, _candle_type, _cache)
+            InformativeData(_asset, _timeframe, _fmt, _ffill, _candle_type, _cache, _exchange)
         )
         setattr(fn, "_ft_informative", informative_pairs)  # noqa: B010
         return fn
@@ -232,6 +240,15 @@ def _get_populated_informative_dataframe(
     return prepared.dataframe
 
 
+def __raise_market_not_available(strategy, asset: str, exchange: str | None) -> NoReturn:
+    on_exchange = f" on {exchange}" if exchange else ""
+    if not strategy.dp._get_exchange(exchange).markets:
+        raise OperationalException(
+            f"Could not load markets{on_exchange}, so informative pair {asset} is not available."
+        )
+    raise OperationalException(f"Market {asset} is not available{on_exchange}.")
+
+
 def _create_and_merge_informative_pair(
     strategy,
     dataframe: DataFrame,
@@ -247,8 +264,9 @@ def _create_and_merge_informative_pair(
     timeframe1 = inf_data.timeframe
     fmt = inf_data.fmt
     candle_type = inf_data.candle_type
+    exchange = inf_data.exchange
     if candle_type == CandleType.FUNDING_RATE:
-        timeframe1 = strategy.dp.get_funding_rate_timeframe()
+        timeframe1 = strategy.dp._get_funding_rate_timeframe(exchange)
 
     config = strategy.config
 
@@ -260,9 +278,9 @@ def _create_and_merge_informative_pair(
         # Not specifying an asset will define informative dataframe for current pair.
         asset = metadata["pair"]
 
-    market = strategy.dp.market(asset)
+    market = strategy.dp._market(asset, exchange)
     if market is None:
-        raise OperationalException(f"Market {asset} is not available.")
+        __raise_market_not_available(strategy, asset, exchange)
 
     # Default format. This optimizes for the common case: informative pairs using same stake
     # currency. When quote currency matches stake currency, column name will omit base currency.
@@ -273,12 +291,15 @@ def _create_and_merge_informative_pair(
         fmt = "{column}_{timeframe}"  # Informatives of current pair
         if inf_data.asset:
             fmt = "{base}_{quote}_" + fmt  # Informatives of other pairs
+        if exchange:
+            fmt = "{exchange}_" + fmt  # Informatives from other exchanges
 
     inf_metadata = {"pair": asset, "timeframe": timeframe}
-    inf_dataframe = strategy.dp.get_pair_dataframe(asset, timeframe1, candle_type)
+    inf_dataframe = strategy.dp._get_pair_dataframe(asset, timeframe1, candle_type, exchange)
     if inf_dataframe.empty:
         raise ValueError(
-            f"Informative dataframe for ({asset}, {timeframe1}, {candle_type}) is empty. "
+            f"Informative dataframe for ({asset}, {timeframe1}, {candle_type}"
+            f"{f', {exchange}' if exchange else ''}) is empty. "
             "Can't populate informative indicators."
         )
     cache: InformativeCache | None = (
@@ -291,6 +312,7 @@ def _create_and_merge_informative_pair(
         informative_timeframe=timeframe,
         effective_timeframe=timeframe1,
         candle_type=candle_type,
+        exchange=exchange,
     )
     inf_dataframe = _get_populated_informative_dataframe(
         strategy,
@@ -312,6 +334,7 @@ def _create_and_merge_informative_pair(
         **__get_pair_formats(market),
         "asset": asset,
         "timeframe": timeframe,
+        "exchange": exchange or "",
     }
     cache_enabled = cache is not None
     inf_dataframe = inf_dataframe.rename(

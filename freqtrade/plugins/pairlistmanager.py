@@ -1,6 +1,4 @@
-"""
-PairList manager class
-"""
+"""PairList manager class"""
 
 import logging
 from functools import partial
@@ -220,9 +218,7 @@ class PairListManager(LoggingMixin):
     def create_pair_list(
         self, pairs: list[str], timeframe: str | None = None
     ) -> ListPairsWithTimeframes:
-        """
-        Create list of pair tuples with (pair, timeframe)
-        """
+        """Create list of pair tuples with (pair, timeframe)"""
         return [
             (
                 pair,

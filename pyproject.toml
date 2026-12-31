@@ -24,6 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: Unix",
@@ -41,19 +42,18 @@ dependencies = [
   "httpx>=0.24.1",
   "urllib3",
   "certifi>=2026.1.4",
-  "jsonschema",
   "scipy",
   "numpy>2.0,<3.0",
   "pandas>=3.0.0,<4.0",
   "bottleneck>=1.5.0",
-  "numexpr>=2.14.0",
+  "numexpr>=2.14.0; python_version < '3.15'",
   "TA-Lib<0.9",
   "ft-pandas-ta",
   "technical",
   "tabulate",
   "pycoingecko>=3.2.0",
   "python-rapidjson",
-  "orjson",
+  "meteorjson[orjson]",
   "jinja2",
   "questionary",
   "prompt-toolkit",
@@ -62,7 +62,7 @@ dependencies = [
   "rich",
   'pyarrow; platform_machine != "armv7l"',
   "fastapi",
-  "pydantic>=2.2.0",
+  "pydantic>=2.14.0",
   "pyjwt",
   "websockets",
   "uvicorn",
@@ -262,6 +262,7 @@ extend-select = [
   "ASYNC",  # flake8-async
   "NPY",    # numpy
   "DTZ",    # flake8-datetimez
+  "D200",   # pydocstyle - one-line docstring should fit on one line
 ]
 
 extend-ignore = [

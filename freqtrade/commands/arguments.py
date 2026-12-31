@@ -1,6 +1,4 @@
-"""
-This module contains the argument manager class
-"""
+"""This module contains the argument manager class"""
 
 from argparse import ArgumentParser, Namespace, _ArgumentGroup
 from copy import deepcopy
@@ -110,6 +108,7 @@ ARGS_LIST_EXCHANGES = [
     "list_exchanges_all",
     "trading_mode",
     "dex_exchanges",
+    "list_exchanges_search",
     "list_exchanges_futures_options",
 ]
 
@@ -307,9 +306,7 @@ NO_CONF_ALLOWED = ["create-userdir", "list-exchanges", "new-strategy"]
 
 
 class Arguments:
-    """
-    Arguments Class. Manage the arguments received by the cli
-    """
+    """Arguments Class. Manage the arguments received by the cli"""
 
     def __init__(self, args: list[str] | None) -> None:
         self.args = args
@@ -326,10 +323,23 @@ class Arguments:
 
         return vars(self._parsed_arg)
 
+    @staticmethod
+    def _find_default_config(user_dir: str) -> str | None:
+        """
+        Locate the default configuration file.
+        Prefers "<user_dir>/config.json" over "./config.json".
+        :param user_dir: user data directory to search first
+        :return: Path of the first existing config file, or None if neither exists
+        """
+        cfgfile = Path(user_dir) / DEFAULT_CONFIG
+        if cfgfile.is_file():
+            return str(cfgfile)
+        if (Path.cwd() / DEFAULT_CONFIG).is_file():
+            return DEFAULT_CONFIG
+        return None
+
     def _parse_args(self) -> Namespace:
-        """
-        Parses given arguments and returns an argparse Namespace instance.
-        """
+        """Parses given arguments and returns an argparse Namespace instance."""
         parsed_arg = self.parser.parse_args(self.args)
 
         # Workaround issue in argparse with action='append' and default value
@@ -341,17 +351,12 @@ class Arguments:
             else:
                 # Default case
                 user_dir = "user_data"
-                # Try loading from "user_data/config.json"
-            cfgfile = Path(user_dir) / DEFAULT_CONFIG
-            if cfgfile.is_file():
-                parsed_arg.config = [str(cfgfile)]
-            else:
-                # Else use "config.json".
-                cfgfile = Path.cwd() / DEFAULT_CONFIG
-                conf_optional = "command" in parsed_arg and parsed_arg.command in NO_CONF_REQUIRED
-                if cfgfile.is_file() or not conf_optional:
-                    # Only inject config if the file exists, or if the config is required
-                    parsed_arg.config = [DEFAULT_CONFIG]
+            conf_optional = "command" in parsed_arg and parsed_arg.command in NO_CONF_REQUIRED
+            if cfgfile := self._find_default_config(user_dir):
+                parsed_arg.config = [cfgfile]
+            elif not conf_optional:
+                # Inject the default config if it's required, even if it does not exist.
+                parsed_arg.config = [DEFAULT_CONFIG]
 
         return parsed_arg
 

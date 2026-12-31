@@ -52,7 +52,5 @@ class HyperoptableStrategyV2(StrategyTestV2):
         self.bot_loop_started = True
 
     def bot_start(self, **kwargs) -> None:
-        """
-        Parameters can also be defined here ...
-        """
+        """Parameters can also be defined here ..."""
         self.buy_rsi = IntParameter([0, 50], default=30, space="buy")

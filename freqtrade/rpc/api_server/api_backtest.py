@@ -84,6 +84,8 @@ def __run_backtest_bg(
 
         if not ApiBG.bt["bt"] or time_settings_changed:
             job["progress_tasks"] = {}
+            if ApiBG.bt["bt"]:
+                ApiBG.bt["bt"].dataprovider.close()
             ApiBG.bt["bt"] = Backtesting(btconfig, progress_callback=ft_callback)
             if not ApiBG.bt["bt"]:
                 raise DependencyException("Backtesting instance not initialized.")
@@ -291,6 +293,7 @@ def api_delete_backtest():
             "status_msg": "Backtest running",
         }
     if ApiBG.bt["bt"]:
+        ApiBG.bt["bt"].dataprovider.close()
         ApiBG.bt["bt"].cleanup()
         del ApiBG.bt["bt"]
         ApiBG.bt["bt"] = None

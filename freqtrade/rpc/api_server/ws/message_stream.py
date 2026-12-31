@@ -37,9 +37,7 @@ class MessageStream:
         waiter.set_result((message, ts or time.time(), self._waiter))
 
     async def __aiter__(self):
-        """
-        Iterate over the messages in the message stream
-        """
+        """Iterate over the messages in the message stream"""
         waiter = self._waiter
         while True:
             # Shield the future from being cancelled by a task waiting on it

@@ -2,12 +2,15 @@
 # pragma pylint: disable=protected-access, too-many-lines, invalid-name, too-many-arguments
 
 import logging
+import signal
 import time
 from copy import deepcopy
 from datetime import timedelta
+from threading import Event, Thread
 from unittest.mock import ANY, MagicMock, PropertyMock, patch
 
 import pytest
+from ccxt import TICK_SIZE
 from pandas import DataFrame
 from sqlalchemy import select
 
@@ -34,11 +37,13 @@ from freqtrade.freqtradebot import FreqtradeBot
 from freqtrade.persistence import Order, PairLocks, Trade
 from freqtrade.plugins.protections.iprotection import ProtectionReturn
 from freqtrade.util.datetime_helpers import dt_now, dt_utc
+from freqtrade.util.delay_sigterm import delay_sigterm
 from freqtrade.worker import Worker
 from tests.conftest import (
     EXMS,
     create_mock_trades,
     create_mock_trades_usdt,
+    get_markets,
     get_patched_freqtradebot,
     get_patched_worker,
     log_has,
@@ -126,9 +131,12 @@ def test_bot_cleanup(mocker, default_conf_usdt, caplog) -> None:
     mock_cleanup = mocker.patch("freqtrade.freqtradebot.Trade.commit")
     coo_mock = mocker.patch("freqtrade.freqtradebot.FreqtradeBot.cancel_all_open_orders")
     freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    informative_exchange = MagicMock()
+    freqtrade.dataprovider._informative_exchanges["kraken"] = informative_exchange
     freqtrade.cleanup()
     assert log_has("Cleaning up modules ...", caplog)
     assert mock_cleanup.call_count == 1
+    informative_exchange.close.assert_called_once()
     assert coo_mock.call_count == 0
 
     freqtrade.config["cancel_open_orders_on_exit"] = True
@@ -235,6 +243,37 @@ def test_validate_informative_candle_types(default_conf_usdt, mocker) -> None:
     mocker.patch(f"{EXMS}.check_candle_type_support", return_value=False)
     with pytest.raises(
         OperationalException, match=r"type funding_rate, open_interest, which .* does not provide"
+    ):
+        freqtrade.validate_informative_candle_types()
+
+
+def test_validate_informative_candle_types_informative_exchange(default_conf_usdt, mocker) -> None:
+    patch_RPCManager(mocker)
+    patch_exchange(mocker)
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    mocker.patch(f"{EXMS}.check_candle_type_support", return_value=True)
+    mocker.patch.object(
+        freqtrade.strategy,
+        "gather_informative_pairs_by_exchange",
+        return_value={
+            None: [("XRP/USDT", "1h", CandleType.SPOT)],
+            "kraken": [("XBT/USD", "1h", CandleType.FUNDING_RATE)],
+        },
+    )
+    kraken = MagicMock()
+    kraken.name = "Kraken"
+    kraken.check_candle_type_support.return_value = True
+    get_exchange_mock = mocker.patch.object(
+        freqtrade.dataprovider, "_get_exchange", side_effect=lambda n: kraken if n else MagicMock()
+    )
+    freqtrade.validate_informative_candle_types()
+    # Informative exchanges are initialized on startup
+    assert get_exchange_mock.call_args_list[-1].args == ("kraken",)
+    kraken.check_candle_type_support.assert_called_once_with(CandleType.FUNDING_RATE)
+
+    kraken.check_candle_type_support.return_value = False
+    with pytest.raises(
+        OperationalException, match=r"type funding_rate, which Kraken does not provide"
     ):
         freqtrade.validate_informative_candle_types()
 
@@ -2938,6 +2977,21 @@ def test_handle_cancel_exit_limit(
     assert send_msg_mock.call_count == 1
     assert send_msg_mock.call_args_list[0][0][0]["reason"] == CANCEL_REASON["PARTIALLY_FILLED"]
 
+    # Order filled before it could be cancelled - must be handled as a regular exit fill
+    send_msg_mock.reset_mock()
+    cancel_order_mock.reset_mock()
+    trade.exit_reason = "sell_reason_whatever"
+    order.update(
+        {"status": "closed", "filled": trade.amount, "remaining": 0, "amount": trade.amount}
+    )
+    order.update({"side": exit_side(is_short), "price": 0.555, "average": 0.555})
+    assert not freqtrade.handle_cancel_exit(trade, order, order_obj, reason)
+    assert cancel_order_mock.call_count == 0
+    assert not trade.is_open
+    assert trade.exit_reason == "sell_reason_whatever"
+    assert trade.close_rate == 0.555
+    assert RPCMessageType.EXIT_CANCEL not in [c[0][0]["type"] for c in send_msg_mock.call_args_list]
+
 
 def test_handle_cancel_exit_cancel_exception(mocker, default_conf_usdt) -> None:
     patch_RPCManager(mocker)
@@ -3054,6 +3108,26 @@ def test_handle_similar_open_order_unexitable(
     assert log_has_re(
         r"Order .* not cancelled, as .* would result in an unexitable trade\.", caplog
     )
+
+    # The order filled in the meantime - trade is closed, no new order must be placed.
+    mocker.patch(
+        f"{EXMS}.fetch_order",
+        return_value={
+            "id": "sell_123456",
+            "side": exit_side(is_short),
+            "amount": amount,
+            "filled": amount,
+            "remaining": 0,
+            "price": entry_price,
+            "average": entry_price,
+            "status": "closed",
+        },
+    )
+    assert freqtrade.handle_similar_open_order(
+        trade, price=entry_price * 1.01, amount=amount, side=exit_side(is_short)
+    )
+    assert cancel_order_mock.call_count == 0
+    assert not trade.is_open
 
 
 @pytest.mark.parametrize(
@@ -4534,9 +4608,7 @@ def test_order_book_entry_pricing1(
     order_book,
     caplog,
 ) -> None:
-    """
-    test if function get_rate will return the order book price instead of the ask rate
-    """
+    """test if function get_rate will return the order book price instead of the ask rate"""
     patch_exchange(mocker)
     ticker_usdt_mock = MagicMock(return_value={"ask": ask, "last": last})
     mocker.patch.multiple(
@@ -4566,9 +4638,7 @@ def test_order_book_entry_pricing1(
 
 
 def test_check_depth_of_market(default_conf_usdt, mocker, order_book_l2) -> None:
-    """
-    test check depth of market
-    """
+    """test check depth of market"""
     patch_exchange(mocker)
     mocker.patch.multiple(EXMS, fetch_l2_order_book=order_book_l2)
     default_conf_usdt["telegram"]["enabled"] = False
@@ -4594,9 +4664,7 @@ def test_order_book_exit_pricing(
     order_book_l2,
     caplog,
 ) -> None:
-    """
-    test order book ask strategy
-    """
+    """test order book ask strategy"""
     mocker.patch(f"{EXMS}.fetch_l2_order_book", order_book_l2)
     default_conf_usdt["exchange"]["name"] = "binance"
     default_conf_usdt["exit_pricing"]["use_order_book"] = True
@@ -6347,3 +6415,116 @@ def test_handle_cancel_order_emergency_exit_price(
     assert exit_mock.call_count == 1
     assert exit_mock.call_args[0][1] == expected_price
     assert exit_mock.call_args[1]["sub_trade_amt"] == 10.0
+
+
+@pytest.fixture
+def sigterm_handler():
+    original_handler = signal.signal(signal.SIGTERM, delay_sigterm.handler)
+    yield
+    signal.signal(signal.SIGTERM, original_handler)
+
+
+@pytest.mark.usefixtures("sigterm_handler")
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("order_type", ["entry", "exit", "stoploss"])
+def test_sigterm_while_placing_order(
+    mocker, default_conf_usdt, fee, limit_order, limit_order_open, order_type, fails, caplog
+) -> None:
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    mocker.patch.multiple(
+        EXMS,
+        fetch_ticker=MagicMock(return_value={"bid": 1.9, "ask": 2.2, "last": 1.9}),
+        create_order=MagicMock(return_value=limit_order["buy"]),
+        get_fee=fee,
+    )
+    if order_type != "entry":
+        assert freqtrade.execute_entry("ETH/USDT", 60)
+    orders_before = len(Order.session.scalars(select(Order)).all())
+
+    def place_order(**kwargs):
+        signal.raise_signal(signal.SIGTERM)
+        if fails:
+            raise InsufficientFundsError()
+        return {**limit_order_open["buy" if order_type == "entry" else "sell"], "id": "new_order"}
+
+    mocker.patch.multiple(
+        EXMS,
+        create_order=MagicMock(side_effect=place_order),
+        create_stoploss=MagicMock(side_effect=place_order),
+    )
+    with pytest.raises(KeyboardInterrupt):
+        if order_type == "entry":
+            freqtrade.execute_entry("ETH/USDT", 60)
+        else:
+            trade = Trade.get_open_trades()[0]
+            if order_type == "exit":
+                freqtrade.execute_trade_exit(
+                    trade, limit=2.2, exit_check=ExitCheckTuple(exit_type=ExitType.ROI)
+                )
+            else:
+                freqtrade.create_stoploss_order(trade, 1.8)
+
+    # Remove everything that was not saved
+    Trade.rollback()
+    orders = Order.session.scalars(select(Order)).all()
+    assert len(orders) == orders_before + (0 if fails else 1)
+    if not fails:
+        assert orders[-1].order_id == "new_order"
+    assert log_has("SIGTERM received, stopping once the current order is saved.", caplog)
+
+    # Stops immediately if no order is being placed
+    with pytest.raises(KeyboardInterrupt):
+        signal.raise_signal(signal.SIGTERM)
+
+
+@pytest.mark.usefixtures("sigterm_handler")
+def test_sigterm_while_placing_order_other_thread() -> None:
+    # e.g. force_entry through the API
+    placing, placed = Event(), Event()
+    saved = []
+
+    def place_order():
+        with delay_sigterm:
+            placing.set()
+            placed.wait(5)
+            saved.append(True)
+
+    thread = Thread(target=place_order)
+    thread.start()
+    placing.wait(5)
+    signal.raise_signal(signal.SIGTERM)
+    assert saved == []
+    with pytest.raises(KeyboardInterrupt):
+        placed.set()
+        thread.join(5)
+        time.sleep(1)
+    assert saved == [True]
+
+
+def test_entry_min_stake_amount_precision(mocker, default_conf_usdt, ticker_usdt, fee) -> None:
+    """Entries at the minimum stake must be above the minimum cost after truncating the amount."""
+    default_conf_usdt.update({"stake_amount": 14, "position_adjustment_enable": True})
+    markets = get_markets()
+    markets["XRP/USDT"]["limits"]["cost"]["min"] = 10
+    markets["XRP/USDT"]["precision"] = {"amount": 4, "price": 0.01}
+    patch_RPCManager(mocker)
+    patch_exchange(mocker, mock_markets=markets)
+    mocker.patch.multiple(
+        EXMS,
+        fetch_ticker=ticker_usdt,
+        get_fee=fee,
+        get_rates=MagicMock(return_value=(2.0, 2.0)),
+        precisionMode=PropertyMock(return_value=TICK_SIZE),
+        precision_mode_price=PropertyMock(return_value=TICK_SIZE),
+    )
+    freqtrade = FreqtradeBot(default_conf_usdt)
+
+    # 14 would be truncated to 4 XRP (8 USDT)
+    assert freqtrade.execute_entry("XRP/USDT", 14, price=2.0)
+    trade = Trade.session.scalars(select(Trade)).first()
+    assert trade.orders[0].amount == 8
+
+    freqtrade.strategy.adjust_trade_position = MagicMock(return_value=None)
+    freqtrade.check_and_call_adjust_trade_position(trade)
+    call_kwargs = freqtrade.strategy.adjust_trade_position.call_args.kwargs
+    assert pytest.approx(call_kwargs["min_stake"]) == 16

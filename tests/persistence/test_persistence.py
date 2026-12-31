@@ -18,6 +18,7 @@ from tests.conftest import (
     log_has,
     log_has_re,
 )
+from tests.conftest_trades_usdt import mock_trade_usdt_5
 
 
 spot, margin, futures = TradingMode.SPOT, TradingMode.MARGIN, TradingMode.FUTURES
@@ -565,6 +566,38 @@ def test_update_market_order(market_buy_order_usdt, market_sell_order_usdt, fee,
         r"open_rate=2, open_since=.*\).",
         caplog,
     )
+
+
+@pytest.mark.usefixtures("init_persistence")
+@pytest.mark.parametrize(
+    "status,filled,sl_hit",
+    [
+        ("canceled", None, False),
+        ("expired", None, False),
+        ("canceled", 0.0, False),
+        ("canceled", 5.0, True),
+        ("closed", 10.0, True),
+        # Some exchanges don't provide filled for triggered stoploss orders
+        ("closed", None, True),
+    ],
+)
+def test_update_trade_stoploss_order(fee, status, filled, sl_hit):
+    trade = mock_trade_usdt_5(fee, is_short=False)
+    trade.stop_loss = 1.8
+    trade.exit_reason = "exit_signal"
+    trade.close_rate_requested = 2.2
+    sl_order = trade.select_order("stoploss", None)
+    sl_order.status = status
+    sl_order.filled = filled
+    sl_order.average = 1.8 if filled else None
+    sl_order.order_filled_date = dt_now() if filled else None
+    trade.update_trade(sl_order)
+    if sl_hit:
+        assert trade.exit_reason == "stoploss_on_exchange"
+        assert trade.close_rate_requested == 1.8
+    else:
+        assert trade.exit_reason == "exit_signal"
+        assert trade.close_rate_requested == 2.2
 
 
 @pytest.mark.parametrize(
@@ -1205,6 +1238,15 @@ def test_calc_profit(
         trade.calc_profit_ratio(close_rate, trade.amount, trade.open_rate)
     ) == round(profit_ratio, 8)
 
+    # Partial arguments fall back to trade.amount / trade.open_rate
+    half = trade.amount / 2
+    assert trade.calculate_profit(close_rate, half) == trade.calculate_profit(
+        close_rate, half, trade.open_rate
+    )
+    assert trade.calculate_profit(close_rate, open_rate=1.9) == trade.calculate_profit(
+        close_rate, trade.amount, 1.9
+    )
+
 
 def test_adjust_stop_loss(fee):
     trade = Trade(
@@ -1358,6 +1400,7 @@ def test_get_open(fee, is_short, use_db):
     create_mock_trades(fee, is_short, use_db)
     assert len(Trade.get_open_trades()) == 4
     assert Trade.get_open_trade_count() == 4
+    assert Trade.get_trade_count() == 6
 
     Trade.use_db = True
 
@@ -1371,6 +1414,7 @@ def test_get_open_lev(fee, use_db):
     create_mock_trades_with_leverage(fee, use_db)
     assert len(Trade.get_open_trades()) == 5
     assert Trade.get_open_trade_count() == 5
+    assert Trade.get_trade_count() == 8
 
     Trade.use_db = True
 
@@ -1870,6 +1914,48 @@ def test_get_total_closed_profit(fee, use_db, is_short, result):
 
 
 @pytest.mark.usefixtures("init_persistence")
+def test_get_total_closed_profit_backtest(fee):
+    Trade.use_db = False
+    try:
+        Trade.reset_trades()
+        assert Trade.get_total_closed_profit() == 0
+
+        # Trades closed during the backtest
+        for i, profit in enumerate([0.1, -0.3, 0.2, 1.7, -0.05], start=1):
+            trade = LocalTrade(
+                id=i,
+                pair="ETH/BTC",
+                stake_amount=0.001,
+                amount=1,
+                open_date=dt_now() - timedelta(hours=1),
+                fee_open=fee.return_value,
+                fee_close=fee.return_value,
+                exchange="binance",
+                open_rate=1,
+                is_open=True,
+            )
+            LocalTrade.add_bt_trade(trade)
+            trade.close_profit_abs = profit
+            trade.is_open = False
+            LocalTrade.close_bt_trade(trade)
+            expected = sum(t.close_profit_abs for t in Trade.bt_trades)
+            assert pytest.approx(Trade.get_total_closed_profit()) == expected
+        assert pytest.approx(Trade.get_total_closed_profit()) == 1.65
+
+        # Closed trades added directly
+        create_mock_trades(fee, use_db=False)
+        expected = sum(t.close_profit_abs for t in Trade.bt_trades)
+        assert pytest.approx(Trade.get_total_closed_profit()) == expected
+        assert pytest.approx(expected) != 1.65
+
+        # A new backtest starts from 0
+        Trade.reset_trades()
+        assert Trade.get_total_closed_profit() == 0
+    finally:
+        Trade.use_db = True
+
+
+@pytest.mark.usefixtures("init_persistence")
 @pytest.mark.parametrize("is_short", [True, False])
 @pytest.mark.parametrize("use_db", [True, False])
 def test_get_trades_proxy(fee, use_db, is_short):
@@ -2281,9 +2367,7 @@ def test_select_order_only_filled_reversed_iteration(fee):
 
 @pytest.mark.usefixtures("init_persistence")
 def test_select_order_only_filled_false_ignores_status(fee):
-    """
-    Test that when only_filled=False, status and filled amount don't matter.
-    """
+    """Test that when only_filled=False, status and filled amount don't matter."""
     create_mock_trades(fee, False)
     trades = Trade.get_trades().all()
     trade = trades[1]
@@ -2380,7 +2464,8 @@ def test_trade_truncates_string_fields():
     assert trade1.exit_reason == "b" * CUSTOM_TAG_MAX_LENGTH
 
 
-def test_recalc_trade_from_orders(fee):
+@pytest.mark.parametrize("leverage", [1.0, 10.0])
+def test_recalc_trade_from_orders(fee, leverage):
     o1_amount = 100
     o1_rate = 1
     o1_cost = o1_amount * o1_rate
@@ -2389,7 +2474,7 @@ def test_recalc_trade_from_orders(fee):
 
     trade = Trade(
         pair="ADA/USDT",
-        stake_amount=o1_cost,
+        stake_amount=o1_cost / leverage,
         open_date=dt_now() - timedelta(hours=2),
         amount=o1_amount,
         fee_open=fee.return_value,
@@ -2397,20 +2482,20 @@ def test_recalc_trade_from_orders(fee):
         exchange="binance",
         open_rate=o1_rate,
         max_rate=o1_rate,
-        leverage=1,
+        leverage=leverage,
     )
 
     assert fee.return_value == 0.0025
     assert trade._calc_open_trade_value(trade.amount, trade.open_rate) == o1_trade_val
     assert trade.amount == o1_amount
-    assert trade.stake_amount == o1_cost
+    assert trade.stake_amount == pytest.approx((o1_cost) / leverage)
     assert trade.open_rate == o1_rate
     assert trade.open_trade_value == o1_trade_val
 
     # Calling without orders should not throw exceptions and change nothing
     trade.recalc_trade_from_orders()
     assert trade.amount == o1_amount
-    assert trade.stake_amount == o1_cost
+    assert trade.stake_amount == pytest.approx((o1_cost) / leverage)
     assert trade.open_rate == o1_rate
     assert trade.open_trade_value == o1_trade_val
 
@@ -2440,7 +2525,7 @@ def test_recalc_trade_from_orders(fee):
 
     # Calling recalc with single initial order should not change anything
     assert trade.amount == o1_amount
-    assert trade.stake_amount == o1_amount
+    assert trade.stake_amount == pytest.approx((o1_amount) / leverage)
     assert trade.open_rate == o1_rate
     assert trade.fee_open_cost == o1_fee_cost
     assert trade.open_trade_value == o1_trade_val
@@ -2474,7 +2559,7 @@ def test_recalc_trade_from_orders(fee):
     # Validate that the trade now has new averaged open price and total values
     avg_price = (o1_cost + o2_cost) / (o1_amount + o2_amount)
     assert trade.amount == o1_amount + o2_amount
-    assert trade.stake_amount == o1_amount + o2_cost
+    assert trade.stake_amount == pytest.approx((o1_amount + o2_cost) / leverage)
     assert trade.open_rate == avg_price
     assert trade.fee_open_cost == o1_fee_cost + o2_fee_cost
     assert trade.open_trade_value == o1_trade_val + o2_trade_val
@@ -2508,7 +2593,7 @@ def test_recalc_trade_from_orders(fee):
     # Validate that the sum is still correct and open rate is averaged
     avg_price = (o1_cost + o2_cost + o3_cost) / (o1_amount + o2_amount + o3_amount)
     assert trade.amount == o1_amount + o2_amount + o3_amount
-    assert trade.stake_amount == o1_cost + o2_cost + o3_cost
+    assert trade.stake_amount == pytest.approx((o1_cost + o2_cost + o3_cost) / leverage)
     assert trade.open_rate == avg_price
     assert pytest.approx(trade.fee_open_cost) == o1_fee_cost + o2_fee_cost + o3_fee_cost
     assert pytest.approx(trade.open_trade_value) == o1_trade_val + o2_trade_val + o3_trade_val
@@ -2535,7 +2620,7 @@ def test_recalc_trade_from_orders(fee):
     trade.recalc_trade_from_orders()
 
     assert trade.amount == o1_amount + o2_amount + o3_amount
-    assert trade.stake_amount == o1_cost + o2_cost + o3_cost
+    assert trade.stake_amount == pytest.approx((o1_cost + o2_cost + o3_cost) / leverage)
     assert trade.open_rate == avg_price
     assert pytest.approx(trade.fee_open_cost) == o1_fee_cost + o2_fee_cost + o3_fee_cost
     assert pytest.approx(trade.open_trade_value) == o1_trade_val + o2_trade_val + o3_trade_val
@@ -3110,9 +3195,7 @@ def test_recalc_trade_from_orders_dca(data) -> None:
 )
 @pytest.mark.usefixtures("init_persistence")
 def test_close_rate_for_roi(fee, is_short, lev, trading_mode):
-    """
-    Ensure calc_close_rate_for_roi is consistent with calc_profit_ratio.
-    """
+    """Ensure calc_close_rate_for_roi is consistent with calc_profit_ratio."""
     open_dt = datetime.fromisoformat("2022-01-01 00:00:00")
     trade_duration = timedelta(days=10)
     trade = Trade(

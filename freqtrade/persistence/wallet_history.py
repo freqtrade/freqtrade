@@ -8,9 +8,7 @@ from freqtrade.persistence.base import ModelBase, SessionType
 
 
 class WalletHistory(ModelBase):
-    """
-    Daily wallet state tracking with minimal fields
-    """
+    """Daily wallet state tracking with minimal fields"""
 
     __tablename__ = "wallet_history"
     session: ClassVar[SessionType]

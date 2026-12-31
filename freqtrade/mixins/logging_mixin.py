@@ -15,9 +15,7 @@ class LoggingMixin:
     show_output = True
 
     def __init__(self, logger, refresh_period: int = 3600):
-        """
-        :param refresh_period: in seconds - Show identical messages in this intervals
-        """
+        """:param refresh_period: in seconds - Show identical messages in this intervals"""
         self.logger = logger
         self.refresh_period = refresh_period
         self._log_cache: FtTTLCache = FtTTLCache(maxsize=1024, ttl=self.refresh_period)

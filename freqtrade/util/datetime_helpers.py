@@ -88,9 +88,7 @@ _SHORTEN_DATE_SUBS = [
 
 
 def shorten_date(_date: str) -> str:
-    """
-    Trim the date so it fits on small screens
-    """
+    """Trim the date so it fits on small screens"""
     new_date = _date
     for pattern, repl in _SHORTEN_DATE_SUBS:
         new_date = pattern.sub(repl, new_date)
@@ -98,9 +96,7 @@ def shorten_date(_date: str) -> str:
 
 
 def dt_humanize_delta(dt: datetime):
-    """
-    Return a humanized string for the given timedelta.
-    """
+    """Return a humanized string for the given timedelta."""
     if isinstance(dt, datetime) and dt.tzinfo is not None:
         # humanize converts aware datetimes to naive local time, which is off by an hour
         # across DST switches. Calculate the delta in UTC instead.

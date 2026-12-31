@@ -1,6 +1,4 @@
-"""
-This module contains the class to persist trades into SQLite
-"""
+"""This module contains the class to persist trades into SQLite"""
 
 import functools
 import logging
@@ -31,9 +29,7 @@ _request_id_ctx_var: ContextVar[str | None] = ContextVar(REQUEST_ID_CTX_KEY, def
 
 
 def get_request_or_thread_id() -> str | None:
-    """
-    Helper method to get either async context (for fastapi requests), or thread id
-    """
+    """Helper method to get either async context (for fastapi requests), or thread id"""
     request_id = _request_id_ctx_var.get()
     if request_id is None:
         # when not in request context - use thread id

@@ -1,8 +1,6 @@
 # pragma pylint: disable=too-few-public-methods
 
-"""
-bot constants
-"""
+"""bot constants"""
 
 from typing import Any, Literal
 
