@@ -7,11 +7,16 @@
     ]
   },
   {
-    "version": "2026.11",
-    "title": "2026.11",
+    "version": "2026.12",
+    "title": "2026.12",
     "aliases": [
       "stable"
     ]
+  },
+  {
+    "version": "2026.11",
+    "title": "2026.11",
+    "aliases": []
   },
   {
     "version": "2026.10",
