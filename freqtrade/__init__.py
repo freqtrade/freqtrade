@@ -1,6 +1,6 @@
 """Freqtrade bot"""
 
-__version__ = "2026.12-dev"
+__version__ = "2027.1-dev"
 
 if "dev" in __version__:
     from pathlib import Path
