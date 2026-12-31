@@ -259,7 +259,7 @@ jobs:
       - name: Documentation build
         run: |
           uv pip install -r docs/requirements-docs.txt
-          mkdocs build
+          zensical build --strict
 
       - name: Discord notification
         uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1

@@ -8,13 +8,13 @@ All contributions, bug reports, bug fixes, documentation improvements, enhanceme
 
 Documentation is available at [https://freqtrade.io](https://www.freqtrade.io/) and needs to be provided with every new feature PR.
 
-Special fields for the documentation (like Note boxes, ...) can be found [here](https://squidfunk.github.io/mkdocs-material/reference/admonitions/).
+Special fields for the documentation (like Note boxes, ...) can be found [here](https://zensical.org/docs/authoring/admonitions/).
 
 To test the documentation locally use the following commands.
 
 ``` bash
 pip install -r docs/requirements-docs.txt
-mkdocs serve
+zensical serve
 ```
 
 This will spin up a local server (usually on port 8000) so you can see if everything looks as you'd like it to.
