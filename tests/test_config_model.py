@@ -77,6 +77,50 @@ def test_config_model_attributes_and_keys(config):
     assert dict(config.items())["items"] == 6
 
 
+@pytest.mark.parametrize(
+    "assign",
+    [
+        pytest.param(lambda c, key, value: setattr(c, key, value), id="attribute"),
+        pytest.param(lambda c, key, value: c.__setitem__(key, value), id="key"),
+        pytest.param(lambda c, key, value: c.update({key: value}), id="update"),
+        pytest.param(lambda c, key, value: c.__ior__({key: value}), id="ior"),
+    ],
+)
+def test_config_model_assignment_sets_both_interfaces(config, assign):
+    def assert_both(section, key, expected):
+        assert key in section
+        assert section[key] == expected
+        assert section.get(key) == expected
+        assert getattr(section, key) == expected
+        # Both return the same object, not just an equal one.
+        assert getattr(section, key) is section[key]
+
+    # Replaces an existing value
+    assert config.stake_currency == "USDT"
+    assign(config, "stake_currency", "BTC")
+    assert_both(config, "stake_currency", "BTC")
+
+    # Not set before - without and with default
+    for key, value in (("proxy_coin", "BNFCR"), ("liquidation_buffer", 0.1)):
+        assert key not in config
+        assign(config, key, value)
+        assert_both(config, key, value)
+
+    # Falsy values don't fall back to the default
+    assign(config, "liquidation_buffer", 0)
+    assert_both(config, "liquidation_buffer", 0)
+
+    # Nested settings
+    assign(config.exchange, "name", "kraken")
+    assert_both(config.exchange, "name", "kraken")
+    assert config["exchange"]["name"] == "kraken"
+
+    # Complete sections
+    assign(config, "exchange", {"name": "okx"})
+    assert_both(config, "exchange", {"name": "okx"})
+    assert config["exchange"]["name"] == config.exchange.name == "okx"
+
+
 def test_config_model_unset_settings(config):
     # No default
     assert "proxy_coin" not in config
@@ -98,7 +142,7 @@ def test_config_model_unset_settings(config):
 
     # Required setting
     exchange = ExchangeConfig()
-    with pytest.raises(AttributeError, match="name"):
+    with pytest.raises(AttributeError, match=r"ExchangeConfig\.name is not set\."):
         _ = exchange.name
 
     # Mutable defaults are not shared
@@ -189,7 +233,7 @@ def test_config_model_sections():
 
 def test_config_model_unknown_attributes(config):
     config["my_key"] = 5
-    with pytest.raises(AttributeError, match=r"FtConfig has no setting 'my_key'\."):
+    with pytest.raises(AttributeError, match=r"no attribute 'my_key'"):
         _ = config.my_key
     assert config["my_key"] == 5
     with pytest.raises(AttributeError, match=r"FtConfig has no setting 'exchnage'\."):
