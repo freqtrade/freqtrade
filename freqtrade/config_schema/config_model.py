@@ -122,10 +122,9 @@ class ConfigModel(dict[str, Any]):
             cls.__name__, (cls.ft_validation_model,), exec_body=lambda ns: ns.update(namespace)
         )
         cls.model_fields = cls.ft_validation_model.model_fields
-        # Remove the field declarations, as they'd take precedence over __getattr__.
-        for name in cls.model_fields:
-            if name in vars(cls):
-                delattr(cls, name)
+        # Replace the field declarations with properties reading from the dictionary.
+        for name, field in cls.model_fields.items():
+            setattr(cls, name, _setting_property(name, field))
 
     @classmethod
     def __get_pydantic_core_schema__(
@@ -160,18 +159,7 @@ class ConfigModel(dict[str, Any]):
         return type(self)(self)
 
     if not TYPE_CHECKING:
-        # Hidden from type checkers, which would otherwise allow unknown attributes.
-        def __getattr__(self, name: str) -> Any:
-            # Only called for names which aren't regular attributes
-            field = type(self).model_fields.get(name)
-            if field is not None:
-                if name in self:
-                    return self[name]
-                if not field.is_required():
-                    default = field.get_default(call_default_factory=True)
-                    return _to_section(field.annotation, default)
-            raise AttributeError(f"{type(self).__name__} has no setting '{name}'.")
-
+        # Hidden from type checkers, which would otherwise allow assigning unknown attributes.
         def __setattr__(self, name: str, value: Any) -> None:
             if name not in type(self).model_fields:
                 raise AttributeError(f"{type(self).__name__} has no setting '{name}'.")
@@ -181,6 +169,28 @@ class ConfigModel(dict[str, Any]):
             if name not in type(self).model_fields or name not in self:
                 raise AttributeError(f"{type(self).__name__} has no setting '{name}'.")
             del self[name]
+
+
+def _setting_property(name: str, field: FieldInfo) -> property:
+    """
+    Property returning the setting from the dictionary, or its default if it's not set.
+    Properties are a lot faster than __getattr__ - which is only called after a failed lookup.
+    """
+
+    optional = not field.is_required() and field.default is None
+
+    def get_setting(self: ConfigModel) -> Any:
+        try:
+            return self[name]
+        except KeyError:
+            if optional:
+                return None
+            if field.is_required():
+                raise AttributeError(f"{type(self).__name__}.{name} is not set.") from None
+            # Create a new object every time, so mutable defaults are not shared.
+            return _to_section(field.annotation, field.get_default(call_default_factory=True))
+
+    return property(get_setting, doc=field.description)
 
 
 def _to_section(annotation: Any, value: Any) -> Any:
