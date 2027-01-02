@@ -212,18 +212,20 @@ class BaseEnvironment(gym.Env):
 
         self._done = False
 
-        if self.starting_point is True:
-            if self.rl_config.get("randomize_starting_position", False):
-                length_of_data = int(self._end_tick / 4)
-                start_tick = random.randint(self.window_size + 1, length_of_data)
-                self._start_tick = start_tick
-            self._position_history = (self._start_tick * [None]) + [self._position]
-        else:
-            self._position_history = (self.window_size * [None]) + [self._position]
-
         self._current_tick = self._start_tick
         self._last_trade_tick = None
         self._position = Positions.Neutral
+
+        if self.starting_point is True:
+            if self.rl_config.get("randomize_starting_position", False):
+                length_of_data = int(self._end_tick / 4)
+                if length_of_data > self.window_size + 1:
+                    start_tick = random.randint(self.window_size + 1, length_of_data)
+                    self._start_tick = start_tick
+                    self._current_tick = start_tick
+            self._position_history = (self._start_tick * [None]) + [self._position]
+        else:
+            self._position_history = (self.window_size * [None]) + [self._position]
 
         self.total_reward = 0.0
         self._total_profit = 1.0  # unit

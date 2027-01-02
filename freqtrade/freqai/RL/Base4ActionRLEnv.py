@@ -50,6 +50,7 @@ class Base4ActionRLEnv(BaseEnvironment):
         self.tensorboard_log(self.actions._member_names_[action], category="actions")
 
         trade_type = None
+        trade_profit = 0.0
         if self.is_tradesignal(action):
             if action == Actions.Neutral.value:
                 self._position = Positions.Neutral
@@ -64,6 +65,7 @@ class Base4ActionRLEnv(BaseEnvironment):
                 trade_type = "enter_short"
                 self._last_trade_tick = self._current_tick
             elif action == Actions.Exit.value:
+                trade_profit = self.get_unrealized_profit()
                 self._update_total_profit()
                 self._position = Positions.Neutral
                 trade_type = "exit"
@@ -77,7 +79,7 @@ class Base4ActionRLEnv(BaseEnvironment):
                         "price": self.current_price(),
                         "index": self._current_tick,
                         "type": trade_type,
-                        "profit": self.get_unrealized_profit(),
+                        "profit": trade_profit,
                     }
                 )
 
