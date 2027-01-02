@@ -6,24 +6,24 @@ and to generate the json schema published at https://schema.freqtrade.io/schema.
 All models allow unknown keys - strategies and extensions may add arbitrary settings.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
-from enum import Enum
-from typing import Annotated, Any, Literal, Self, TypeVar
+from typing import Annotated, Any, Literal
 
 from pydantic import (
-    MISSING,
-    AfterValidator,
-    BaseModel,
     ConfigDict,
     Field,
-    GetCoreSchemaHandler,
-    ValidationInfo,
-    model_validator,
 )
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
-from pydantic_core import PydanticCustomError, core_schema
+from pydantic_core import core_schema
 
+from freqtrade.config_schema.config_model import (
+    Choices,
+    ConfigModel,
+    NullableSetting,
+    OptionalSetting,
+    Section,
+    UniqueList,
+    has_default,
+)
 from freqtrade.constants import (
     AVAILABLE_DATAHANDLERS,
     AVAILABLE_PAIRLISTS,
@@ -53,56 +53,14 @@ _IN_STRATEGY = "\nUsually specified in the strategy and missing in the configura
 _VIA_ENV = "Recommended to be set via environment variable"
 
 
-@dataclass(frozen=True)
-class Choices:
-    """
-    Restrict a string field to a fixed set of values.
-    Used as `Annotated[str, Choices(VALUES)]`, so type checkers see a plain `str`.
-    """
-
-    values: Sequence[Any]
-
-    def __get_pydantic_core_schema__(
-        self, source: Any, handler: GetCoreSchemaHandler
-    ) -> core_schema.CoreSchema:
-        return core_schema.literal_schema(
-            [v.value if isinstance(v, Enum) else v for v in self.values]
-        )
-
-
-def _unique_items(value: list[Any]) -> list[Any]:
-    try:
-        if len(set(value)) == len(value):
-            return value
-    except TypeError:
-        # Unhashable items - fall through to the pairwise check
-        pass
-    for idx, item in enumerate(value):
-        if item in value[idx + 1 :]:
-            raise ValueError(f"{item!r} is not unique - items must be unique.")
-    return value
-
-
-T = TypeVar("T")
-
-UniqueList = Annotated[
-    list[T], AfterValidator(_unique_items), Field(json_schema_extra={"uniqueItems": True})
-]
-
-
-class _ConfigModel(BaseModel):
-    # Strict - so values are validated as they are, without coercion (e.g. "5" for an int).
-    model_config = ConfigDict(extra="allow", strict=True)
-
-
-class UnfilledTimeoutConfig(_ConfigModel):
+class UnfilledTimeoutConfig(ConfigModel):
     """Timeout configuration for unfilled orders."""
 
-    entry: float | MISSING = Field(
-        default=MISSING, ge=1, description="Timeout for entry orders in unit."
+    entry: OptionalSetting[float] = Field(
+        default=None, ge=1, description="Timeout for entry orders in unit."
     )
-    exit: float | MISSING = Field(
-        default=MISSING, ge=1, description="Timeout for exit orders in unit."
+    exit: OptionalSetting[float] = Field(
+        default=None, ge=1, description="Timeout for exit orders in unit."
     )
     exit_timeout_count: float = Field(
         default=0, ge=0, description="Number of times to retry exit orders before giving up."
@@ -112,55 +70,55 @@ class UnfilledTimeoutConfig(_ConfigModel):
     )
 
 
-class DepthOfMarketConfig(_ConfigModel):
+class DepthOfMarketConfig(ConfigModel):
     """Configuration for checking the depth of the market."""
 
-    enabled: bool | MISSING = Field(
-        default=MISSING, description="Enable or disable depth of market check."
+    enabled: OptionalSetting[bool] = Field(
+        default=None, description="Enable or disable depth of market check."
     )
-    bids_to_ask_delta: float | MISSING = Field(
-        default=MISSING, ge=0, description="Delta between bids and asks to consider."
+    bids_to_ask_delta: OptionalSetting[float] = Field(
+        default=None, ge=0, description="Delta between bids and asks to consider."
     )
 
 
-class EntryPricingConfig(_ConfigModel):
+class EntryPricingConfig(ConfigModel):
     """Configuration for entry pricing."""
 
-    price_last_balance: float | MISSING = Field(
-        default=MISSING, ge=0, le=1, description="Balance ratio for the last price."
+    price_last_balance: OptionalSetting[float] = Field(
+        default=None, ge=0, le=1, description="Balance ratio for the last price."
     )
     price_side: Annotated[str, Choices(PRICING_SIDES)] = Field(
         default="same", description="Side of the price to use (e.g., bid, ask, same)."
     )
-    use_order_book: bool | MISSING = Field(
-        default=MISSING, description="Whether to use the order book for pricing."
+    use_order_book: OptionalSetting[bool] = Field(
+        default=None, description="Whether to use the order book for pricing."
     )
-    order_book_top: int | MISSING = Field(
-        default=MISSING, ge=1, le=50, description="Top N levels of the order book to consider."
+    order_book_top: OptionalSetting[int] = Field(
+        default=None, ge=1, le=50, description="Top N levels of the order book to consider."
     )
-    check_depth_of_market: DepthOfMarketConfig | MISSING = Field(
-        default=MISSING, description="Configuration for checking the depth of the market."
+    check_depth_of_market: Section[DepthOfMarketConfig] = Field(
+        description="Configuration for checking the depth of the market."
     )
 
 
-class ExitPricingConfig(_ConfigModel):
+class ExitPricingConfig(ConfigModel):
     """Configuration for exit pricing."""
 
     price_side: Annotated[str, Choices(PRICING_SIDES)] = Field(
         default="same", description="Side of the price to use (e.g., bid, ask, same)."
     )
-    price_last_balance: float | MISSING = Field(
-        default=MISSING, ge=0, le=1, description="Balance ratio for the last price."
+    price_last_balance: OptionalSetting[float] = Field(
+        default=None, ge=0, le=1, description="Balance ratio for the last price."
     )
-    use_order_book: bool | MISSING = Field(
-        default=MISSING, description="Whether to use the order book for pricing."
+    use_order_book: OptionalSetting[bool] = Field(
+        default=None, description="Whether to use the order book for pricing."
     )
-    order_book_top: int | MISSING = Field(
-        default=MISSING, ge=1, le=50, description="Top N levels of the order book to consider."
+    order_book_top: OptionalSetting[int] = Field(
+        default=None, ge=1, le=50, description="Top N levels of the order book to consider."
     )
 
 
-class OrderTypesConfig(_ConfigModel):
+class OrderTypesConfig(ConfigModel):
     """Configuration of order types."""
 
     entry: Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)] = Field(
@@ -169,11 +127,11 @@ class OrderTypesConfig(_ConfigModel):
     exit: Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)] = Field(
         description="Order type for exit (e.g., limit, market)."
     )
-    force_exit: Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)] | MISSING = Field(
-        default=MISSING, description="Order type for forced exit (e.g., limit, market)."
+    force_exit: OptionalSetting[Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)]] = Field(
+        default=None, description="Order type for forced exit (e.g., limit, market)."
     )
-    force_entry: Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)] | MISSING = Field(
-        default=MISSING, description="Order type for forced entry (e.g., limit, market)."
+    force_entry: OptionalSetting[Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)]] = Field(
+        default=None, description="Order type for forced entry (e.g., limit, market)."
     )
     emergency_exit: Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)] = Field(
         default="market", description="Order type for emergency exit (e.g., limit, market)."
@@ -182,18 +140,18 @@ class OrderTypesConfig(_ConfigModel):
         description="Order type for stop loss (e.g., limit, market)."
     )
     stoploss_on_exchange: bool = Field(description="Whether to place stop loss on the exchange.")
-    stoploss_price_type: Annotated[str, Choices(STOPLOSS_PRICE_TYPES)] | MISSING = Field(
-        default=MISSING, description="Price type for stop loss (e.g., last, mark, index)."
+    stoploss_price_type: OptionalSetting[Annotated[str, Choices(STOPLOSS_PRICE_TYPES)]] = Field(
+        default=None, description="Price type for stop loss (e.g., last, mark, index)."
     )
-    stoploss_on_exchange_interval: float | MISSING = Field(
-        default=MISSING, description="Interval for stop loss on exchange in seconds."
+    stoploss_on_exchange_interval: OptionalSetting[float] = Field(
+        default=None, description="Interval for stop loss on exchange in seconds."
     )
-    stoploss_on_exchange_limit_ratio: float | MISSING = Field(
-        default=MISSING, ge=0.0, le=1.0, description="Limit ratio for stop loss on exchange."
+    stoploss_on_exchange_limit_ratio: OptionalSetting[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Limit ratio for stop loss on exchange."
     )
 
 
-class OrderTimeInForceConfig(_ConfigModel):
+class OrderTimeInForceConfig(ConfigModel):
     """Time in force configuration for orders."""
 
     entry: Annotated[str, Choices(ORDERTIF_POSSIBILITIES)] = Field(
@@ -204,30 +162,30 @@ class OrderTimeInForceConfig(_ConfigModel):
     )
 
 
-class CoingeckoConfig(_ConfigModel):
+class CoingeckoConfig(ConfigModel):
     """Configuration for CoinGecko API."""
 
     is_demo: bool = Field(default=True, description="Whether to use CoinGecko in demo mode.")
     api_key: str = Field(description="API key for accessing CoinGecko.")
 
 
-class ExchangeWsConfig(_ConfigModel):
+class ExchangeWsConfig(ConfigModel):
     model_config = ConfigDict(extra="forbid")
 
-    ohlcv: bool | MISSING = Field(default=MISSING)
-    orderbook: bool | MISSING = Field(default=MISSING)
+    ohlcv: OptionalSetting[bool] = Field(default=None)
+    orderbook: OptionalSetting[bool] = Field(default=None)
 
 
-class ExchangeConfig(_ConfigModel):
+class ExchangeConfig(ConfigModel):
     """Exchange configuration settings."""
 
     name: str = Field(description="Name of the exchange.")
-    api_key: str | MISSING | None = Field(
-        default=MISSING,
+    api_key: NullableSetting[str] = Field(
+        default=None,
         description=f"API key for the exchange. {_VIA_ENV} FREQTRADE__EXCHANGE__API_KEY",
     )
-    key: str | MISSING | None = Field(
-        default=MISSING,
+    key: NullableSetting[str] = Field(
+        default=None,
         description=(
             f"API key for the exchange. {_VIA_ENV} FREQTRADE__EXCHANGE__KEY "
             "Deprecated, use api_key instead."
@@ -243,35 +201,35 @@ class ExchangeConfig(_ConfigModel):
             f"Password for the exchange, if required. {_VIA_ENV} FREQTRADE__EXCHANGE__PASSWORD"
         ),
     )
-    uid: str | MISSING | None = Field(
-        default=MISSING,
+    uid: NullableSetting[str] = Field(
+        default=None,
         description=f"User ID for the exchange, if required. {_VIA_ENV} FREQTRADE__EXCHANGE__UID",
     )
-    account_id: str | MISSING | None = Field(
-        default=MISSING,
+    account_id: NullableSetting[str] = Field(
+        default=None,
         description=(
             f"Account ID for the exchange, if required. {_VIA_ENV} FREQTRADE__EXCHANGE__ACCOUNT_ID"
         ),
     )
-    wallet_address: str | MISSING | None = Field(
-        default=MISSING,
+    wallet_address: NullableSetting[str] = Field(
+        default=None,
         description=(
             "Wallet address for the exchange, if required. Usually used by DEX "
             f"exchanges. {_VIA_ENV} FREQTRADE__EXCHANGE__WALLET_ADDRESS"
         ),
     )
-    private_key: str | MISSING | None = Field(
-        default=MISSING,
+    private_key: NullableSetting[str] = Field(
+        default=None,
         description=(
             "Private key for the exchange, if required. Usually used by DEX "
             f"exchanges. {_VIA_ENV} FREQTRADE__EXCHANGE__PRIVATE_KEY"
         ),
     )
-    pair_whitelist: UniqueList[str] | MISSING = Field(
-        default=MISSING, description="List of whitelisted trading pairs."
+    pair_whitelist: OptionalSetting[UniqueList[str]] = Field(
+        default=None, description="List of whitelisted trading pairs."
     )
-    pair_blacklist: UniqueList[str] | MISSING = Field(
-        default=MISSING, description="List of blacklisted trading pairs."
+    pair_blacklist: OptionalSetting[UniqueList[str]] = Field(
+        default=None, description="List of blacklisted trading pairs."
     )
     log_responses: bool = Field(
         default=False,
@@ -288,11 +246,11 @@ class ExchangeConfig(_ConfigModel):
             '{"ohlcv": true, "orderbook": false}).'
         ),
     )
-    unknown_fee_rate: float | MISSING = Field(
-        default=MISSING, description="Fee rate for unknown markets."
+    unknown_fee_rate: OptionalSetting[float] = Field(
+        default=None, description="Fee rate for unknown markets."
     )
-    outdated_offset: int | MISSING = Field(
-        default=MISSING, ge=1, description="Offset for outdated data in minutes."
+    outdated_offset: OptionalSetting[int] = Field(
+        default=None, ge=1, description="Offset for outdated data in minutes."
     )
     markets_refresh_interval: int = Field(
         default=60, description="Interval for refreshing market data in minutes."
@@ -311,54 +269,54 @@ class ExchangeConfig(_ConfigModel):
             "Requires the `orderflow` configuration section."
         ),
     )
-    ccxt_config: dict[str, Any] | MISSING = Field(
-        default=MISSING,
+    ccxt_config: OptionalSetting[dict[str, Any]] = Field(
+        default=None,
         description=(
             "CCXT configuration settings - applicable to both synchronous and asynchronous usage."
         ),
     )
-    ccxt_async_config: dict[str, Any] | MISSING = Field(
-        default=MISSING,
+    ccxt_async_config: OptionalSetting[dict[str, Any]] = Field(
+        default=None,
         description=(
             "CCXT asynchronous configuration settings. Usually ccxt_config should be used instead."
         ),
     )
-    ccxt_sync_config: dict[str, Any] | MISSING = Field(
-        default=MISSING,
+    ccxt_sync_config: OptionalSetting[dict[str, Any]] = Field(
+        default=None,
         description=(
             "CCXT synchronous configuration settings. Usually ccxt_config should be used instead."
         ),
     )
 
 
-class InformativeExchangeConfig(_ConfigModel):
+class InformativeExchangeConfig(ConfigModel):
     """Settings for an informative exchange. Read-only - credentials are not allowed."""
 
     model_config = ConfigDict(extra="forbid")
 
-    trading_mode: Annotated[str, Choices(TRADING_MODES)] | MISSING = Field(
-        default=MISSING,
+    trading_mode: OptionalSetting[Annotated[str, Choices(TRADING_MODES)]] = Field(
+        default=None,
         description="Trading mode for this exchange. Defaults to the bot's trading mode.",
     )
-    ccxt_config: dict[str, Any] | MISSING = Field(
-        default=MISSING, description=ExchangeConfig.model_fields["ccxt_config"].description
+    ccxt_config: OptionalSetting[dict[str, Any]] = Field(
+        default=None, description=ExchangeConfig.model_fields["ccxt_config"].description
     )
-    ccxt_async_config: dict[str, Any] | MISSING = Field(
-        default=MISSING, description=ExchangeConfig.model_fields["ccxt_async_config"].description
+    ccxt_async_config: OptionalSetting[dict[str, Any]] = Field(
+        default=None, description=ExchangeConfig.model_fields["ccxt_async_config"].description
     )
-    ccxt_sync_config: dict[str, Any] | MISSING = Field(
-        default=MISSING, description=ExchangeConfig.model_fields["ccxt_sync_config"].description
+    ccxt_sync_config: OptionalSetting[dict[str, Any]] = Field(
+        default=None, description=ExchangeConfig.model_fields["ccxt_sync_config"].description
     )
-    enable_ws: bool | ExchangeWsConfig | MISSING = Field(
-        default=MISSING, description=ExchangeConfig.model_fields["enable_ws"].description
+    enable_ws: OptionalSetting[bool | ExchangeWsConfig] = Field(
+        default=None, description=ExchangeConfig.model_fields["enable_ws"].description
     )
-    markets_refresh_interval: int | MISSING = Field(
-        default=MISSING,
+    markets_refresh_interval: OptionalSetting[int] = Field(
+        default=None,
         description=ExchangeConfig.model_fields["markets_refresh_interval"].description,
     )
 
 
-class LogConfig(_ConfigModel):
+class LogConfig(ConfigModel):
     """Logging configuration, following the `logging.config.dictConfig` format."""
 
     version: Literal[1]
@@ -367,14 +325,14 @@ class LogConfig(_ConfigModel):
     root: dict[str, Any]
 
 
-class FreqaiSvmParams(_ConfigModel):
+class FreqaiSvmParams(ConfigModel):
     """All parameters available in Sklearn's `SGDOneClassSVM()`."""
 
     shuffle: bool = Field(default=False, description="Whether to shuffle data before applying SVM.")
     nu: float = Field(default=0.1)
 
 
-class FreqaiFeatureParameters(_ConfigModel):
+class FreqaiFeatureParameters(ConfigModel):
     """The parameters used to engineer the feature set"""
 
     include_corr_pairlist: list[Any] = Field(
@@ -386,8 +344,8 @@ class FreqaiFeatureParameters(_ConfigModel):
             "`feature_engineering_expand_*()` will be created for."
         )
     )
-    label_period_candles: int | MISSING = Field(
-        default=MISSING,
+    label_period_candles: OptionalSetting[int] = Field(
+        default=None,
         description=(
             "Number of candles into the future to use for labeling the period. This "
             "can be used in `set_freqai_targets()`."
@@ -416,8 +374,8 @@ class FreqaiFeatureParameters(_ConfigModel):
             " Component Analysis"
         ),
     )
-    indicator_periods_candles: list[Annotated[float, Field(ge=1)]] | MISSING = Field(
-        default=MISSING,
+    indicator_periods_candles: OptionalSetting[list[Annotated[float, Field(ge=1)]]] = Field(
+        default=None,
         description=(
             "Time periods to calculate indicators for. The indicators are added to "
             "the base indicator dataset."
@@ -429,8 +387,8 @@ class FreqaiFeatureParameters(_ConfigModel):
     plot_feature_importances: int = Field(
         default=0, description="Create feature importance plots for each model."
     )
-    svm_params: FreqaiSvmParams | MISSING = Field(
-        default=MISSING, description="All parameters available in Sklearn's `SGDOneClassSVM()`."
+    svm_params: Section[FreqaiSvmParams] = Field(
+        description="All parameters available in Sklearn's `SGDOneClassSVM()`."
     )
     shuffle_after_split: bool = Field(
         default=False,
@@ -447,28 +405,28 @@ class FreqaiFeatureParameters(_ConfigModel):
     )
 
 
-class FreqaiDataSplitParameters(_ConfigModel):
-    test_size: float | MISSING = Field(default=MISSING)
-    random_state: int | MISSING = Field(default=MISSING)
+class FreqaiDataSplitParameters(ConfigModel):
+    test_size: OptionalSetting[float] = Field(default=None)
+    random_state: OptionalSetting[int] = Field(default=None)
     shuffle: bool = Field(default=False)
 
 
-class FreqaiRewardParameters(_ConfigModel):
+class FreqaiRewardParameters(ConfigModel):
     """Parameters for configuring the reward model."""
 
     rr: float = Field(default=1, description="Reward ratio parameter.")
     profit_aim: float = Field(default=0.025, description="Profit aim parameter.")
 
 
-class FreqaiRLConfig(_ConfigModel):
+class FreqaiRLConfig(ConfigModel):
     drop_ohlc_from_features: bool = Field(
         default=False, description="Do not include the normalized ohlc data in the feature set."
     )
-    train_cycles: int | MISSING = Field(
-        default=MISSING, description="Number of training cycles to perform."
+    train_cycles: OptionalSetting[int] = Field(
+        default=None, description="Number of training cycles to perform."
     )
-    max_trade_duration_candles: int | MISSING = Field(
-        default=MISSING,
+    max_trade_duration_candles: OptionalSetting[int] = Field(
+        default=None,
         description="Guides the agent training to keep trades below desired length.",
     )
     add_state_info: bool = Field(
@@ -496,12 +454,12 @@ class FreqaiRLConfig(_ConfigModel):
     progress_bar: bool = Field(
         default=True, description="Display a progress bar with the current progress."
     )
-    model_reward_parameters: FreqaiRewardParameters | MISSING = Field(
-        default=MISSING, description="Parameters for configuring the reward model."
+    model_reward_parameters: Section[FreqaiRewardParameters] = Field(
+        description="Parameters for configuring the reward model."
     )
 
 
-class FreqaiConfig(_ConfigModel):
+class FreqaiConfig(ConfigModel):
     enabled: bool = Field(default=False, description="Whether freqAI is enabled.")
     identifier: str = Field(
         description="A unique ID for the current model. Must be changed when modifying features.",
@@ -535,15 +493,15 @@ class FreqaiConfig(_ConfigModel):
     save_backtest_models: bool = Field(
         default=False, description="Save models to disk when running backtesting."
     )
-    fit_live_predictions_candles: int | MISSING = Field(
-        default=MISSING,
+    fit_live_predictions_candles: OptionalSetting[int] = Field(
+        default=None,
         description=(
             "Number of historical candles to use for computing target (label) "
             "statistics from prediction data, instead of from the training dataset."
         ),
     )
-    data_kitchen_thread_count: int | MISSING = Field(
-        default=MISSING,
+    data_kitchen_thread_count: OptionalSetting[int] = Field(
+        default=None,
         description=(
             "Designate the number of threads you want to use for data processing "
             "(outlier methods, normalization, etc.)."
@@ -578,17 +536,17 @@ class FreqaiConfig(_ConfigModel):
     data_split_parameters: FreqaiDataSplitParameters = Field(
         description="Additional parameters for scikit-learn's test_train_split() function."
     )
-    model_training_parameters: dict[str, Any] | MISSING = Field(
-        default=MISSING,
+    model_training_parameters: OptionalSetting[dict[str, Any]] = Field(
+        default=None,
         description=(
             "Flexible dictionary that includes all parameters available by the "
             "selected model library. "
         ),
     )
-    rl_config: FreqaiRLConfig | MISSING = Field(default=MISSING)
+    rl_config: Section[FreqaiRLConfig]
 
 
-class ProducerConfig(_ConfigModel):
+class ProducerConfig(ConfigModel):
     name: str = Field(description="Name of the producer.")
     host: str = Field(description="Host of the producer.")
     port: int = Field(default=8080, ge=0, le=65535, description="Port of the producer.")
@@ -605,7 +563,7 @@ class ProducerConfig(_ConfigModel):
     )
 
 
-class ExternalMessageConsumerConfig(_ConfigModel):
+class ExternalMessageConsumerConfig(ConfigModel):
     """Configuration for external message consumer."""
 
     enabled: bool = Field(
@@ -614,14 +572,14 @@ class ExternalMessageConsumerConfig(_ConfigModel):
     producers: list[ProducerConfig] = Field(
         description="List of producers for the external message consumer."
     )
-    wait_timeout: int | MISSING = Field(
-        default=MISSING, ge=0, description="Wait timeout in seconds."
+    wait_timeout: OptionalSetting[int] = Field(
+        default=None, ge=0, description="Wait timeout in seconds."
     )
-    sleep_time: int | MISSING = Field(
-        default=MISSING, ge=0, description="Sleep time in seconds before retrying to connect."
+    sleep_time: OptionalSetting[int] = Field(
+        default=None, ge=0, description="Sleep time in seconds before retrying to connect."
     )
-    ping_timeout: int | MISSING = Field(
-        default=MISSING, ge=0, description="Ping timeout in seconds."
+    ping_timeout: OptionalSetting[int] = Field(
+        default=None, ge=0, description="Ping timeout in seconds."
     )
     remove_entry_exit_signals: bool = Field(
         default=False, description="Remove signal columns from the dataframe (set them to 0)"
@@ -634,47 +592,47 @@ class ExternalMessageConsumerConfig(_ConfigModel):
     )
 
 
-class ExperimentalConfig(_ConfigModel):
+class ExperimentalConfig(ConfigModel):
     """Experimental configuration."""
 
-    block_bad_exchanges: bool | MISSING = Field(default=MISSING)
+    block_bad_exchanges: OptionalSetting[bool] = Field(default=None)
 
 
-class PairlistConfig(_ConfigModel):
+class PairlistConfig(ConfigModel):
     method: Annotated[str, Choices(AVAILABLE_PAIRLISTS)] = Field(
         description="Method used for generating the pairlist."
     )
 
 
-class TelegramNotificationSettings(_ConfigModel):
+class TelegramNotificationSettings(ConfigModel):
     """Settings for different types of notifications."""
 
-    status: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] | MISSING = Field(
-        default=MISSING, description="Telegram setting for status updates."
+    status: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
+        default=None, description="Telegram setting for status updates."
     )
-    warning: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] | MISSING = Field(
-        default=MISSING, description="Telegram setting for warnings."
+    warning: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
+        default=None, description="Telegram setting for warnings."
     )
-    startup: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] | MISSING = Field(
-        default=MISSING, description="Telegram setting for startup messages."
+    startup: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
+        default=None, description="Telegram setting for startup messages."
     )
-    entry: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] | MISSING = Field(
-        default=MISSING, description="Telegram setting for entry signals."
+    entry: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
+        default=None, description="Telegram setting for entry signals."
     )
     entry_fill: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] = Field(
         default="off", description="Telegram setting for entry fill signals."
     )
-    entry_cancel: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] | MISSING = Field(
-        default=MISSING, description="Telegram setting for entry cancel signals."
+    entry_cancel: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
+        default=None, description="Telegram setting for entry cancel signals."
     )
-    exit: str | dict[str, Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] | MISSING = Field(
-        default=MISSING, description="Telegram setting for exit signals."
+    exit: OptionalSetting[str | dict[str, Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]]] = (
+        Field(default=None, description="Telegram setting for exit signals.")
     )
     exit_fill: str | dict[str, Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
         default="on", description="Telegram setting for exit fill signals."
     )
-    exit_cancel: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] | MISSING = Field(
-        default=MISSING, description="Telegram setting for exit cancel signals."
+    exit_cancel: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
+        default=None, description="Telegram setting for exit cancel signals."
     )
     protection_trigger: Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)] = Field(
         default="on", description="Telegram setting for protection triggers."
@@ -687,7 +645,7 @@ class TelegramNotificationSettings(_ConfigModel):
     )
 
 
-class TelegramConfig(_ConfigModel):
+class TelegramConfig(ConfigModel):
     """Telegram settings."""
 
     enabled: bool = Field(description="Enable Telegram notifications.")
@@ -695,68 +653,70 @@ class TelegramConfig(_ConfigModel):
     chat_id: str = Field(
         description=f"Telegram chat or group ID. {_VIA_ENV} FREQTRADE__TELEGRAM__CHAT_ID"
     )
-    topic_id: str | MISSING = Field(
-        default=MISSING,
+    topic_id: OptionalSetting[str] = Field(
+        default=None,
         description=(
             f"Telegram topic ID - only applicable for group chats. {_VIA_ENV} "
             "FREQTRADE__TELEGRAM__TOPIC_ID"
         ),
     )
-    authorized_users: UniqueList[str] | MISSING = Field(
-        default=MISSING, description="Authorized users for the bot."
+    authorized_users: OptionalSetting[UniqueList[str]] = Field(
+        default=None, description="Authorized users for the bot."
     )
     allow_custom_messages: bool = Field(
         default=True, description="Allow sending custom messages from the Strategy."
     )
-    balance_dust_level: float | MISSING = Field(
-        default=MISSING, ge=0.0, description="Minimum balance level to consider as dust."
+    balance_dust_level: OptionalSetting[float] = Field(
+        default=None, ge=0.0, description="Minimum balance level to consider as dust."
     )
     notification_settings: TelegramNotificationSettings = Field(
         default={},
         validate_default=True,
         description="Settings for different types of notifications.",
     )
-    reload: bool | MISSING = Field(
-        default=MISSING, description="Add Reload button to certain messages."
+    reload: OptionalSetting[bool] = Field(
+        default=None, description="Add Reload button to certain messages."
     )
 
 
-class WebhookConfig(_ConfigModel):
+class WebhookConfig(ConfigModel):
     """Webhook settings."""
 
-    enabled: bool | MISSING = Field(default=MISSING, description="Enable webhook notifications.")
-    url: str | MISSING = Field(
-        default=MISSING, description=f"Webhook URL. {_VIA_ENV} FREQTRADE__WEBHOOK__URL"
+    enabled: OptionalSetting[bool] = Field(
+        default=None, description="Enable webhook notifications."
+    )
+    url: OptionalSetting[str] = Field(
+        default=None, description=f"Webhook URL. {_VIA_ENV} FREQTRADE__WEBHOOK__URL"
     )
     format: Annotated[str, Choices(WEBHOOK_FORMAT_OPTIONS)] = Field(default="form")
-    retries: int | MISSING = Field(default=MISSING, ge=0)
-    retry_delay: float | MISSING = Field(default=MISSING, ge=0)
-    status: dict[str, Any] | MISSING = Field(default=MISSING)
-    warning: dict[str, Any] | MISSING = Field(default=MISSING)
-    exception: dict[str, Any] | MISSING = Field(default=MISSING)
-    startup: dict[str, Any] | MISSING = Field(default=MISSING)
-    entry: dict[str, Any] | MISSING = Field(default=MISSING)
-    entry_fill: dict[str, Any] | MISSING = Field(default=MISSING)
-    entry_cancel: dict[str, Any] | MISSING = Field(default=MISSING)
-    exit: dict[str, Any] | MISSING = Field(default=MISSING)
-    exit_fill: dict[str, Any] | MISSING = Field(default=MISSING)
-    exit_cancel: dict[str, Any] | MISSING = Field(default=MISSING)
-    protection_trigger: dict[str, Any] | MISSING = Field(default=MISSING)
-    protection_trigger_global: dict[str, Any] | MISSING = Field(default=MISSING)
-    liquidation_warning: dict[str, Any] | MISSING = Field(default=MISSING)
-    strategy_msg: dict[str, Any] | MISSING = Field(default=MISSING)
-    whitelist: dict[str, Any] | MISSING = Field(default=MISSING)
-    analyzed_df: dict[str, Any] | MISSING = Field(default=MISSING)
-    full_analyzed_df: dict[str, Any] | MISSING = Field(default=MISSING)
-    new_candle: dict[str, Any] | MISSING = Field(default=MISSING)
+    retries: OptionalSetting[int] = Field(default=None, ge=0)
+    retry_delay: OptionalSetting[float] = Field(default=None, ge=0)
+    status: OptionalSetting[dict[str, Any]] = Field(default=None)
+    warning: OptionalSetting[dict[str, Any]] = Field(default=None)
+    exception: OptionalSetting[dict[str, Any]] = Field(default=None)
+    startup: OptionalSetting[dict[str, Any]] = Field(default=None)
+    entry: OptionalSetting[dict[str, Any]] = Field(default=None)
+    entry_fill: OptionalSetting[dict[str, Any]] = Field(default=None)
+    entry_cancel: OptionalSetting[dict[str, Any]] = Field(default=None)
+    exit: OptionalSetting[dict[str, Any]] = Field(default=None)
+    exit_fill: OptionalSetting[dict[str, Any]] = Field(default=None)
+    exit_cancel: OptionalSetting[dict[str, Any]] = Field(default=None)
+    protection_trigger: OptionalSetting[dict[str, Any]] = Field(default=None)
+    protection_trigger_global: OptionalSetting[dict[str, Any]] = Field(default=None)
+    liquidation_warning: OptionalSetting[dict[str, Any]] = Field(default=None)
+    strategy_msg: OptionalSetting[dict[str, Any]] = Field(default=None)
+    whitelist: OptionalSetting[dict[str, Any]] = Field(default=None)
+    analyzed_df: OptionalSetting[dict[str, Any]] = Field(default=None)
+    full_analyzed_df: OptionalSetting[dict[str, Any]] = Field(default=None)
+    new_candle: OptionalSetting[dict[str, Any]] = Field(default=None)
 
 
-class DiscordConfig(_ConfigModel):
+class DiscordConfig(ConfigModel):
     """Discord settings."""
 
-    enabled: bool | MISSING = Field(default=MISSING)
-    webhook_url: str | MISSING = Field(
-        default=MISSING,
+    enabled: OptionalSetting[bool] = Field(default=None)
+    webhook_url: OptionalSetting[str] = Field(
+        default=None,
         description=f"Discord webhook URL. {_VIA_ENV} FREQTRADE__DISCORD__WEBHOOK_URL",
     )
     exit_fill: list[dict[str, Any]] = Field(
@@ -793,7 +753,7 @@ class DiscordConfig(_ConfigModel):
     )
 
 
-class ApiServerConfig(_ConfigModel):
+class ApiServerConfig(ConfigModel):
     """API server settings."""
 
     enabled: bool = Field(description="Whether the API server is enabled.")
@@ -803,32 +763,32 @@ class ApiServerConfig(_ConfigModel):
     listen_port: int = Field(ge=1024, le=65535, description="Port the API server listens on.")
     username: str = Field(description="Username for API server authentication.")
     password: str = Field(description="Password for API server authentication.")
-    ws_token: str | list[str] | MISSING = Field(
-        default=MISSING, description="WebSocket token for API server."
+    ws_token: OptionalSetting[str | list[str]] = Field(
+        default=None, description="WebSocket token for API server."
     )
     jwt_secret_key: str = Field(
         min_length=32,
         description="Secret key for JWT authentication.",
     )
-    CORS_origins: list[str] | MISSING = Field(
-        default=MISSING, description="List of allowed CORS origins."
+    CORS_origins: OptionalSetting[list[str]] = Field(
+        default=None, description="List of allowed CORS origins."
     )
-    verbosity: Annotated[str, Choices(["error", "info"])] | MISSING = Field(
-        default=MISSING, description="Logging verbosity level."
+    verbosity: OptionalSetting[Annotated[str, Choices(["error", "info"])]] = Field(
+        default=None, description="Logging verbosity level."
     )
 
 
-class InternalsConfig(_ConfigModel):
+class InternalsConfig(ConfigModel):
     """Internal settings."""
 
-    process_throttle_secs: int | MISSING = Field(
-        default=MISSING, description="Minimum loop duration for one bot iteration in seconds."
+    process_throttle_secs: OptionalSetting[int] = Field(
+        default=None, description="Minimum loop duration for one bot iteration in seconds."
     )
-    interval: int | MISSING = Field(default=MISSING, description="Interval time in seconds.")
-    sd_notify: bool | MISSING = Field(default=MISSING, description="Enable systemd notify.")
+    interval: OptionalSetting[int] = Field(default=None, description="Interval time in seconds.")
+    sd_notify: OptionalSetting[bool] = Field(default=None, description="Enable systemd notify.")
 
 
-class OrderflowConfig(_ConfigModel):
+class OrderflowConfig(ConfigModel):
     """Settings related to order flow."""
 
     cache_size: float = Field(
@@ -843,33 +803,33 @@ class OrderflowConfig(_ConfigModel):
     imbalance_ratio: float = Field(ge=0.0, description="Ratio threshold for imbalance.")
 
 
-class FtConfig(_ConfigModel):
+class FtConfig(ConfigModel):
     """The freqtrade configuration."""
 
-    max_open_trades: float | MISSING = Field(
-        default=MISSING, ge=-1, description="Maximum number of open trades. -1 for unlimited."
+    max_open_trades: OptionalSetting[float] = Field(
+        default=None, ge=-1, description="Maximum number of open trades. -1 for unlimited."
     )
-    timeframe: str | MISSING = Field(
-        default=MISSING,
+    timeframe: OptionalSetting[str] = Field(
+        default=None,
         description=(
             f"The timeframe to use (e.g `1m`, `5m`, `15m`, `30m`, `1h` ...). {_IN_STRATEGY}"
         ),
     )
-    proxy_coin: str | MISSING = Field(
-        default=MISSING,
+    proxy_coin: OptionalSetting[str] = Field(
+        default=None,
         description="Proxy coin - must be used for specific futures modes (e.g. BNFCR)",
     )
-    stake_currency: str | MISSING = Field(default=MISSING, description="Currency used for staking.")
-    stake_amount: (
-        Annotated[float, Field(ge=0.0001)]
-        | Annotated[str, Choices([UNLIMITED_STAKE_AMOUNT])]
-        | MISSING
-    ) = Field(default=MISSING, description="Amount to stake per trade.")
+    stake_currency: OptionalSetting[str] = Field(
+        default=None, description="Currency used for staking."
+    )
+    stake_amount: OptionalSetting[
+        Annotated[float, Field(ge=0.0001)] | Annotated[str, Choices([UNLIMITED_STAKE_AMOUNT])]
+    ] = Field(default=None, description="Amount to stake per trade.")
     tradable_balance_ratio: float = Field(
         default=0.99, ge=0.0, le=1, description="Ratio of balance that is tradable."
     )
-    available_capital: float | MISSING = Field(
-        default=MISSING, ge=0, description="Total capital available for trading."
+    available_capital: OptionalSetting[float] = Field(
+        default=None, ge=0, description="Total capital available for trading."
     )
     amend_last_stake_amount: bool = Field(
         default=False, description="Whether to amend the last stake amount."
@@ -877,96 +837,98 @@ class FtConfig(_ConfigModel):
     last_stake_amount_min_ratio: float = Field(
         default=0.5, ge=0.0, le=1.0, description="Minimum ratio for the last stake amount."
     )
-    fiat_display_currency: Annotated[str, Choices(SUPPORTED_FIAT)] | MISSING = Field(
-        default=MISSING, description="Fiat currency for display purposes."
+    fiat_display_currency: OptionalSetting[Annotated[str, Choices(SUPPORTED_FIAT)]] = Field(
+        default=None, description="Fiat currency for display purposes."
     )
-    dry_run: bool | MISSING = Field(default=MISSING, description="Enable or disable dry run mode.")
+    dry_run: OptionalSetting[bool] = Field(
+        default=None, description="Enable or disable dry run mode."
+    )
     dry_run_wallet: float | dict[Annotated[str, Field(pattern=r"^[a-zA-Z0-9]+$")], float] = Field(
         default=DRY_RUN_WALLET, description="Initial wallet balance for dry run mode."
     )
     cancel_open_orders_on_exit: bool = Field(
         default=False, description="Cancel open orders when exiting."
     )
-    process_only_new_candles: bool | MISSING = Field(
-        default=MISSING, description="Process only new candles."
+    process_only_new_candles: OptionalSetting[bool] = Field(
+        default=None, description="Process only new candles."
     )
-    minimal_roi: dict[Annotated[str, Field(pattern=r"^[0-9.]+$")], float] | MISSING = Field(
-        default=MISSING, description=f"Minimum return on investment. {_IN_STRATEGY}"
+    minimal_roi: OptionalSetting[dict[Annotated[str, Field(pattern=r"^[0-9.]+$")], float]] = Field(
+        default=None, description=f"Minimum return on investment. {_IN_STRATEGY}"
     )
-    amount_reserve_percent: float | MISSING = Field(
-        default=MISSING, ge=0.0, le=0.5, description="Percentage of amount to reserve."
+    amount_reserve_percent: OptionalSetting[float] = Field(
+        default=None, ge=0.0, le=0.5, description="Percentage of amount to reserve."
     )
-    stoploss: float | MISSING = Field(
-        default=MISSING,
+    stoploss: OptionalSetting[float] = Field(
+        default=None,
         lt=0,
         description=f"Value (as ratio) to use as Stoploss value. {_IN_STRATEGY}",
     )
-    trailing_stop: bool | MISSING = Field(
-        default=MISSING, description=f"Enable or disable trailing stop. {_IN_STRATEGY}"
+    trailing_stop: OptionalSetting[bool] = Field(
+        default=None, description=f"Enable or disable trailing stop. {_IN_STRATEGY}"
     )
-    trailing_stop_positive: float | MISSING = Field(
-        default=MISSING,
+    trailing_stop_positive: OptionalSetting[float] = Field(
+        default=None,
         ge=0,
         le=1,
         description=f"Positive offset for trailing stop. {_IN_STRATEGY}",
     )
-    trailing_stop_positive_offset: float | MISSING = Field(
-        default=MISSING,
+    trailing_stop_positive_offset: OptionalSetting[float] = Field(
+        default=None,
         ge=0,
         le=1,
         description=f"Offset for trailing stop to activate. {_IN_STRATEGY}",
     )
-    trailing_only_offset_is_reached: bool | MISSING = Field(
-        default=MISSING,
+    trailing_only_offset_is_reached: OptionalSetting[bool] = Field(
+        default=None,
         description=f"Use trailing stop only when offset is reached. {_IN_STRATEGY}",
     )
-    use_exit_signal: bool | MISSING = Field(
-        default=MISSING, description=f"Use exit signal for trades. {_IN_STRATEGY}"
+    use_exit_signal: OptionalSetting[bool] = Field(
+        default=None, description=f"Use exit signal for trades. {_IN_STRATEGY}"
     )
-    exit_profit_only: bool | MISSING = Field(
-        default=MISSING,
+    exit_profit_only: OptionalSetting[bool] = Field(
+        default=None,
         description=(
             "Exit only when in profit. Exit signals are ignored as long as profit is"
             f" < exit_profit_offset. {_IN_STRATEGY}"
         ),
     )
-    exit_profit_offset: float | MISSING = Field(
-        default=MISSING, description=f"Offset for profit exit. {_IN_STRATEGY}"
+    exit_profit_offset: OptionalSetting[float] = Field(
+        default=None, description=f"Offset for profit exit. {_IN_STRATEGY}"
     )
-    recursive_strategy_search: bool | MISSING = Field(
-        default=MISSING, description="Enable recursive strategy search."
+    recursive_strategy_search: OptionalSetting[bool] = Field(
+        default=None, description="Enable recursive strategy search."
     )
-    strategy: str | MISSING | None = Field(
-        default=MISSING,
+    strategy: NullableSetting[str] = Field(
+        default=None,
         description=(
             "Strategy class name (must be available in the user directory under "
             "strategies). Additional search paths can be added via strategy_path."
         ),
     )
-    strategy_path: str | MISSING = Field(
-        default=MISSING, description="Additional lookup path for strategy classes."
+    strategy_path: OptionalSetting[str] = Field(
+        default=None, description="Additional lookup path for strategy classes."
     )
-    user_data_dir: Any | MISSING = Field(
-        default=MISSING, description="Path to the user data directory."
+    user_data_dir: OptionalSetting[Any] = Field(
+        default=None, description="Path to the user data directory."
     )
-    datadir: Any | MISSING = Field(default=MISSING, description="Path to the data directory.")
-    fee: float | MISSING = Field(
-        default=MISSING,
+    datadir: OptionalSetting[Any] = Field(default=None, description="Path to the data directory.")
+    fee: OptionalSetting[float] = Field(
+        default=None,
         ge=0,
         le=0.1,
         description="Trading fee percentage. Can help to simulate slippage in backtesting",
     )
-    ignore_roi_if_entry_signal: bool | MISSING = Field(
-        default=MISSING, description=f"Ignore ROI if entry signal is present. {_IN_STRATEGY}"
+    ignore_roi_if_entry_signal: OptionalSetting[bool] = Field(
+        default=None, description=f"Ignore ROI if entry signal is present. {_IN_STRATEGY}"
     )
-    ignore_buying_expired_candle_after: float | MISSING = Field(
-        default=MISSING, description=f"Ignore buying after candle expiration time. {_IN_STRATEGY}"
+    ignore_buying_expired_candle_after: OptionalSetting[float] = Field(
+        default=None, description=f"Ignore buying after candle expiration time. {_IN_STRATEGY}"
     )
-    trading_mode: Annotated[str, Choices(TRADING_MODES)] | MISSING = Field(
-        default=MISSING, description="Mode of trading (e.g., spot, futures)."
+    trading_mode: OptionalSetting[Annotated[str, Choices(TRADING_MODES)]] = Field(
+        default=None, description="Mode of trading (e.g., spot, futures)."
     )
-    margin_mode: Annotated[str, Choices(MARGIN_MODES)] | MISSING = Field(
-        default=MISSING, description="Margin mode for trading."
+    margin_mode: OptionalSetting[Annotated[str, Choices(MARGIN_MODES)]] = Field(
+        default=None, description="Margin mode for trading."
     )
     reduce_df_footprint: bool = Field(
         default=False,
@@ -978,8 +940,8 @@ class FtConfig(_ConfigModel):
     targeted_trade_amount: float = Field(
         default=20, description="Targeted trade amount for lookahead analysis."
     )
-    lookahead_analysis_exportfilename: str | MISSING = Field(
-        default=MISSING, description="csv Filename for lookahead analysis export."
+    lookahead_analysis_exportfilename: OptionalSetting[str] = Field(
+        default=None, description="csv Filename for lookahead analysis export."
     )
     startup_candle: UniqueList[Any] = Field(
         default=[199, 399, 499, 999, 1999],
@@ -999,23 +961,23 @@ class FtConfig(_ConfigModel):
             "Set to 0 to disable."
         ),
     )
-    backtest_breakdown: list[Annotated[str, Choices(BACKTEST_BREAKDOWNS)]] | MISSING = Field(
-        default=MISSING, description="Breakdown configuration for backtesting."
+    backtest_breakdown: OptionalSetting[list[Annotated[str, Choices(BACKTEST_BREAKDOWNS)]]] = Field(
+        default=None, description="Breakdown configuration for backtesting."
     )
-    backtest_cache: Annotated[str, Choices(BACKTEST_CACHE_AGE)] | MISSING = Field(
-        default=MISSING, description="Load a cached backtest result no older than specified age."
+    backtest_cache: OptionalSetting[Annotated[str, Choices(BACKTEST_CACHE_AGE)]] = Field(
+        default=None, description="Load a cached backtest result no older than specified age."
     )
-    skip_wallet_history_migration: bool | MISSING = Field(
-        default=MISSING, description="Disable wallet history migration."
+    skip_wallet_history_migration: OptionalSetting[bool] = Field(
+        default=None, description="Disable wallet history migration."
     )
-    hyperopt_path: str | MISSING = Field(
-        default=MISSING, description="Specify additional lookup path for Hyperopt Loss functions."
+    hyperopt_path: OptionalSetting[str] = Field(
+        default=None, description="Specify additional lookup path for Hyperopt Loss functions."
     )
-    epochs: int | MISSING = Field(
-        default=MISSING, ge=1, description="Number of training epochs for Hyperopt."
+    epochs: OptionalSetting[int] = Field(
+        default=None, ge=1, description="Number of training epochs for Hyperopt."
     )
-    early_stop: int | MISSING = Field(
-        default=MISSING,
+    early_stop: OptionalSetting[int] = Field(
+        default=None,
         ge=0,
         description="Early stop hyperopt if no improvement after <epochs>. Set to 0 to disable.",
     )
@@ -1026,8 +988,8 @@ class FtConfig(_ConfigModel):
             "includes all spaces except for 'trailing', 'protection', and 'trades'."
         ),
     )
-    analyze_per_epoch: bool | MISSING = Field(
-        default=MISSING, description="Perform analysis after each epoch in Hyperopt."
+    analyze_per_epoch: OptionalSetting[bool] = Field(
+        default=None, description="Perform analysis after each epoch in Hyperopt."
     )
     print_all: bool = Field(
         default=False, description="Print all hyperopt trials, not just the best ones."
@@ -1041,14 +1003,14 @@ class FtConfig(_ConfigModel):
             "used."
         ),
     )
-    hyperopt_random_state: int | MISSING = Field(
-        default=MISSING, ge=0, description="Random state for hyperopt trials."
+    hyperopt_random_state: OptionalSetting[int] = Field(
+        default=None, ge=0, description="Random state for hyperopt trials."
     )
-    hyperopt_min_trades: int | MISSING = Field(
-        default=MISSING, ge=0, description="Minimum number of trades per epoch for hyperopt."
+    hyperopt_min_trades: OptionalSetting[int] = Field(
+        default=None, ge=0, description="Minimum number of trades per epoch for hyperopt."
     )
-    hyperopt_loss: str | MISSING = Field(
-        default=MISSING,
+    hyperopt_loss: OptionalSetting[str] = Field(
+        default=None,
         description=(
             "The class name of the hyperopt loss function class (IHyperOptLoss). "
             "Different functions can generate completely different results, "
@@ -1056,85 +1018,77 @@ class FtConfig(_ConfigModel):
             f"Built-in Hyperopt-loss-functions are: {', '.join(HYPEROPT_LOSS_BUILTIN)}"
         ),
     )
-    bot_name: str | MISSING = Field(
-        default=MISSING, description="Name of the trading bot. Passed via API to a client."
+    bot_name: OptionalSetting[str] = Field(
+        default=None, description="Name of the trading bot. Passed via API to a client."
     )
-    unfilledtimeout: UnfilledTimeoutConfig | MISSING = Field(
-        default=MISSING, description=f"Timeout configuration for unfilled orders. {_IN_STRATEGY}"
+    unfilledtimeout: Section[UnfilledTimeoutConfig] = Field(
+        description=f"Timeout configuration for unfilled orders. {_IN_STRATEGY}"
     )
-    entry_pricing: EntryPricingConfig | MISSING = Field(
-        default=MISSING, description="Configuration for entry pricing."
+    entry_pricing: Section[EntryPricingConfig] = Field(
+        description="Configuration for entry pricing."
     )
-    exit_pricing: ExitPricingConfig | MISSING = Field(
-        default=MISSING, description="Configuration for exit pricing."
-    )
+    exit_pricing: Section[ExitPricingConfig] = Field(description="Configuration for exit pricing.")
     custom_price_max_distance_ratio: float = Field(
         default=0.02,
         ge=0.0,
         le=1,
         description="Maximum distance ratio between current and custom entry or exit price.",
     )
-    order_types: OrderTypesConfig | MISSING = Field(
-        default=MISSING, description=f"Configuration of order types. {_IN_STRATEGY}"
+    order_types: Section[OrderTypesConfig] = Field(
+        description=f"Configuration of order types. {_IN_STRATEGY}"
     )
-    order_time_in_force: OrderTimeInForceConfig | MISSING = Field(
-        default=MISSING, description=f"Time in force configuration for orders. {_IN_STRATEGY}"
+    order_time_in_force: Section[OrderTimeInForceConfig] = Field(
+        description=f"Time in force configuration for orders. {_IN_STRATEGY}"
     )
-    coingecko: CoingeckoConfig | MISSING = Field(
-        default=MISSING, description="Configuration for CoinGecko API."
-    )
-    exchange: ExchangeConfig | MISSING = Field(
-        default=MISSING, description="Exchange configuration."
-    )
-    informative_exchanges: dict[str, InformativeExchangeConfig] | MISSING = Field(
-        default=MISSING,
+    coingecko: Section[CoingeckoConfig] = Field(description="Configuration for CoinGecko API.")
+    exchange: Section[ExchangeConfig] = Field(description="Exchange configuration.")
+    informative_exchanges: OptionalSetting[dict[str, InformativeExchangeConfig]] = Field(
+        default=None,
         description=(
             "Optional settings for exchanges used via `@informative(..., "
             "exchange=...)`, keyed by exchange name. Informative exchanges are "
             "read-only and never use credentials. Only needed to override defaults."
         ),
     )
-    log_config: LogConfig | MISSING = Field(default=MISSING, description="Logging configuration.")
-    freqaimodel: str | MISSING | None = Field(
-        default=MISSING,
+    log_config: Section[LogConfig] = Field(description="Logging configuration.")
+    freqaimodel: NullableSetting[str] = Field(
+        default=None,
         description=(
             "FreqAI model class name (must be available in the user directory under "
             "freqaimodels). Additional search paths can be added via "
             "freqaimodel_path."
         ),
     )
-    freqaimodel_path: str | MISSING = Field(
-        default=MISSING, description="Additional lookup path for FreqAI model classes."
+    freqaimodel_path: OptionalSetting[str] = Field(
+        default=None, description="Additional lookup path for FreqAI model classes."
     )
-    freqai: FreqaiConfig | MISSING = Field(default=MISSING, description="FreqAI configuration.")
-    external_message_consumer: ExternalMessageConsumerConfig | MISSING = Field(
-        default=MISSING, description="Configuration for external message consumer."
+    freqai: Section[FreqaiConfig] = Field(description="FreqAI configuration.")
+    external_message_consumer: Section[ExternalMessageConsumerConfig] = Field(
+        description="Configuration for external message consumer."
     )
-    experimental: ExperimentalConfig | MISSING = Field(
-        default=MISSING, description="Experimental configuration."
+    experimental: Section[ExperimentalConfig] = Field(description="Experimental configuration.")
+    pairlists: OptionalSetting[list[PairlistConfig]] = Field(
+        default=None, min_length=1, description="Configuration for pairlists."
     )
-    pairlists: list[PairlistConfig] | MISSING = Field(
-        default=MISSING, min_length=1, description="Configuration for pairlists."
-    )
-    telegram: TelegramConfig | MISSING = Field(default=MISSING, description="Telegram settings.")
-    webhook: WebhookConfig | MISSING = Field(default=MISSING, description="Webhook settings.")
-    discord: DiscordConfig | MISSING = Field(default=MISSING, description="Discord settings.")
-    api_server: ApiServerConfig | MISSING = Field(
-        default=MISSING, description="API server settings."
-    )
-    db_url: str | MISSING = Field(default=MISSING, description="Database connection URL.")
+    telegram: Section[TelegramConfig] = Field(description="Telegram settings.")
+    webhook: Section[WebhookConfig] = Field(description="Webhook settings.")
+    discord: Section[DiscordConfig] = Field(description="Discord settings.")
+    api_server: Section[ApiServerConfig] = Field(description="API server settings.")
+    db_url: OptionalSetting[str] = Field(default=None, description="Database connection URL.")
     export: Annotated[str, Choices(EXPORT_OPTIONS)] = Field(
         default="trades", description="Type of data to export."
     )
-    disableparamexport: bool | MISSING = Field(
-        default=MISSING, description="Disable parameter export."
+    disableparamexport: OptionalSetting[bool] = Field(
+        default=None, description="Disable parameter export."
     )
-    initial_state: Annotated[str, Choices(["running", "paused", "stopped"])] | MISSING = Field(
-        default=MISSING, description="Initial state of the system."
+    initial_state: OptionalSetting[Annotated[str, Choices(["running", "paused", "stopped"])]] = (
+        Field(default=None, description="Initial state of the system.")
     )
-    force_entry_enable: bool | MISSING = Field(default=MISSING, description="Force enable entry.")
-    disable_dataframe_checks: bool | MISSING = Field(
-        default=MISSING, description="Disable checks on dataframes."
+    force_entry_enable: OptionalSetting[bool] = Field(
+        default=None, description="Force enable entry."
+    )
+    disable_dataframe_checks: OptionalSetting[bool] = Field(
+        default=None, description="Disable checks on dataframes."
     )
     internals: InternalsConfig = Field(
         default={}, validate_default=True, description="Internal settings."
@@ -1145,47 +1099,24 @@ class FtConfig(_ConfigModel):
     dataformat_trades: Annotated[str, Choices(AVAILABLE_DATAHANDLERS)] = Field(
         default="feather", description="Data format for trade data."
     )
-    position_adjustment_enable: bool | MISSING = Field(
-        default=MISSING, description=f"Enable position adjustment. {_IN_STRATEGY}"
+    position_adjustment_enable: OptionalSetting[bool] = Field(
+        default=None, description=f"Enable position adjustment. {_IN_STRATEGY}"
     )
     new_pairs_days: int = Field(
         default=30, description="Download data of new pairs for given number of days"
     )
-    download_trades: bool | MISSING = Field(
-        default=MISSING, description="Download trades data by default (instead of ohlcv data)."
+    download_trades: OptionalSetting[bool] = Field(
+        default=None, description="Download trades data by default (instead of ohlcv data)."
     )
-    max_entry_position_adjustment: float | MISSING = Field(
-        default=MISSING,
+    max_entry_position_adjustment: OptionalSetting[float] = Field(
+        default=None,
         ge=-1,
         description=f"Maximum entry position adjustment allowed. {_IN_STRATEGY}",
     )
-    add_config_files: list[str] | MISSING = Field(
-        default=MISSING, description="Additional configuration files to load."
+    add_config_files: OptionalSetting[list[str]] = Field(
+        default=None, description="Additional configuration files to load."
     )
-    orderflow: OrderflowConfig | MISSING = Field(
-        default=MISSING, description="Settings related to order flow."
-    )
-
-    @model_validator(mode="after")
-    def _check_required_settings(self, info: ValidationInfo) -> Self:
-        """
-        Which settings are required depends on the runmode - and on whether the strategy
-        has been loaded already (preliminary=False), as the strategy can provide some of them.
-        """
-        runmode = (self.model_extra or {}).get("runmode", RunMode.OTHER)
-        preliminary = (info.context or {}).get("preliminary", False)
-        missing = [
-            key
-            for key in get_required_settings(runmode, preliminary=preliminary)
-            if getattr(self, key) is MISSING
-        ]
-        if missing:
-            raise PydanticCustomError(
-                "missing_settings",
-                "Missing required setting(s): {settings}",
-                {"settings": ", ".join(missing)},
-            )
-        return self
+    orderflow: Section[OrderflowConfig] = Field(description="Settings related to order flow.")
 
 
 SCHEMA_TRADE_REQUIRED = [
@@ -1234,6 +1165,10 @@ SCHEMA_MINIMAL_WEBSERVER = [*SCHEMA_MINIMAL_REQUIRED, "api_server"]
 
 
 def get_required_settings(runmode: RunMode, *, preliminary: bool) -> list[str]:
+    """
+    Which settings are required depends on the runmode - and on whether the strategy
+    has been loaded already (preliminary=False), as the strategy can provide some of them.
+    """
     if runmode in (RunMode.DRY_RUN, RunMode.LIVE):
         return SCHEMA_TRADE_REQUIRED
     if runmode in (RunMode.BACKTEST, RunMode.HYPEROPT):
@@ -1244,10 +1179,18 @@ def get_required_settings(runmode: RunMode, *, preliminary: bool) -> list[str]:
 
 
 class _SchemaGenerator(GenerateJsonSchema):
-    """Json schema generator omitting the auto-generated titles."""
+    """Json schema generator omitting auto-generated titles and defaults of optional settings."""
 
     def field_title_should_be_set(self, schema: Any) -> bool:
         return False
+
+    def model_schema(self, schema: core_schema.ModelSchema) -> JsonSchemaValue:
+        json_schema = super().model_schema(schema)
+        for name, field_schema in json_schema.get("properties", {}).items():
+            if not has_default(schema["cls"].model_fields[name]):
+                # None only represents the missing setting
+                field_schema.pop("default", None)
+        return json_schema
 
     def generate(self, schema: Any, mode: JsonSchemaMode = "validation") -> JsonSchemaValue:
         json_schema = super().generate(schema, mode=mode)
@@ -1268,4 +1211,4 @@ def _remove_model_titles(json_schema: Any) -> None:
 
 def get_config_json_schema() -> dict[str, Any]:
     """Json schema for the configuration file, as published to schema.freqtrade.io."""
-    return FtConfig.model_json_schema(schema_generator=_SchemaGenerator)
+    return FtConfig.ft_validation_model.model_json_schema(schema_generator=_SchemaGenerator)
