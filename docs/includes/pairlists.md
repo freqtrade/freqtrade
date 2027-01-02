@@ -30,6 +30,7 @@ You may also use something like `.*DOWN/BTC` or `.*UP/BTC` to exclude leveraged 
 * [`AgeFilter`](#agefilter)
 * [`DelistFilter`](#delistfilter)
 * [`FullTradesFilter`](#fulltradesfilter)
+* [`FundingRateFilter`](#fundingratefilter)
 * [`OffsetFilter`](#offsetfilter)
 * [`PairInformationFilter`](#pairinformationfilter)
 * [`PerformanceFilter`](#performancefilter)
@@ -444,6 +445,34 @@ When multiple pairlist filters are being used, it's recommended to put this filt
 
 !!! Warning "Backtesting"
     `FullTradesFilter` does not support backtesting mode.
+
+#### FundingRateFilter
+
+Filters and/or sorts futures pairs by their cumulative funding rate over the last `lookback_hours` hours (defaults to `24`).
+Because funding rates are summed over the full time window, pairs with different exchange funding intervals (e.g., 1h, 4h, or 8h) are directly comparable.
+
+At least one of `min_funding_rate`, `max_funding_rate`, or `sort_direction` (`"asc"` or `"desc"`) must be configured.
+Since this filter fetches historical funding rate data, results per pair are cached for `refresh_period` seconds (defaults to `3600`).
+
+```json
+"pairlists": [
+    // ...
+    {
+        "method": "FundingRateFilter",
+        "min_funding_rate": -0.0005,
+        "max_funding_rate": 0.0005,
+        "lookback_hours": 24,
+        "sort_direction": "asc",
+        "refresh_period": 3600
+    }
+]
+```
+
+!!! Note "Futures only"
+    `FundingRateFilter` is only available in futures trading mode on exchanges that support fetching historical funding rates.
+
+!!! Warning "Backtesting"
+    `FundingRateFilter` does not support backtesting mode.
 
 #### OffsetFilter
 
