@@ -10,6 +10,7 @@ from freqtrade.config_schema import FtConfig
 from freqtrade.config_schema.config_model import ConfigModel
 from freqtrade.config_schema.config_schema import (
     ExchangeConfig,
+    ExitPricingConfig,
     InformativeExchangeConfig,
     InternalsConfig,
     PairlistConfig,
@@ -229,6 +230,63 @@ def test_config_model_sections():
     assert config.entry_pricing.price_side == "same"
     assert config.exit_pricing.price_side == "other"
     assert config.telegram.enabled is True
+
+
+def test_config_model_section_of_different_class():
+    config = FtConfig(entry_pricing={"price_side": "other"}, exchange={"name": "binance"})
+    config.exit_pricing = config.entry_pricing
+    assert type(config.exit_pricing) is ExitPricingConfig
+    assert config.exit_pricing == {"price_side": "other"}
+    # Sections are independent
+    config.exit_pricing.price_side = "same"
+    assert config.entry_pricing.price_side == "other"
+
+    # Missing (read-only) sections are converted to a regular section
+    config = FtConfig(exchange={"name": "binance"})
+    config.exit_pricing = config.entry_pricing
+    assert type(config.exit_pricing) is ExitPricingConfig
+    config.exit_pricing.price_side = "other"
+    assert config["exit_pricing"] == {"price_side": "other"}
+
+    # Within lists and dicts
+    config.informative_exchanges = {"binance": config.exchange}
+    assert type(config.informative_exchanges["binance"]) is InformativeExchangeConfig
+    config.pairlists = [ConfigModel(method="StaticPairList")]
+    assert type(config.pairlists[0]) is PairlistConfig
+    assert config.pairlists[0].method == "StaticPairList"
+
+    # Containers with sections of the correct class are kept as they are
+    pairlists = config.pairlists
+    config.pairlists = pairlists
+    assert config.pairlists is pairlists
+
+
+def test_config_model_or():
+    config = FtConfig(stake_currency="USDT", exchange={"name": "binance"})
+    other = {"stake_currency": "BTC", "telegram": {"enabled": True}}
+
+    new = config | other
+    assert type(new) is FtConfig
+    assert new == dict(config) | other
+    assert list(new) == list(dict(config) | other)
+    assert new.telegram.enabled is True
+
+    new = other | config
+    assert type(new) is FtConfig
+    assert new == other | dict(config)
+    assert list(new) == list(other | dict(config))
+    assert new.stake_currency == "USDT"
+    assert new.telegram.enabled is True
+
+    assert type(config | FtConfig(other)) is FtConfig
+    # Originals are not modified
+    assert config == {"stake_currency": "USDT", "exchange": {"name": "binance"}}
+    assert other == {"stake_currency": "BTC", "telegram": {"enabled": True}}
+    assert type(other["telegram"]) is dict
+
+    for func in (lambda: config | 5, lambda: 5 | config):
+        with pytest.raises(TypeError, match="unsupported operand"):
+            func()
 
 
 def test_config_model_missing_section():

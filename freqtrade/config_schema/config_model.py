@@ -117,6 +117,8 @@ class ConfigModel(dict[str, Any]):
 
     Assigned values are not validated. Dictionaries assigned to a section are converted to the
     section's class - so later changes to the original dictionary don't impact the configuration.
+    This only happens on assignment - items added to an existing list or dictionary of sections
+    (e.g. `config.pairlists.append({})`) are not converted.
     """
 
     ft_validation_model: ClassVar[type[BaseModel]] = _ValidationModel
@@ -171,9 +173,24 @@ class ConfigModel(dict[str, Any]):
             self[key] = default
         return self[key]
 
-    def __ior__(self, other: Any) -> Self:  # type: ignore[override, misc]
+    def __ior__(self, other: Any) -> Self:  # type: ignore[override]
         self.update(other)
         return self
+
+    # dict would return a regular dictionary.
+    def __or__(self, other: Any) -> Self:  # type: ignore[override]
+        if not isinstance(other, dict):
+            return NotImplemented
+        new = self.copy()
+        new.update(other)
+        return new
+
+    def __ror__(self, other: Any) -> Self:  # type: ignore[override]
+        if not isinstance(other, dict):
+            return NotImplemented
+        new = type(self)(other)
+        new.update(self)
+        return new
 
     def copy(self) -> Self:
         return type(self)(self)
@@ -232,12 +249,12 @@ def _to_section(annotation: Any, value: Any) -> Any:
     >>> _to_section(annotation, {"name": "binance"})  # returns an ExchangeConfig instance
 
     Also converts sections within lists (`list[PairlistConfig]`) and dictionaries
-    (`dict[str, InformativeExchangeConfig]`).
+    (`dict[str, InformativeExchangeConfig]`), and sections of a different class.
     :param annotation: Type annotation of the setting
     :param value: Value assigned to the setting
     :return: The converted value - or the original object if there's nothing to convert.
     """
-    if not isinstance(value, dict | list) or isinstance(value, ConfigModel):
+    if not isinstance(value, dict | list):
         return value
     origin = get_origin(annotation)
     args = get_args(annotation)
@@ -257,6 +274,6 @@ def _to_section(annotation: Any, value: Any) -> Any:
         sections = {key: _to_section(args[1], item) for key, item in value.items()}
         if any(sections[key] is not item for key, item in value.items()):
             return sections
-    elif _is_section(annotation):
+    elif _is_section(annotation) and not isinstance(value, annotation):
         return annotation(value)
     return value
