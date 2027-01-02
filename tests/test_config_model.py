@@ -231,13 +231,70 @@ def test_config_model_sections():
     assert config.telegram.enabled is True
 
 
+def test_config_model_missing_section():
+    config = FtConfig()
+    # Missing sections are empty - so settings can be read without checking for the section.
+    assert isinstance(config.exchange, ExchangeConfig)
+    assert not config.exchange
+    assert config.exchange.markets_refresh_interval == 60
+    assert config.exchange.uid is None
+    assert config.entry_pricing.check_depth_of_market.enabled is None
+    # Defaults also apply to sections nested in a missing section
+    assert config.telegram.notification_settings.entry_fill == "off"
+    with pytest.raises(AttributeError, match=r"ExchangeConfig\.name is not set\."):
+        _ = config.exchange.name
+
+    # Reading doesn't add the section
+    assert config == {}
+    assert "exchange" not in config
+    assert config.get("exchange") is None
+    with pytest.raises(KeyError, match="exchange"):
+        config["exchange"]
+
+    config.exchange = {"name": "binance"}
+    assert config.exchange
+    config.exchange.name = "kraken"
+    assert config == {"exchange": {"name": "kraken"}}
+
+
+@pytest.mark.parametrize(
+    "assign",
+    [
+        pytest.param(lambda s, key: setattr(s, key, "a"), id="attribute"),
+        pytest.param(lambda s, key: s.__setitem__(key, "a"), id="key"),
+        pytest.param(lambda s, key: s.update({key: "a"}), id="update"),
+        pytest.param(lambda s, key: s.setdefault(key, "a"), id="setdefault"),
+        pytest.param(lambda s, key: s.__ior__({key: "a"}), id="ior"),
+    ],
+)
+def test_config_model_missing_section_read_only(assign):
+    config = FtConfig()
+    # Would be lost, as the section is not part of the configuration.
+    with pytest.raises(TypeError, match=r"Can't set 'token', as this TelegramConfig is not"):
+        assign(config.telegram, "token")
+    # Also applies to nested sections, and sections with default
+    with pytest.raises(TypeError, match=r"this TelegramNotificationSettings is not part of"):
+        assign(config.telegram.notification_settings, "status")
+    assert config == {}
+
+    # Copies, and sections assigned to a configuration can be modified.
+    for section in (config.telegram.copy(), deepcopy(config.telegram)):
+        assign(section, "token")
+        assert section == {"token": "a"}
+    config.telegram = config.telegram
+    assign(config.telegram, "token")
+    assert config == {"telegram": {"token": "a"}}
+    # Other configurations are not impacted
+    assert FtConfig().telegram == {}
+
+
 def test_config_model_unknown_attributes(config):
     config["my_key"] = 5
     with pytest.raises(AttributeError, match=r"no attribute 'my_key'"):
         _ = config.my_key
     assert config["my_key"] == 5
-    with pytest.raises(AttributeError, match=r"FtConfig has no setting 'exchnage'\."):
-        config.exchnage = {}
+    with pytest.raises(AttributeError, match=r"FtConfig has no setting 'not_a_setting'\."):
+        config.not_a_setting = {}
     with pytest.raises(AttributeError, match=r"FtConfig has no setting 'my_key'\."):
         del config.my_key
 
