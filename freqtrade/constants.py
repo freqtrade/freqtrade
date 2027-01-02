@@ -66,6 +66,7 @@ AVAILABLE_PAIRLISTS = [
     "AgeFilter",
     "DelistFilter",
     "FullTradesFilter",
+    "FundingRateFilter",
     "OffsetFilter",
     "PairInformationFilter",
     "PerformanceFilter",

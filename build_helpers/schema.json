@@ -1121,6 +1121,7 @@
             "AgeFilter",
             "DelistFilter",
             "FullTradesFilter",
+            "FundingRateFilter",
             "OffsetFilter",
             "PairInformationFilter",
             "PerformanceFilter",
