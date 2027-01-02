@@ -1,43 +1,61 @@
+import json
 from copy import deepcopy
 
 import cloudpickle
+import orjson
 import pytest
 import rapidjson
 
 from freqtrade.config_schema import FtConfig
 from freqtrade.config_schema.config_model import ConfigModel
 from freqtrade.config_schema.config_schema import (
-    CoingeckoConfig,
     ExchangeConfig,
     InformativeExchangeConfig,
+    InternalsConfig,
     PairlistConfig,
     TelegramNotificationSettings,
 )
+from freqtrade.configuration.config_validation import validate_config_schema
+from freqtrade.exceptions import ConfigurationError
 
 
 @pytest.fixture
 def config(default_conf_usdt) -> FtConfig:
-    return FtConfig.from_dict(default_conf_usdt)
+    return FtConfig(default_conf_usdt)
 
 
-def test_config_model_from_dict_to_dict(default_conf_usdt, config):
+def test_config_model_is_dict(default_conf_usdt):
     default_conf_usdt["my_strategy_setting"] = {"value": 5}
-    config = FtConfig.from_dict(default_conf_usdt)
+    config = FtConfig(default_conf_usdt)
+    assert isinstance(config, dict)
+    assert isinstance(config["exchange"], dict)
     assert config == default_conf_usdt
     assert default_conf_usdt == config
+    assert list(config) == list(default_conf_usdt)
+    assert str(config) == str(default_conf_usdt)
 
-    result = config.to_dict()
-    assert type(result) is dict
-    assert type(result["exchange"]) is dict
-    assert type(result["pairlists"][0]) is dict
-    assert result == default_conf_usdt
-    # Converting allows serialization - which isn't possible with the model itself.
-    with pytest.raises(TypeError):
-        rapidjson.dumps(config.exchange)
-    assert (
-        rapidjson.loads(rapidjson.dumps(config.exchange.to_dict())) == default_conf_usdt["exchange"]
-    )
-    assert str(config.exchange) == str(config.exchange.to_dict())
+
+@pytest.mark.parametrize(
+    "dumps",
+    [
+        pytest.param(json.dumps, id="json"),
+        pytest.param(rapidjson.dumps, id="rapidjson"),
+        pytest.param(orjson.dumps, id="orjson"),
+    ],
+)
+def test_config_model_json(dumps):
+    # Strategies may serialize the configuration, or parts of it.
+    data = {
+        "dry_run": True,
+        "exchange": {"name": "binance", "pair_whitelist": ["ETH/USDT"]},
+        "pairlists": [{"method": "StaticPairList"}],
+        "my_strategy_setting": {"value": 5},
+    }
+    config = FtConfig(data)
+    assert dumps(config) == dumps(data)
+    assert dumps(config.exchange) == dumps(data["exchange"])
+    # Also with a default, which would be used for unsupported types
+    assert dumps(config, default=str) == dumps(data)
 
 
 def test_config_model_attributes_and_keys(config):
@@ -71,30 +89,30 @@ def test_config_model_unset_settings(config):
     assert "liquidation_buffer" not in config
     assert config.liquidation_buffer == 0.05
     assert config.get("liquidation_buffer") is None
-    assert "liquidation_buffer" not in config.to_dict()
+    assert "liquidation_buffer" not in config
 
     # Default sections
-    telegram = FtConfig.from_dict({"telegram": {}}).telegram
+    telegram = FtConfig({"telegram": {}}).telegram
     assert isinstance(telegram.notification_settings, TelegramNotificationSettings)
     assert telegram.notification_settings.entry_fill == "off"
 
     # Required setting
-    exchange = ExchangeConfig.from_dict({})
+    exchange = ExchangeConfig()
     with pytest.raises(AttributeError, match="name"):
         _ = exchange.name
 
     # Mutable defaults are not shared
-    FtConfig.from_dict({}).spaces.append("buy")
-    assert FtConfig.from_dict({}).spaces == ["default"]
+    FtConfig().spaces.append("buy")
+    assert FtConfig().spaces == ["default"]
 
 
 def test_config_model_dict_interface():
-    config = ExchangeConfig.from_dict({"name": "binance", "other": 1})
+    config = ExchangeConfig({"name": "binance", "other": 1})
     assert list(config) == list(config.keys()) == ["name", "other"]
     assert list(config.values()) == ["binance", 1]
     assert len(config) == 2
     assert {**config} == dict(config) == {"name": "binance", "other": 1}
-    assert not ExchangeConfig.from_dict({})
+    assert not ExchangeConfig()
 
     config.update({"key": "abc"}, secret="def")
     assert config.setdefault("key", "xyz") == "abc"
@@ -130,7 +148,7 @@ def test_config_model_dict_interface():
 
 
 def test_config_model_sections():
-    config = FtConfig.from_dict({})
+    config = FtConfig()
     config["exchange"] = {"name": "binance", "enable_ws": False}
     assert isinstance(config.exchange, ExchangeConfig)
     assert config.exchange.enable_ws is False
@@ -148,7 +166,7 @@ def test_config_model_sections():
     assert isinstance(config.pairlists[0], PairlistConfig)
     assert config.pairlists[0]["allow_inactive"] is True
     assert isinstance(config.informative_exchanges["kraken"], InformativeExchangeConfig)
-    assert config.to_dict()["informative_exchanges"] == {"kraken": {"trading_mode": "spot"}}
+    assert config["informative_exchanges"] == {"kraken": {"trading_mode": "spot"}}
 
     # Existing sections and lists without sections are kept as they are.
     exchange = config.exchange
@@ -158,9 +176,46 @@ def test_config_model_sections():
     config.exchange["pair_whitelist"] = whitelist
     assert config.exchange.pair_whitelist is whitelist
 
-    # Unknown keys aren't lost for models which don't allow them - so validation will fail.
-    coingecko = CoingeckoConfig.from_dict({"unknown": 1})
-    assert coingecko.to_dict() == {"unknown": 1}
+    # All ways to assign a section convert it
+    config = FtConfig(exchange={"name": "a"}, entry_pricing={})
+    config |= {"exit_pricing": {"price_side": "other"}}
+    config.setdefault("telegram", {"enabled": True})
+    assert isinstance(config, FtConfig)
+    assert config.exchange.name == "a"
+    assert config.entry_pricing.price_side == "same"
+    assert config.exit_pricing.price_side == "other"
+    assert config.telegram.enabled is True
+
+
+def test_config_model_unknown_attributes(config):
+    config["my_key"] = 5
+    with pytest.raises(AttributeError, match=r"FtConfig has no setting 'my_key'\."):
+        _ = config.my_key
+    assert config["my_key"] == 5
+    with pytest.raises(AttributeError, match=r"FtConfig has no setting 'exchnage'\."):
+        config.exchnage = {}
+    with pytest.raises(AttributeError, match=r"FtConfig has no setting 'my_key'\."):
+        del config.my_key
+
+
+def test_config_model_validate(default_conf_usdt):
+    default_conf_usdt["informative_exchanges"] = {"kraken": {}}
+    config = FtConfig(default_conf_usdt)
+    assert validate_config_schema(config) is config
+    assert config == validate_config_schema(default_conf_usdt)
+    # Defaults are added as sections, too
+    assert config["telegram"]["notification_settings"]["entry_fill"] == "off"
+    assert config.telegram.notification_settings.entry_fill == "off"
+    assert isinstance(config["internals"], InternalsConfig)
+
+    # Informative exchanges don't allow unknown keys
+    config.informative_exchanges["kraken"]["key"] = "abc"
+    with pytest.raises(ConfigurationError, match=r"kraken\.key: Extra inputs are not"):
+        validate_config_schema(config)
+    del config["informative_exchanges"]
+    config.exchange.name = 5
+    with pytest.raises(ConfigurationError, match=r"exchange\.name: Input should be a valid string"):
+        validate_config_schema(config)
 
 
 @pytest.mark.parametrize(
@@ -208,6 +263,6 @@ def _config_models(cls=ConfigModel):
 
 
 def test_config_model_no_name_conflicts():
-    # Settings with these names would hide the dict interface.
+    # Settings with these names would conflict with regular attributes and methods.
     for model in _config_models():
         assert not set(model.model_fields) & set(dir(ConfigModel)), model.__name__
