@@ -29,7 +29,7 @@ def test_create_userdata_dir(mocker, tmp_path, caplog) -> None:
     md = mocker.patch.object(Path, "mkdir", MagicMock())
 
     x = create_userdata_dir(tmp_path / "bar", create_dir=True)
-    assert md.call_count == 10
+    assert md.call_count == 11
     assert md.call_args[1]["parents"] is False
     assert log_has(f"Created user-data directory: {tmp_path / 'bar'}", caplog)
     assert isinstance(x, Path)

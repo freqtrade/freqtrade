@@ -599,8 +599,11 @@ class ExperimentalConfig(ConfigModel):
 
 
 class PairlistConfig(ConfigModel):
-    method: Annotated[str, Choices(AVAILABLE_PAIRLISTS)] = Field(
-        description="Method used for generating the pairlist."
+    # Custom pairlists are possible - unknown names are rejected by the PairListResolver.
+    # Built-in pairlists are only part of the json schema to support auto-completion.
+    method: str = Field(
+        description="Method used for generating the pairlist.",
+        json_schema_extra={"anyOf": [{"enum": [*AVAILABLE_PAIRLISTS]}, {"type": "string"}]},
     )
 
 

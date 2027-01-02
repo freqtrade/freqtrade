@@ -8,6 +8,7 @@ from freqtrade.constants import (
     USERPATH_FREQAIMODELS,
     USERPATH_HYPEROPTS,
     USERPATH_NOTEBOOKS,
+    USERPATH_PLUGINS,
     USERPATH_STRATEGIES,
     Config,
 )
@@ -64,6 +65,7 @@ def create_userdata_dir(directory: str, create_dir: bool = False) -> Path:
         "plot",
         USERPATH_STRATEGIES,
         USERPATH_FREQAIMODELS,
+        USERPATH_PLUGINS,
     ]
     folder = Path(directory)
     chown_user_directory(folder)

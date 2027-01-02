@@ -704,7 +704,7 @@ def test_validate_config_schema_defaults_and_unknown_keys(default_conf) -> None:
         ("max_open_trades", "5", r"max_open_trades: Input should be a valid number"),
         ("dry_run", "true", r"dry_run: Input should be a valid boolean"),
         ("stake_amount", 0, r"stake_amount: Input should be greater than or equal to 0.0001"),
-        ("pairlists", [{"method": "Foo"}], r"pairlists\[0\].method: Input should be"),
+        ("pairlists", [{"method": 5}], r"pairlists\[0\].method: Input should be a valid string"),
         ("dry_run_wallet", {"USDT/BTC": 5}, r"dry_run_wallet.USDT/BTC: String should match"),
     ],
 )

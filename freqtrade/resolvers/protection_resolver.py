@@ -3,7 +3,7 @@
 import logging
 from pathlib import Path
 
-from freqtrade.constants import Config
+from freqtrade.constants import USERPATH_PLUGINS, Config
 from freqtrade.plugins.protections import IProtection
 from freqtrade.resolvers import IResolver
 
@@ -16,7 +16,7 @@ class ProtectionResolver(IResolver):
 
     object_type = IProtection
     object_type_str = "Protection"
-    user_subdir = None
+    user_subdir = USERPATH_PLUGINS
     initial_search_path = Path(__file__).parent.parent.joinpath("plugins/protections").resolve()
 
     @staticmethod
