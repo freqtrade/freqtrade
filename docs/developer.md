@@ -188,7 +188,9 @@ The base-class provides an instance of the exchange (`self._exchange`) the pairl
 ```
 
 !!! Tip
-    Don't forget to register your pairlist in `constants.py` under the variable `AVAILABLE_PAIRLISTS` - otherwise it will not be selectable.
+    You can develop and use your pairlist from the `user_data/plugins` directory - without modifying the freqtrade source code. See [custom plugins](plugins.md#custom-plugins) for details.
+    When contributing your pairlist to freqtrade, place it in `freqtrade/plugins/pairlist/` and add it to `AVAILABLE_PAIRLISTS` in `constants.py`, so it's covered by tests and available for auto-completion in the configuration.
+    We still encourage useful plugins to be contributed back to the main repository so that the community can benefit from them.
 
 Now, let's step through the methods which require actions:
 
@@ -250,6 +252,7 @@ No protection should use datetime directly, but use the provided `date_now` vari
 
 !!! Tip "Writing a new Protection"
     Best copy one of the existing Protections to have a good example.
+    Custom protections can be placed in the `user_data/plugins` directory. See [custom plugins](plugins.md#custom-plugins) for details.
 
 #### Implementation of a new protection
 
