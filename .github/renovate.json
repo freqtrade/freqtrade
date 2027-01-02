@@ -33,6 +33,13 @@
       "groupSlug": "scikit-learn"
     },
     {
+      "description": "Keep httpx updates in their own PR - python-telegram-bot pins httpx with ~=, so updates would block the non-major batch.",
+      "matchDatasources": ["pypi"],
+      "matchPackageNames": ["httpx"],
+      "groupName": "Httpx",
+      "groupSlug": "httpx"
+    },
+    {
       "description": "Keep freqai dependencies in their own PR - they can't usually be safely updated together with the rest. scikit-learn is excluded, as it's shared with hyperopt.",
       "matchDatasources": ["pypi"],
       "matchFileNames": ["requirements-freqai.txt", "requirements-freqai-rl.txt"],
