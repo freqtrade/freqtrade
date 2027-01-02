@@ -91,6 +91,16 @@ class Wallets:
             )
         return self.get_total(self._stake_currency)
 
+    def get_total_without_positions(self, currency: str) -> float:
+        """
+        Get total balance without the collateral of open positions.
+        Contains the margin held by open orders.
+        """
+        total = self.get_total(currency)
+        if currency == self._stake_currency:
+            total -= sum(pos.collateral for pos in self.get_all_positions().values())
+        return total
+
     def get_owned(self, pair: str, base_currency: str) -> float:
         """
         Get currently owned value.
@@ -208,6 +218,9 @@ class Wallets:
             if not leverage:
                 trade = Trade.get_trades_proxy(is_open=True, pair=symbol)
                 leverage = trade[0].leverage if trade else None
+            if leverage and (entry_price := position.get("entryPrice")):
+                # Exchanges may report the margin at mark price, which contains unrealized PnL.
+                collateral = size * entry_price / leverage
             unrealized_pnl = float(position.get("unrealizedPnl") or 0.0)  # type: ignore[arg-type]
             _parsed_positions[symbol] = PositionWallet(
                 symbol,
@@ -473,7 +486,6 @@ class Wallets:
 
         # Record total balances for all currencies
         wallet_records = []
-        position_collaterals = 0.0
         open_assets: dict[str, Trade] = {t.safe_base_currency: t for t in Trade.get_open_trades()}
         for pos in self.get_all_positions().values():
             base = self._exchange.get_pair_base_currency(pos.symbol)
@@ -503,7 +515,6 @@ class Wallets:
                 leverage=leverage,
                 bot_managed=base in open_assets,
             )
-            position_collaterals += pos.collateral
             wallet_records.append(position_record)
 
         for wallet in self.get_all_balances().values():
@@ -513,9 +524,7 @@ class Wallets:
             is_bot_managed = (
                 self._stake_currency == wallet.currency or wallet.currency in open_assets
             )
-            balance = wallet.total - (
-                position_collaterals if wallet.currency == self._stake_currency else 0
-            )
+            balance = self.get_total_without_positions(wallet.currency)
             total_quote = rate * balance if rate else None
 
             wallet_record = WalletHistory(

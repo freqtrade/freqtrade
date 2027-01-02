@@ -374,7 +374,8 @@ def test_sync_wallet_futures_live(mocker, default_conf):
     assert freqtrade.wallets.get_owned("ETH/USDT:USDT", "ETH") == 1000
     assert freqtrade.wallets.get_owned("SOL/USDT:USDT", "SOL") == 0
     assert freqtrade.wallets.get_owned("WLD/USDT:USDT", "WLD") == 5.0
-    assert freqtrade.wallets._positions["WLD/USDT:USDT"].collateral == 2.3956
+    # Margin at entry price (5 * 2.3483 / 5) - initialMargin is based on the mark price
+    assert freqtrade.wallets._positions["WLD/USDT:USDT"].collateral == pytest.approx(2.3483)
 
     # Remove ETH/USDT:USDT position
     del mock_result[0]
@@ -845,6 +846,39 @@ def test_record_wallet_state_unfilled_position(mocker, default_conf_usdt, levera
     assert records[stake_currency].total_quote == 130.0
     assert records["ETH/USDT:USDT"].total_quote == 20.0
     assert sum(r.total_quote for r in records.values()) == 150.0
+
+
+@pytest.mark.usefixtures("init_persistence")
+@pytest.mark.parametrize("initial_margin", [50.0, 60.0, None])  # At entry, at mark, not reported
+@pytest.mark.parametrize("side,rate", [("long", 120.0), ("short", 80.0)])
+def test_record_wallet_state_live_futures(mocker, default_conf_usdt, initial_margin, side, rate):
+    # 1 ETH, entry at 100 with 2x leverage, 20 USDT profit. 150 USDT are held by open orders.
+    default_conf_usdt["dry_run"] = False
+    default_conf_usdt["trading_mode"] = "futures"
+    default_conf_usdt["margin_mode"] = "cross"
+    position = {
+        "symbol": "ETH/USDT:USDT",
+        "initialMargin": initial_margin,
+        "collateral": None,
+        "entryPrice": 100.0,
+        "leverage": 2.0,
+        "unrealizedPnl": 20.0,
+        "contracts": 0.1,  # contract size 10
+        "side": side,
+    }
+    mocker.patch.multiple(
+        EXMS,
+        get_balances=MagicMock(return_value={"USDT": {"free": 790, "used": 210, "total": 1000}}),
+        fetch_positions=MagicMock(return_value=[position]),
+        balance_includes_unrealized_pnl=MagicMock(return_value=True),
+        get_conversion_rate=MagicMock(side_effect=lambda c, _: rate if c == "ETH" else 1.0),
+    )
+    freqtrade = get_patched_freqtradebot(mocker, default_conf_usdt)
+    freqtrade.wallets.record_wallet_state()
+
+    records = {e.currency: e for e in WalletHistory.session.query(WalletHistory).all()}
+    assert records["USDT"].total_quote == 930.0
+    assert records["ETH/USDT:USDT"].total_quote == 70.0
 
 
 @pytest.mark.usefixtures("init_persistence")
