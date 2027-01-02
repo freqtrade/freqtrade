@@ -17,6 +17,7 @@ from typing import (
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import core_schema
+from typing_extensions import TypeIs
 
 
 T = TypeVar("T")
@@ -69,7 +70,7 @@ class _NoDefault:
     def __get_pydantic_core_schema__(
         self, source: Any, handler: GetCoreSchemaHandler
     ) -> core_schema.CoreSchema:
-        if self.nullable:
+        if self.nullable or type(None) not in get_args(source):
             return handler(source)
         # None only represents the missing setting - it's not a valid value.
         return handler(Union[tuple(a for a in get_args(source) if a is not type(None))])  # noqa: UP007
@@ -80,6 +81,11 @@ class _NoDefault:
 OptionalSetting = Annotated[T | None, _NoDefault()]
 # Same as OptionalSetting - but the configuration may contain an explicit null.
 NullableSetting = Annotated[T | None, _NoDefault(nullable=True)]
+# Section (ConfigModel) of the configuration. Whether it's mandatory depends on the runmode, and
+# is defined in get_required_settings().
+# If it's missing, the attribute is a read-only section without any settings. Nested settings can
+# therefore be read without checking for the section first, and return their own default.
+Section = Annotated[T, Field(default=None), _NoDefault()]
 
 
 def has_default(field: FieldInfo) -> bool:
@@ -104,8 +110,9 @@ class ConfigModel(dict[str, Any]):
     configuration and to generate the json schema.
 
     The dictionary only contains settings which have been set explicitly, while attributes
-    fall back to the default of the setting (None for settings without default).
-    These defaults are not part of the configuration - so modifying them has no effect.
+    fall back to the default of the setting (None for settings without default, and an empty
+    section for sections). These defaults are not part of the configuration - sections are
+    therefore read-only until they're assigned, and modifying other defaults has no effect.
     Unknown keys are only available through the dictionary.
 
     Assigned values are not validated. Dictionaries assigned to a section are converted to the
@@ -114,6 +121,8 @@ class ConfigModel(dict[str, Any]):
 
     ft_validation_model: ClassVar[type[BaseModel]] = _ValidationModel
     model_fields: ClassVar[dict[str, FieldInfo]] = {}
+    # Set for sections which are not part of the configuration.
+    _ft_read_only: bool = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -136,7 +145,18 @@ class ConfigModel(dict[str, Any]):
         super().__init__()
         self.update(*args, **kwargs)
 
+    def __getstate__(self) -> None:
+        # Copies are independent of the configuration, so they're not read-only.
+        return None
+
     def __setitem__(self, key: str, value: Any) -> None:
+        if self._ft_read_only:
+            raise TypeError(
+                f"Can't set '{key}', as this {type(self).__name__} is not part of the "
+                "configuration. Please assign the section first."
+            )
+        if isinstance(value, ConfigModel) and value._ft_read_only:
+            value = value.copy()
         if field := type(self).model_fields.get(key):
             value = _to_section(field.annotation, value)
         super().__setitem__(key, value)
@@ -171,19 +191,29 @@ class ConfigModel(dict[str, Any]):
             del self[name]
 
 
+def _is_section(annotation: Any) -> TypeIs[type[ConfigModel]]:
+    return isinstance(annotation, type) and issubclass(annotation, ConfigModel)
+
+
 def _setting_property(name: str, field: FieldInfo) -> property:
     """
     Property returning the setting from the dictionary, or its default if it's not set.
     Properties are a lot faster than __getattr__ - which is only called after a failed lookup.
     """
-
-    optional = not field.is_required() and field.default is None
+    default_is_none = not field.is_required() and field.default is None
+    default_section: ConfigModel | None = None
+    if _is_section(field.annotation) and not field.is_required():
+        # Can be shared, as it's read-only.
+        default_section = field.annotation(field.default or {})
+        object.__setattr__(default_section, "_ft_read_only", True)
 
     def get_setting(self: ConfigModel) -> Any:
         try:
             return self[name]
         except KeyError:
-            if optional:
+            if default_section is not None:
+                return default_section
+            if default_is_none:
                 return None
             if field.is_required():
                 raise AttributeError(f"{type(self).__name__}.{name} is not set.") from None
@@ -227,6 +257,6 @@ def _to_section(annotation: Any, value: Any) -> Any:
         sections = {key: _to_section(args[1], item) for key, item in value.items()}
         if any(sections[key] is not item for key, item in value.items()):
             return sections
-    elif isinstance(annotation, type) and issubclass(annotation, ConfigModel):
+    elif _is_section(annotation):
         return annotation(value)
     return value

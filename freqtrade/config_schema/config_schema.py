@@ -20,6 +20,7 @@ from freqtrade.config_schema.config_model import (
     ConfigModel,
     NullableSetting,
     OptionalSetting,
+    Section,
     UniqueList,
     has_default,
 )
@@ -95,8 +96,8 @@ class EntryPricingConfig(ConfigModel):
     order_book_top: OptionalSetting[int] = Field(
         default=None, ge=1, le=50, description="Top N levels of the order book to consider."
     )
-    check_depth_of_market: OptionalSetting[DepthOfMarketConfig] = Field(
-        default=None, description="Configuration for checking the depth of the market."
+    check_depth_of_market: Section[DepthOfMarketConfig] = Field(
+        description="Configuration for checking the depth of the market."
     )
 
 
@@ -386,8 +387,8 @@ class FreqaiFeatureParameters(ConfigModel):
     plot_feature_importances: int = Field(
         default=0, description="Create feature importance plots for each model."
     )
-    svm_params: OptionalSetting[FreqaiSvmParams] = Field(
-        default=None, description="All parameters available in Sklearn's `SGDOneClassSVM()`."
+    svm_params: Section[FreqaiSvmParams] = Field(
+        description="All parameters available in Sklearn's `SGDOneClassSVM()`."
     )
     shuffle_after_split: bool = Field(
         default=False,
@@ -453,8 +454,8 @@ class FreqaiRLConfig(ConfigModel):
     progress_bar: bool = Field(
         default=True, description="Display a progress bar with the current progress."
     )
-    model_reward_parameters: OptionalSetting[FreqaiRewardParameters] = Field(
-        default=None, description="Parameters for configuring the reward model."
+    model_reward_parameters: Section[FreqaiRewardParameters] = Field(
+        description="Parameters for configuring the reward model."
     )
 
 
@@ -542,7 +543,7 @@ class FreqaiConfig(ConfigModel):
             "selected model library. "
         ),
     )
-    rl_config: OptionalSetting[FreqaiRLConfig] = Field(default=None)
+    rl_config: Section[FreqaiRLConfig]
 
 
 class ProducerConfig(ConfigModel):
@@ -1020,33 +1021,27 @@ class FtConfig(ConfigModel):
     bot_name: OptionalSetting[str] = Field(
         default=None, description="Name of the trading bot. Passed via API to a client."
     )
-    unfilledtimeout: OptionalSetting[UnfilledTimeoutConfig] = Field(
-        default=None, description=f"Timeout configuration for unfilled orders. {_IN_STRATEGY}"
+    unfilledtimeout: Section[UnfilledTimeoutConfig] = Field(
+        description=f"Timeout configuration for unfilled orders. {_IN_STRATEGY}"
     )
-    entry_pricing: OptionalSetting[EntryPricingConfig] = Field(
-        default=None, description="Configuration for entry pricing."
+    entry_pricing: Section[EntryPricingConfig] = Field(
+        description="Configuration for entry pricing."
     )
-    exit_pricing: OptionalSetting[ExitPricingConfig] = Field(
-        default=None, description="Configuration for exit pricing."
-    )
+    exit_pricing: Section[ExitPricingConfig] = Field(description="Configuration for exit pricing.")
     custom_price_max_distance_ratio: float = Field(
         default=0.02,
         ge=0.0,
         le=1,
         description="Maximum distance ratio between current and custom entry or exit price.",
     )
-    order_types: OptionalSetting[OrderTypesConfig] = Field(
-        default=None, description=f"Configuration of order types. {_IN_STRATEGY}"
+    order_types: Section[OrderTypesConfig] = Field(
+        description=f"Configuration of order types. {_IN_STRATEGY}"
     )
-    order_time_in_force: OptionalSetting[OrderTimeInForceConfig] = Field(
-        default=None, description=f"Time in force configuration for orders. {_IN_STRATEGY}"
+    order_time_in_force: Section[OrderTimeInForceConfig] = Field(
+        description=f"Time in force configuration for orders. {_IN_STRATEGY}"
     )
-    coingecko: OptionalSetting[CoingeckoConfig] = Field(
-        default=None, description="Configuration for CoinGecko API."
-    )
-    exchange: OptionalSetting[ExchangeConfig] = Field(
-        default=None, description="Exchange configuration."
-    )
+    coingecko: Section[CoingeckoConfig] = Field(description="Configuration for CoinGecko API.")
+    exchange: Section[ExchangeConfig] = Field(description="Exchange configuration.")
     informative_exchanges: OptionalSetting[dict[str, InformativeExchangeConfig]] = Field(
         default=None,
         description=(
@@ -1055,9 +1050,7 @@ class FtConfig(ConfigModel):
             "read-only and never use credentials. Only needed to override defaults."
         ),
     )
-    log_config: OptionalSetting[LogConfig] = Field(
-        default=None, description="Logging configuration."
-    )
+    log_config: Section[LogConfig] = Field(description="Logging configuration.")
     freqaimodel: NullableSetting[str] = Field(
         default=None,
         description=(
@@ -1069,24 +1062,18 @@ class FtConfig(ConfigModel):
     freqaimodel_path: OptionalSetting[str] = Field(
         default=None, description="Additional lookup path for FreqAI model classes."
     )
-    freqai: OptionalSetting[FreqaiConfig] = Field(default=None, description="FreqAI configuration.")
-    external_message_consumer: OptionalSetting[ExternalMessageConsumerConfig] = Field(
-        default=None, description="Configuration for external message consumer."
+    freqai: Section[FreqaiConfig] = Field(description="FreqAI configuration.")
+    external_message_consumer: Section[ExternalMessageConsumerConfig] = Field(
+        description="Configuration for external message consumer."
     )
-    experimental: OptionalSetting[ExperimentalConfig] = Field(
-        default=None, description="Experimental configuration."
-    )
+    experimental: Section[ExperimentalConfig] = Field(description="Experimental configuration.")
     pairlists: OptionalSetting[list[PairlistConfig]] = Field(
         default=None, min_length=1, description="Configuration for pairlists."
     )
-    telegram: OptionalSetting[TelegramConfig] = Field(
-        default=None, description="Telegram settings."
-    )
-    webhook: OptionalSetting[WebhookConfig] = Field(default=None, description="Webhook settings.")
-    discord: OptionalSetting[DiscordConfig] = Field(default=None, description="Discord settings.")
-    api_server: OptionalSetting[ApiServerConfig] = Field(
-        default=None, description="API server settings."
-    )
+    telegram: Section[TelegramConfig] = Field(description="Telegram settings.")
+    webhook: Section[WebhookConfig] = Field(description="Webhook settings.")
+    discord: Section[DiscordConfig] = Field(description="Discord settings.")
+    api_server: Section[ApiServerConfig] = Field(description="API server settings.")
     db_url: OptionalSetting[str] = Field(default=None, description="Database connection URL.")
     export: Annotated[str, Choices(EXPORT_OPTIONS)] = Field(
         default="trades", description="Type of data to export."
@@ -1129,9 +1116,7 @@ class FtConfig(ConfigModel):
     add_config_files: OptionalSetting[list[str]] = Field(
         default=None, description="Additional configuration files to load."
     )
-    orderflow: OptionalSetting[OrderflowConfig] = Field(
-        default=None, description="Settings related to order flow."
-    )
+    orderflow: Section[OrderflowConfig] = Field(description="Settings related to order flow.")
 
 
 SCHEMA_TRADE_REQUIRED = [
