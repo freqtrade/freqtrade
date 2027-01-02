@@ -715,6 +715,21 @@ def test_validate_config_schema_errors(default_conf, key, value, match) -> None:
         validate_config_schema(default_conf)
 
 
+@pytest.mark.parametrize("key", ["timeframe", "stake_amount", "dry_run", "pairlists", "telegram"])
+def test_validate_config_schema_rejects_null(default_conf, key) -> None:
+    # Missing settings are None on the model - but null is not a valid value.
+    default_conf[key] = None
+    with pytest.raises(ConfigurationError, match=rf"^{key}: "):
+        validate_config_schema(default_conf)
+
+
+def test_validate_config_schema_nullable(default_conf) -> None:
+    default_conf["exchange"]["uid"] = None
+    validate_config_schema(default_conf)
+    assert default_conf["exchange"]["uid"] is None
+    assert "account_id" not in default_conf["exchange"]
+
+
 def test_config_schema_webhook_message_types() -> None:
     from freqtrade.config_schema.config_schema import WebhookConfig
 

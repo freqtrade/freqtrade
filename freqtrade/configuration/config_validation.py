@@ -2,9 +2,9 @@ import logging
 from collections import Counter
 from typing import Any
 
-from pydantic import MISSING, BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError
 
-from freqtrade.config_schema.config_schema import FtConfig
+from freqtrade.config_schema.config_schema import FtConfig, has_default
 from freqtrade.configuration.deprecated_settings import process_deprecated_setting
 from freqtrade.constants import UNLIMITED_STAKE_AMOUNT
 from freqtrade.enums import RunMode, TradingMode
@@ -39,14 +39,16 @@ def _apply_defaults(target: Any, validated: Any) -> None:
     Values present in the configuration are left untouched.
     """
     if isinstance(validated, BaseModel) and isinstance(target, dict):
-        for name in type(validated).model_fields:
+        for name, field in type(validated).model_fields.items():
             value = getattr(validated, name)
-            if value is MISSING:
-                continue
             if name in target:
                 _apply_defaults(target[name], value)
-            else:
-                target[name] = value.model_dump() if isinstance(value, BaseModel) else value
+            elif has_default(field):
+                if isinstance(value, BaseModel):
+                    target[name] = {}
+                    _apply_defaults(target[name], value)
+                else:
+                    target[name] = value
     elif isinstance(validated, list) and isinstance(target, list):
         for target_item, validated_item in zip(target, validated, strict=False):
             _apply_defaults(target_item, validated_item)
