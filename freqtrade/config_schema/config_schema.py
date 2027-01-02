@@ -6,24 +6,24 @@ and to generate the json schema published at https://schema.freqtrade.io/schema.
 All models allow unknown keys - strategies and extensions may add arbitrary settings.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
-from enum import Enum
-from typing import Annotated, Any, Literal, Self, TypeVar, Union, get_args
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
-    AfterValidator,
-    BaseModel,
     ConfigDict,
     Field,
-    GetCoreSchemaHandler,
     ValidationInfo,
     model_validator,
 )
-from pydantic.fields import FieldInfo
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import PydanticCustomError, core_schema
 
+from freqtrade.config_schema.config_model import (
+    Choices,
+    ConfigModel,
+    NullableSetting,
+    OptionalSetting,
+    UniqueList,
+)
 from freqtrade.constants import (
     AVAILABLE_DATAHANDLERS,
     AVAILABLE_PAIRLISTS,
@@ -53,79 +53,7 @@ _IN_STRATEGY = "\nUsually specified in the strategy and missing in the configura
 _VIA_ENV = "Recommended to be set via environment variable"
 
 
-@dataclass(frozen=True)
-class Choices:
-    """
-    Restrict a string field to a fixed set of values.
-    Used as `Annotated[str, Choices(VALUES)]`, so type checkers see a plain `str`.
-    """
-
-    values: Sequence[Any]
-
-    def __get_pydantic_core_schema__(
-        self, source: Any, handler: GetCoreSchemaHandler
-    ) -> core_schema.CoreSchema:
-        return core_schema.literal_schema(
-            [v.value if isinstance(v, Enum) else v for v in self.values]
-        )
-
-
-def _unique_items(value: list[Any]) -> list[Any]:
-    try:
-        if len(set(value)) == len(value):
-            return value
-    except TypeError:
-        # Unhashable items - fall through to the pairwise check
-        pass
-    for idx, item in enumerate(value):
-        if item in value[idx + 1 :]:
-            raise ValueError(f"{item!r} is not unique - items must be unique.")
-    return value
-
-
-T = TypeVar("T")
-
-UniqueList = Annotated[
-    list[T], AfterValidator(_unique_items), Field(json_schema_extra={"uniqueItems": True})
-]
-
-
-@dataclass(frozen=True)
-class _NoDefault:
-    """
-    Marks a setting that is not added to the configuration when it's missing.
-    :param nullable: Allow an explicit null in the configuration.
-    """
-
-    nullable: bool = False
-
-    def __get_pydantic_core_schema__(
-        self, source: Any, handler: GetCoreSchemaHandler
-    ) -> core_schema.CoreSchema:
-        if self.nullable:
-            return handler(source)
-        # None only represents the missing setting - it's not a valid value.
-        return handler(Union[tuple(a for a in get_args(source) if a is not type(None))])  # noqa: UP007
-
-
-# Setting without default. The attribute is None if the setting is missing,
-# but the configuration can't contain an explicit null.
-OptionalSetting = Annotated[T | None, _NoDefault()]
-# Same as OptionalSetting - but the configuration may contain an explicit null.
-NullableSetting = Annotated[T | None, _NoDefault(nullable=True)]
-
-
-def has_default(field: FieldInfo) -> bool:
-    """True if the setting has a default that's added to the configuration if it's missing."""
-    return not field.is_required() and not any(isinstance(m, _NoDefault) for m in field.metadata)
-
-
-class _ConfigModel(BaseModel):
-    # Strict - so values are validated as they are, without coercion (e.g. "5" for an int).
-    model_config = ConfigDict(extra="allow", strict=True)
-
-
-class UnfilledTimeoutConfig(_ConfigModel):
+class UnfilledTimeoutConfig(ConfigModel):
     """Timeout configuration for unfilled orders."""
 
     entry: OptionalSetting[float] = Field(
@@ -142,7 +70,7 @@ class UnfilledTimeoutConfig(_ConfigModel):
     )
 
 
-class DepthOfMarketConfig(_ConfigModel):
+class DepthOfMarketConfig(ConfigModel):
     """Configuration for checking the depth of the market."""
 
     enabled: OptionalSetting[bool] = Field(
@@ -153,7 +81,7 @@ class DepthOfMarketConfig(_ConfigModel):
     )
 
 
-class EntryPricingConfig(_ConfigModel):
+class EntryPricingConfig(ConfigModel):
     """Configuration for entry pricing."""
 
     price_last_balance: OptionalSetting[float] = Field(
@@ -173,7 +101,7 @@ class EntryPricingConfig(_ConfigModel):
     )
 
 
-class ExitPricingConfig(_ConfigModel):
+class ExitPricingConfig(ConfigModel):
     """Configuration for exit pricing."""
 
     price_side: Annotated[str, Choices(PRICING_SIDES)] = Field(
@@ -190,7 +118,7 @@ class ExitPricingConfig(_ConfigModel):
     )
 
 
-class OrderTypesConfig(_ConfigModel):
+class OrderTypesConfig(ConfigModel):
     """Configuration of order types."""
 
     entry: Annotated[str, Choices(ORDERTYPE_POSSIBILITIES)] = Field(
@@ -223,7 +151,7 @@ class OrderTypesConfig(_ConfigModel):
     )
 
 
-class OrderTimeInForceConfig(_ConfigModel):
+class OrderTimeInForceConfig(ConfigModel):
     """Time in force configuration for orders."""
 
     entry: Annotated[str, Choices(ORDERTIF_POSSIBILITIES)] = Field(
@@ -234,21 +162,21 @@ class OrderTimeInForceConfig(_ConfigModel):
     )
 
 
-class CoingeckoConfig(_ConfigModel):
+class CoingeckoConfig(ConfigModel):
     """Configuration for CoinGecko API."""
 
     is_demo: bool = Field(default=True, description="Whether to use CoinGecko in demo mode.")
     api_key: str = Field(description="API key for accessing CoinGecko.")
 
 
-class ExchangeWsConfig(_ConfigModel):
+class ExchangeWsConfig(ConfigModel):
     model_config = ConfigDict(extra="forbid")
 
     ohlcv: OptionalSetting[bool] = Field(default=None)
     orderbook: OptionalSetting[bool] = Field(default=None)
 
 
-class ExchangeConfig(_ConfigModel):
+class ExchangeConfig(ConfigModel):
     """Exchange configuration settings."""
 
     name: str = Field(description="Name of the exchange.")
@@ -361,7 +289,7 @@ class ExchangeConfig(_ConfigModel):
     )
 
 
-class InformativeExchangeConfig(_ConfigModel):
+class InformativeExchangeConfig(ConfigModel):
     """Settings for an informative exchange. Read-only - credentials are not allowed."""
 
     model_config = ConfigDict(extra="forbid")
@@ -388,7 +316,7 @@ class InformativeExchangeConfig(_ConfigModel):
     )
 
 
-class LogConfig(_ConfigModel):
+class LogConfig(ConfigModel):
     """Logging configuration, following the `logging.config.dictConfig` format."""
 
     version: Literal[1]
@@ -397,14 +325,14 @@ class LogConfig(_ConfigModel):
     root: dict[str, Any]
 
 
-class FreqaiSvmParams(_ConfigModel):
+class FreqaiSvmParams(ConfigModel):
     """All parameters available in Sklearn's `SGDOneClassSVM()`."""
 
     shuffle: bool = Field(default=False, description="Whether to shuffle data before applying SVM.")
     nu: float = Field(default=0.1)
 
 
-class FreqaiFeatureParameters(_ConfigModel):
+class FreqaiFeatureParameters(ConfigModel):
     """The parameters used to engineer the feature set"""
 
     include_corr_pairlist: list[Any] = Field(
@@ -477,20 +405,20 @@ class FreqaiFeatureParameters(_ConfigModel):
     )
 
 
-class FreqaiDataSplitParameters(_ConfigModel):
+class FreqaiDataSplitParameters(ConfigModel):
     test_size: OptionalSetting[float] = Field(default=None)
     random_state: OptionalSetting[int] = Field(default=None)
     shuffle: bool = Field(default=False)
 
 
-class FreqaiRewardParameters(_ConfigModel):
+class FreqaiRewardParameters(ConfigModel):
     """Parameters for configuring the reward model."""
 
     rr: float = Field(default=1, description="Reward ratio parameter.")
     profit_aim: float = Field(default=0.025, description="Profit aim parameter.")
 
 
-class FreqaiRLConfig(_ConfigModel):
+class FreqaiRLConfig(ConfigModel):
     drop_ohlc_from_features: bool = Field(
         default=False, description="Do not include the normalized ohlc data in the feature set."
     )
@@ -531,7 +459,7 @@ class FreqaiRLConfig(_ConfigModel):
     )
 
 
-class FreqaiConfig(_ConfigModel):
+class FreqaiConfig(ConfigModel):
     enabled: bool = Field(default=False, description="Whether freqAI is enabled.")
     identifier: str = Field(
         description="A unique ID for the current model. Must be changed when modifying features.",
@@ -618,7 +546,7 @@ class FreqaiConfig(_ConfigModel):
     rl_config: OptionalSetting[FreqaiRLConfig] = Field(default=None)
 
 
-class ProducerConfig(_ConfigModel):
+class ProducerConfig(ConfigModel):
     name: str = Field(description="Name of the producer.")
     host: str = Field(description="Host of the producer.")
     port: int = Field(default=8080, ge=0, le=65535, description="Port of the producer.")
@@ -635,7 +563,7 @@ class ProducerConfig(_ConfigModel):
     )
 
 
-class ExternalMessageConsumerConfig(_ConfigModel):
+class ExternalMessageConsumerConfig(ConfigModel):
     """Configuration for external message consumer."""
 
     enabled: bool = Field(
@@ -664,19 +592,19 @@ class ExternalMessageConsumerConfig(_ConfigModel):
     )
 
 
-class ExperimentalConfig(_ConfigModel):
+class ExperimentalConfig(ConfigModel):
     """Experimental configuration."""
 
     block_bad_exchanges: OptionalSetting[bool] = Field(default=None)
 
 
-class PairlistConfig(_ConfigModel):
+class PairlistConfig(ConfigModel):
     method: Annotated[str, Choices(AVAILABLE_PAIRLISTS)] = Field(
         description="Method used for generating the pairlist."
     )
 
 
-class TelegramNotificationSettings(_ConfigModel):
+class TelegramNotificationSettings(ConfigModel):
     """Settings for different types of notifications."""
 
     status: OptionalSetting[Annotated[str, Choices(TELEGRAM_SETTING_OPTIONS)]] = Field(
@@ -717,7 +645,7 @@ class TelegramNotificationSettings(_ConfigModel):
     )
 
 
-class TelegramConfig(_ConfigModel):
+class TelegramConfig(ConfigModel):
     """Telegram settings."""
 
     enabled: bool = Field(description="Enable Telegram notifications.")
@@ -751,7 +679,7 @@ class TelegramConfig(_ConfigModel):
     )
 
 
-class WebhookConfig(_ConfigModel):
+class WebhookConfig(ConfigModel):
     """Webhook settings."""
 
     enabled: OptionalSetting[bool] = Field(
@@ -783,7 +711,7 @@ class WebhookConfig(_ConfigModel):
     new_candle: OptionalSetting[dict[str, Any]] = Field(default=None)
 
 
-class DiscordConfig(_ConfigModel):
+class DiscordConfig(ConfigModel):
     """Discord settings."""
 
     enabled: OptionalSetting[bool] = Field(default=None)
@@ -825,7 +753,7 @@ class DiscordConfig(_ConfigModel):
     )
 
 
-class ApiServerConfig(_ConfigModel):
+class ApiServerConfig(ConfigModel):
     """API server settings."""
 
     enabled: bool = Field(description="Whether the API server is enabled.")
@@ -850,7 +778,7 @@ class ApiServerConfig(_ConfigModel):
     )
 
 
-class InternalsConfig(_ConfigModel):
+class InternalsConfig(ConfigModel):
     """Internal settings."""
 
     process_throttle_secs: OptionalSetting[int] = Field(
@@ -860,7 +788,7 @@ class InternalsConfig(_ConfigModel):
     sd_notify: OptionalSetting[bool] = Field(default=None, description="Enable systemd notify.")
 
 
-class OrderflowConfig(_ConfigModel):
+class OrderflowConfig(ConfigModel):
     """Settings related to order flow."""
 
     cache_size: float = Field(
@@ -875,7 +803,7 @@ class OrderflowConfig(_ConfigModel):
     imbalance_ratio: float = Field(ge=0.0, description="Ratio threshold for imbalance.")
 
 
-class FtConfig(_ConfigModel):
+class FtConfig(ConfigModel):
     """The freqtrade configuration."""
 
     max_open_trades: OptionalSetting[float] = Field(
@@ -1292,7 +1220,7 @@ class _SchemaGenerator(GenerateJsonSchema):
     def model_schema(self, schema: core_schema.ModelSchema) -> JsonSchemaValue:
         json_schema = super().model_schema(schema)
         for name, field_schema in json_schema.get("properties", {}).items():
-            if not has_default(schema["cls"].model_fields[name]):
+            if not schema["cls"].has_default(name):
                 # None only represents the missing setting
                 field_schema.pop("default", None)
         return json_schema

@@ -2,9 +2,10 @@ import logging
 from collections import Counter
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
-from freqtrade.config_schema.config_schema import FtConfig, has_default
+from freqtrade.config_schema.config_model import ConfigModel
+from freqtrade.config_schema.config_schema import FtConfig
 from freqtrade.configuration.deprecated_settings import process_deprecated_setting
 from freqtrade.constants import UNLIMITED_STAKE_AMOUNT
 from freqtrade.enums import RunMode, TradingMode
@@ -38,13 +39,13 @@ def _apply_defaults(target: Any, validated: Any) -> None:
     Add defaults from the validated model to the configuration.
     Values present in the configuration are left untouched.
     """
-    if isinstance(validated, BaseModel) and isinstance(target, dict):
-        for name, field in type(validated).model_fields.items():
+    if isinstance(validated, ConfigModel) and isinstance(target, dict):
+        for name in type(validated).model_fields:
             value = getattr(validated, name)
             if name in target:
                 _apply_defaults(target[name], value)
-            elif has_default(field):
-                if isinstance(value, BaseModel):
+            elif validated.has_default(name):
+                if isinstance(value, ConfigModel):
                     target[name] = {}
                     _apply_defaults(target[name], value)
                 else:
