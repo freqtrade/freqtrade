@@ -1494,8 +1494,12 @@ class Telegram(RPCHandler):
                 f"{fmt_coin(total_dust_balance, result['stake'], False)}</code>\n"
             )
         tc = result["trade_count"] > 0
-        stake_improve = f" <code>({result['starting_capital_ratio']:.2%})</code>" if tc else ""
-        fiat_val = f" <code>({result['starting_capital_fiat_ratio']:.2%})</code>" if tc else ""
+        stake_improve = (
+            f" <code>({format_pct(result['starting_capital_ratio'])})</code>" if tc else ""
+        )
+        fiat_val = (
+            f" <code>({format_pct(result['starting_capital_fiat_ratio'])})</code>" if tc else ""
+        )
         value = fmt_coin(result["value" if full_result else "value_bot"], result["symbol"], False)
         total_stake = fmt_coin(
             result["total" if full_result else "total_bot"], result["stake"], False

@@ -1204,6 +1204,27 @@ async def test_telegram_balance_handle(default_conf, update, mocker, rpc_balance
     assert "<b>Estimated Value (Bot managed assets only)</b>:" in result
 
 
+async def test_balance_rounded_percentages(default_conf, update, mocker) -> None:
+    telegram, _, msg_mock = get_telegram_testobject(mocker, default_conf)
+    balance = {
+        "stake": "BTC",
+        "symbol": "USD",
+        "currencies": [],
+        "trade_count": 1,
+        "starting_capital": 1,
+        "starting_capital_fiat": 10000,
+        "total_bot": 0.99999,
+        "value_bot": 9999.4,
+        "starting_capital_ratio": -0.00001,
+        "starting_capital_fiat_ratio": -0.00006,
+    }
+    mocker.patch.object(telegram._rpc, "_rpc_balance", return_value=balance)
+    await telegram._balance(update=update, context=MagicMock(args=[]))
+    message = msg_mock.call_args.args[0]
+    assert "(0.00%)" in message
+    assert "(-0.01%)" in message
+
+
 async def test_telegram_balance_handle_futures(
     default_conf, update, rpc_balance, mocker, tickers
 ) -> None:
