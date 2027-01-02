@@ -2,10 +2,10 @@ import logging
 from collections import Counter
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from freqtrade.config_schema.config_model import ConfigModel
-from freqtrade.config_schema.config_schema import FtConfig
+from freqtrade.config_schema.config_model import has_default
+from freqtrade.config_schema.config_schema import FtConfig, get_required_settings
 from freqtrade.configuration.deprecated_settings import process_deprecated_setting
 from freqtrade.constants import UNLIMITED_STAKE_AMOUNT
 from freqtrade.enums import RunMode, TradingMode
@@ -25,11 +25,19 @@ def validate_config_schema(conf: dict[str, Any], preliminary: bool = False) -> d
     :return: Returns the config if valid, otherwise throw an exception
     """
     try:
-        validated = FtConfig.model_validate(conf, context={"preliminary": preliminary})
+        validated = FtConfig.ft_validation_model.model_validate(conf)
     except ValidationError as e:
         reason = _format_validation_error(e, conf)
         logger.critical(f"Invalid configuration. Reason: {reason}")
         raise ConfigurationError(reason) from None
+
+    required = get_required_settings(conf.get("runmode", RunMode.OTHER), preliminary=preliminary)
+    # Includes defaults - settings without default are None if they're missing.
+    if missing := [key for key in required if getattr(validated, key) is None]:
+        reason = f"Missing required setting(s): {', '.join(missing)}"
+        logger.critical(f"Invalid configuration. Reason: {reason}")
+        raise ConfigurationError(reason)
+
     _apply_defaults(conf, validated)
     return conf
 
@@ -39,13 +47,13 @@ def _apply_defaults(target: Any, validated: Any) -> None:
     Add defaults from the validated model to the configuration.
     Values present in the configuration are left untouched.
     """
-    if isinstance(validated, ConfigModel) and isinstance(target, dict):
-        for name in type(validated).model_fields:
+    if isinstance(validated, BaseModel) and isinstance(target, dict):
+        for name, field in type(validated).model_fields.items():
             value = getattr(validated, name)
             if name in target:
                 _apply_defaults(target[name], value)
-            elif validated.has_default(name):
-                if isinstance(value, ConfigModel):
+            elif has_default(field):
+                if isinstance(value, BaseModel):
                     target[name] = {}
                     _apply_defaults(target[name], value)
                 else:

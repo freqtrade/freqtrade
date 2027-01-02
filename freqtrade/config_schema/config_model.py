@@ -1,10 +1,21 @@
-from collections.abc import Iterator, MutableMapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
-from types import UnionType
-from typing import TYPE_CHECKING, Annotated, Any, Self, TypeVar, Union, get_args, get_origin
+from types import UnionType, new_class
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    ClassVar,
+    Self,
+    TypeVar,
+    Union,
+    get_args,
+    get_origin,
+)
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, GetCoreSchemaHandler
+from pydantic.fields import FieldInfo
 from pydantic_core import core_schema
 
 
@@ -71,114 +82,105 @@ OptionalSetting = Annotated[T | None, _NoDefault()]
 NullableSetting = Annotated[T | None, _NoDefault(nullable=True)]
 
 
-class ConfigModel(BaseModel, MutableMapping[str, Any]):
-    """
-    Base class for all configuration sections.
-    Settings are available as (typed) attributes, as well as through the dict interface.
+def has_default(field: FieldInfo) -> bool:
+    """True if the setting has a default that's added to the configuration if it's missing."""
+    return not field.is_required() and not any(isinstance(m, _NoDefault) for m in field.metadata)
 
-    The dict interface only contains settings which have been set explicitly, while attributes
-    fall back to the default of the setting (None for settings without default).
-    Unknown keys are kept, and should be accessed through the dict interface.
 
-    Assigned values are not validated. Dictionaries assigned to a section are converted to the
-    section's model - so later changes to the original dictionary don't impact the configuration.
-    """
+class _ValidationModel(BaseModel):
+    """Base class for the pydantic models used to validate the configuration."""
 
     # Strict - so values are validated as they are, without coercion (e.g. "5" for an int).
     model_config = ConfigDict(extra="allow", strict=True)
 
-    @classmethod
-    def from_dict(cls, data: MutableMapping[str, Any]) -> Self:
-        """Create the model from a dictionary - without validating it."""
-        config = cls.model_construct()
-        for name, field in cls.model_fields.items():
-            if not field.is_required():
-                config.__dict__[name] = _to_section(field.annotation, config.__dict__[name])
-        config.update(data)
-        return config
 
-    def to_dict(self) -> dict[str, Any]:
-        """Convert to a regular dictionary, including all subsections. Use this to serialize."""
-        # Values may not match the model, as they're not validated on assignment.
-        return self.model_dump(exclude_unset=True, warnings=False)
+class ConfigModel(dict[str, Any]):
+    """
+    Base class for all configuration sections.
+    This is a regular dictionary, which also provides its settings as (typed) attributes.
 
-    @classmethod
-    def has_default(cls, name: str) -> bool:
-        """True if the setting has a default that's added to the configuration if it's missing."""
-        field = cls.model_fields[name]
-        return not field.is_required() and not any(
-            isinstance(m, _NoDefault) for m in field.metadata
+    Settings are declared like the fields of a pydantic model. A pydantic model
+    (`ft_validation_model`) is created from this declaration, and is used to validate the
+    configuration and to generate the json schema.
+
+    The dictionary only contains settings which have been set explicitly, while attributes
+    fall back to the default of the setting (None for settings without default).
+    These defaults are not part of the configuration - so modifying them has no effect.
+    Unknown keys are only available through the dictionary.
+
+    Assigned values are not validated. Dictionaries assigned to a section are converted to the
+    section's class - so later changes to the original dictionary don't impact the configuration.
+    """
+
+    ft_validation_model: ClassVar[type[BaseModel]] = _ValidationModel
+    model_fields: ClassVar[dict[str, FieldInfo]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        namespace = {k: v for k, v in vars(cls).items() if k not in ("__dict__", "__weakref__")}
+        cls.ft_validation_model = new_class(
+            cls.__name__, (cls.ft_validation_model,), exec_body=lambda ns: ns.update(namespace)
         )
+        cls.model_fields = cls.ft_validation_model.model_fields
+        # Remove the field declarations, as they'd take precedence over __getattr__.
+        for name in cls.model_fields:
+            if name in vars(cls):
+                delattr(cls, name)
 
-    def __getitem__(self, key: str) -> Any:
-        if key in type(self).model_fields:
-            if key in self.model_fields_set:
-                return self.__dict__[key]
-        elif self.model_extra is not None:
-            return self.model_extra[key]
-        raise KeyError(key)
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: Any, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return handler(cls.ft_validation_model)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__()
+        self.update(*args, **kwargs)
 
     def __setitem__(self, key: str, value: Any) -> None:
         if field := type(self).model_fields.get(key):
-            self.__dict__[key] = _to_section(field.annotation, value)
-            self.model_fields_set.add(key)
-        else:
-            if self.model_extra is None:
-                # Models with extra="forbid". Keep the key, so validation can complain about it.
-                object.__setattr__(self, "__pydantic_extra__", {})
-            self.model_extra[key] = value  # type: ignore[index]
+            value = _to_section(field.annotation, value)
+        super().__setitem__(key, value)
 
-    def __delitem__(self, key: str) -> None:
+    # The methods of dict don't use __setitem__, so sections wouldn't be converted.
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
+
+    def setdefault(self, key: str, default: Any = None) -> Any:
         if key not in self:
-            raise KeyError(key)
-        if field := type(self).model_fields.get(key):
-            self.model_fields_set.remove(key)
-            del self.__dict__[key]
-            if not field.is_required():
-                default = field.get_default(call_default_factory=True)
-                self.__dict__[key] = _to_section(field.annotation, default)
-        elif self.model_extra is not None:
-            del self.model_extra[key]
+            self[key] = default
+        return self[key]
 
-    def __iter__(self) -> Iterator[str]:  # type: ignore[override]
-        yield from (key for key in type(self).model_fields if key in self.model_fields_set)
-        yield from self.model_extra or {}
+    def __ior__(self, other: Any) -> Self:  # type: ignore[override, misc]
+        self.update(other)
+        return self
 
-    def __len__(self) -> int:
-        return sum(1 for _ in self)
-
-    def __contains__(self, key: object) -> bool:
-        if key in type(self).model_fields:
-            return key in self.model_fields_set
-        return key in (self.model_extra or {})
-
-    def __eq__(self, other: object) -> bool:
-        return MutableMapping.__eq__(self, other)
-
-    def __repr__(self) -> str:
-        return repr(self.to_dict())
-
-    __str__ = __repr__
-
-    def copy(self) -> Self:  # type: ignore[override]
-        """Shallow copy, same as dict.copy()"""
-        return self.model_copy()
+    def copy(self) -> Self:
+        return type(self)(self)
 
     if not TYPE_CHECKING:
-        # Hidden from type checkers, which would otherwise allow assigning unknown attributes.
+        # Hidden from type checkers, which would otherwise allow unknown attributes.
+        def __getattr__(self, name: str) -> Any:
+            # Only called for names which aren't regular attributes
+            field = type(self).model_fields.get(name)
+            if field is not None:
+                if name in self:
+                    return self[name]
+                if not field.is_required():
+                    default = field.get_default(call_default_factory=True)
+                    return _to_section(field.annotation, default)
+            raise AttributeError(f"{type(self).__name__} has no setting '{name}'.")
+
         def __setattr__(self, name: str, value: Any) -> None:
-            if name in type(self).model_fields:
-                self[name] = value
-            else:
-                super().__setattr__(name, value)
+            if name not in type(self).model_fields:
+                raise AttributeError(f"{type(self).__name__} has no setting '{name}'.")
+            self[name] = value
 
         def __delattr__(self, name: str) -> None:
-            if name in type(self).model_fields:
-                if name not in self:
-                    raise AttributeError(name)
-                del self[name]
-            else:
-                super().__delattr__(name)
+            if name not in type(self).model_fields or name not in self:
+                raise AttributeError(f"{type(self).__name__} has no setting '{name}'.")
+            del self[name]
 
 
 def _to_section(annotation: Any, value: Any) -> Any:
@@ -195,7 +197,7 @@ def _to_section(annotation: Any, value: Any) -> Any:
     :param value: Value assigned to the setting
     :return: The converted value - or the original object if there's nothing to convert.
     """
-    if not isinstance(value, dict | list):
+    if not isinstance(value, dict | list) or isinstance(value, ConfigModel):
         return value
     origin = get_origin(annotation)
     args = get_args(annotation)
@@ -216,5 +218,5 @@ def _to_section(annotation: Any, value: Any) -> Any:
         if any(sections[key] is not item for key, item in value.items()):
             return sections
     elif isinstance(annotation, type) and issubclass(annotation, ConfigModel):
-        return annotation.from_dict(value)
+        return annotation(value)
     return value

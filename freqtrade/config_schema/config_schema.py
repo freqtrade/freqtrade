@@ -6,16 +6,14 @@ and to generate the json schema published at https://schema.freqtrade.io/schema.
 All models allow unknown keys - strategies and extensions may add arbitrary settings.
 """
 
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     ConfigDict,
     Field,
-    ValidationInfo,
-    model_validator,
 )
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
-from pydantic_core import PydanticCustomError, core_schema
+from pydantic_core import core_schema
 
 from freqtrade.config_schema.config_model import (
     Choices,
@@ -23,6 +21,7 @@ from freqtrade.config_schema.config_model import (
     NullableSetting,
     OptionalSetting,
     UniqueList,
+    has_default,
 )
 from freqtrade.constants import (
     AVAILABLE_DATAHANDLERS,
@@ -1134,27 +1133,6 @@ class FtConfig(ConfigModel):
         default=None, description="Settings related to order flow."
     )
 
-    @model_validator(mode="after")
-    def _check_required_settings(self, info: ValidationInfo) -> Self:
-        """
-        Which settings are required depends on the runmode - and on whether the strategy
-        has been loaded already (preliminary=False), as the strategy can provide some of them.
-        """
-        runmode = (self.model_extra or {}).get("runmode", RunMode.OTHER)
-        preliminary = (info.context or {}).get("preliminary", False)
-        missing = [
-            key
-            for key in get_required_settings(runmode, preliminary=preliminary)
-            if getattr(self, key) is None
-        ]
-        if missing:
-            raise PydanticCustomError(
-                "missing_settings",
-                "Missing required setting(s): {settings}",
-                {"settings": ", ".join(missing)},
-            )
-        return self
-
 
 SCHEMA_TRADE_REQUIRED = [
     "exchange",
@@ -1202,6 +1180,10 @@ SCHEMA_MINIMAL_WEBSERVER = [*SCHEMA_MINIMAL_REQUIRED, "api_server"]
 
 
 def get_required_settings(runmode: RunMode, *, preliminary: bool) -> list[str]:
+    """
+    Which settings are required depends on the runmode - and on whether the strategy
+    has been loaded already (preliminary=False), as the strategy can provide some of them.
+    """
     if runmode in (RunMode.DRY_RUN, RunMode.LIVE):
         return SCHEMA_TRADE_REQUIRED
     if runmode in (RunMode.BACKTEST, RunMode.HYPEROPT):
@@ -1220,7 +1202,7 @@ class _SchemaGenerator(GenerateJsonSchema):
     def model_schema(self, schema: core_schema.ModelSchema) -> JsonSchemaValue:
         json_schema = super().model_schema(schema)
         for name, field_schema in json_schema.get("properties", {}).items():
-            if not schema["cls"].has_default(name):
+            if not has_default(schema["cls"].model_fields[name]):
                 # None only represents the missing setting
                 field_schema.pop("default", None)
         return json_schema
@@ -1244,4 +1226,4 @@ def _remove_model_titles(json_schema: Any) -> None:
 
 def get_config_json_schema() -> dict[str, Any]:
     """Json schema for the configuration file, as published to schema.freqtrade.io."""
-    return FtConfig.model_json_schema(schema_generator=_SchemaGenerator)
+    return FtConfig.ft_validation_model.model_json_schema(schema_generator=_SchemaGenerator)
