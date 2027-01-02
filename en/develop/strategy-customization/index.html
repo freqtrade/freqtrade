@@ -3615,6 +3615,12 @@ It will also include a "status" field, highlighting potential problems.</p>
 <summary>Customize strategy directory</summary>
 <p>You can use a different directory by using <code>--strategy-path user_data/otherPath</code>. This parameter is available to all commands that require a strategy.</p>
 </details>
+<div class="admonition warning">
+<p class="admonition-title">Strategies are executed as code</p>
+<p>Strategies are regular python files, and are executed with the same permissions as freqtrade itself.
+Listing strategies (for example via <code>list-strategies</code> or in freqUI) will load all python files in the strategy directory, executing all module-level code - even for strategies you don't use.
+Only use strategies from sources you trust, and review the code before placing it in this directory.</p>
+</div>
 <h2 id="informative-pairs">Informative Pairs<a class="headerlink" href="#informative-pairs" title="Permanent link">&para;</a></h2>
 <h3 id="get-data-for-non-tradeable-pairs">Get data for non-tradeable pairs<a class="headerlink" href="#get-data-for-non-tradeable-pairs" title="Permanent link">&para;</a></h3>
 <p>Data for additional, informative pairs (reference pairs) can be beneficial for some strategies to see data on a wider timeframe.</p>
