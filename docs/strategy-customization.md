@@ -528,6 +528,11 @@ It will also include a "status" field, highlighting potential problems.
 ??? Hint "Customize strategy directory"
     You can use a different directory by using `--strategy-path user_data/otherPath`. This parameter is available to all commands that require a strategy.
 
+!!! Warning "Strategies are executed as code"
+    Strategies are regular python files, and are executed with the same permissions as freqtrade itself.
+    Listing strategies (for example via `list-strategies` or in freqUI) will load all python files in the strategy directory, executing all module-level code - even for strategies you don't use.
+    Only use strategies from sources you trust, and review the code before placing it in this directory.
+
 ## Informative Pairs
 
 ### Get data for non-tradeable pairs
