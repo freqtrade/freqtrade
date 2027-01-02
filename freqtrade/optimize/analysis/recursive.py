@@ -4,10 +4,10 @@ import shutil
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 
 from pandas import DataFrame
 
+from freqtrade.constants import Config
 from freqtrade.exceptions import ConfigurationError
 from freqtrade.exchange import timeframe_to_minutes
 from freqtrade.loggers.set_log_levels import (
@@ -27,7 +27,7 @@ def is_number(variable):
 
 
 class RecursiveAnalysis(BaseAnalysis):
-    def __init__(self, config: dict[str, Any], strategy_obj: dict):
+    def __init__(self, config: Config, strategy_obj: dict):
         self._startup_candle = list(
             map(int, config.get("startup_candle", [199, 399, 499, 999, 1999]))
         )

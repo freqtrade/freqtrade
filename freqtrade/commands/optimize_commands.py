@@ -10,7 +10,7 @@ from freqtrade.exceptions import ConfigurationError, OperationalException
 logger = logging.getLogger(__name__)
 
 
-def setup_optimize_configuration(args: dict[str, Any], method: RunMode) -> dict[str, Any]:
+def setup_optimize_configuration(args: dict[str, Any], method: RunMode) -> Config:
     """
     Prepare the configuration for the Hyperopt module
     :param args: Cli args from Arguments()

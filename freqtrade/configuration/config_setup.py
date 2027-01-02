@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from freqtrade.constants import Config
 from freqtrade.enums import RunMode
 
 from .config_validation import validate_config_consistency
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 def setup_utils_configuration(
     args: dict[str, Any], method: RunMode, *, set_dry: bool = True
-) -> dict[str, Any]:
+) -> Config:
     """
     Prepare the configuration for utils subcommands
     :param args: Cli args from Arguments()

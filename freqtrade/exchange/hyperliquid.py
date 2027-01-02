@@ -7,7 +7,7 @@ from typing import Any
 
 import ccxt
 
-from freqtrade.constants import BuySell
+from freqtrade.constants import BuySell, Config
 from freqtrade.enums import MarginMode, TradingMode
 from freqtrade.enums.runmode import NON_UTIL_MODES
 from freqtrade.exceptions import (
@@ -109,7 +109,7 @@ class Hyperliquid(Exchange):
         """Get list of configured HIP-3 DEXes, without duplicates."""
         return list(dict.fromkeys(self._config.get("exchange", {}).get("hip3_dexes", [])))
 
-    def validate_config(self, config: dict) -> None:
+    def validate_config(self, config: Config) -> None:
         """Validate HIP-3 configuration at bot startup."""
         super().validate_config(config)
         configured = self._get_configured_hip3_dexes()

@@ -3,10 +3,10 @@ import shutil
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 from pandas import DataFrame
 
+from freqtrade.constants import Config
 from freqtrade.data.history import get_timerange
 from freqtrade.exchange import timeframe_to_minutes
 from freqtrade.loggers.set_log_levels import (
@@ -31,7 +31,7 @@ class Analysis:
 
 
 class LookaheadAnalysis(BaseAnalysis):
-    def __init__(self, config: dict[str, Any], strategy_obj: dict):
+    def __init__(self, config: Config, strategy_obj: dict):
         super().__init__(config, strategy_obj)
 
         self.entry_varHolders: list[VarHolder] = []

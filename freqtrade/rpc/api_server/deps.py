@@ -38,7 +38,7 @@ async def get_rpc() -> AsyncIterator[RPC] | None:
         raise RPCException("Bot is not in the correct state")
 
 
-def get_config() -> dict[str, Any]:
+def get_config() -> Config:
     return ApiServer._config
 
 

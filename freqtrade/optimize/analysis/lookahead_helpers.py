@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class LookaheadAnalysisSubFunctions:
     @staticmethod
     def text_table_lookahead_analysis_instances(
-        config: dict[str, Any],
+        config: Config,
         lookahead_instances: list[LookaheadAnalysis],
         caption: str | None = None,
     ):
@@ -80,7 +80,7 @@ class LookaheadAnalysisSubFunctions:
         return data
 
     @staticmethod
-    def export_to_csv(config: dict[str, Any], lookahead_analysis: list[LookaheadAnalysis]):
+    def export_to_csv(config: Config, lookahead_analysis: list[LookaheadAnalysis]):
         def add_or_update_row(df, row_data):
             if (
                 (df["filename"] == row_data["filename"]) & (df["strategy"] == row_data["strategy"])

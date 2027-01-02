@@ -51,7 +51,7 @@ class Configuration:
         return self.config
 
     @staticmethod
-    def from_files(files: list[str]) -> dict[str, Any]:
+    def from_files(files: list[str]) -> Config:
         """
         Iterate through the config files passed in, loading all of them
         and merging their contents.
@@ -66,7 +66,7 @@ class Configuration:
         c = Configuration({"config": files}, RunMode.OTHER)
         return c.get_config()
 
-    def load_config(self) -> dict[str, Any]:
+    def load_config(self) -> Config:
         """
         Extract information for sys.argv and load the bot configuration
         :return: Configuration dictionary

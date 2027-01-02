@@ -7,6 +7,7 @@ from typing import Any
 from pandas import DataFrame
 
 from freqtrade.configuration import TimeRange
+from freqtrade.constants import Config
 from freqtrade.util import CustomProgress
 
 
@@ -27,7 +28,7 @@ class VarHolder:
 
 
 class BaseAnalysis:
-    def __init__(self, config: dict[str, Any], strategy_obj: dict):
+    def __init__(self, config: Config, strategy_obj: dict):
         self.failed_bias_check = True
         self.full_varHolder = VarHolder()
         self.exchange: Any | None = None
